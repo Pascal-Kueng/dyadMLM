@@ -44,13 +44,9 @@ temporarily_complete_dyad_occasions <- function(data) {
   }
 
   row_key_columns <- c(metadata$dyad, metadata$member, metadata$time)
-  dyad_member_columns <- c(metadata$dyad, metadata$member)
-  if (!is.null(metadata$role)) {
-    # Keep the stable role (its internal copy) so temporary member rows retain
-    # their composition. Role is carried along as information. It is not part
-    # of the row key.
-    dyad_member_columns <- c(dyad_member_columns, metadata$role)
-  }
+  # The stable role, if there is one, is carried along so that temporary
+  # member rows retain their composition. It is not part of the row key.
+  dyad_member_columns <- c(metadata$dyad, metadata$member, metadata$role)
 
   # Reduce repeated longitudinal rows to one lookup row per member.
   # Since validation ensures that both members show up at least once, this is
@@ -122,23 +118,24 @@ restore_observed_dyad_rows <- function(data) {
   metadata <- attr(data, "dyadMLM")
   original_data_class <- class(data)
 
-  # The DSM role contrast records the role column. Point that entry back at
-  # the supplied column.
-  generated <- metadata$generated_columns
-  if (!is.null(generated) && !is.null(metadata$supplied_keys$role)) {
-    for (column in c("variable", "source_column")) {
-      is_internal <- generated[[column]] %in% metadata$role
-      generated[[column]][is_internal] <- metadata$supplied_keys$role
-    }
-    metadata$generated_columns <- generated
-  }
-
   # Remove the internal copies of the structural columns and point the metadata
-  # back at the supplied columns.
+  # back at the supplied columns. This includes generated columns recorded
+  # under an internal name, such as the DSM role contrast.
+  generated <- metadata$generated_columns
   for (key in names(metadata$supplied_keys)) {
-    data[[metadata[[key]]]] <- NULL
-    metadata[[key]] <- metadata$supplied_keys[[key]]
+    internal_column <- metadata[[key]]
+    supplied_column <- metadata$supplied_keys[[key]]
+
+    data[[internal_column]] <- NULL
+    metadata[[key]] <- supplied_column
+    if (!is.null(generated)) {
+      for (column in c("variable", "source_column")) {
+        is_internal <- generated[[column]] %in% internal_column
+        generated[[column]][is_internal] <- supplied_column
+      }
+    }
   }
+  metadata$generated_columns <- generated
   metadata$supplied_keys <- NULL
 
   # Temporary rows have no original row number. Keep the supplied rows, restore
