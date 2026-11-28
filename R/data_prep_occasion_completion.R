@@ -3,8 +3,8 @@
 #' Adds the missing member row when only one member is present at an observed
 #' dyad occasion. Internal copies of the structural identifiers and a resolved
 #' stable role are kept. All other columns, including the supplied `dyad`,
-#' `member`, and `time` columns, are missing on the added row. The added rows
-#' are used only while model-ready columns are constructed.
+#' `member`, `time`, and `role` columns, are missing on the added row. The
+#' added rows are used only while model-ready columns are constructed.
 #'
 #' @param data A validated `dyadMLM_data` object.
 #'
@@ -33,7 +33,10 @@ temporarily_complete_dyad_occasions <- function(data) {
   # restore_observed_dyad_rows(). So the supplied columns are missing on
   # temporary rows like any other variable. Otherwise a structural column used
   # as a predictor, such as `time`, would count occasions the person missed.
-  for (key in c("dyad", "member", "time")) {
+  for (key in c("dyad", "member", "time", "role")) {
+    if (is.null(metadata[[key]])) {
+      next
+    }
     key_column <- paste0(".dy_key_", key)
     input_data[[key_column]] <- input_data[[metadata[[key]]]]
     metadata$supplied_keys[[key]] <- metadata[[key]]
@@ -43,8 +46,9 @@ temporarily_complete_dyad_occasions <- function(data) {
   row_key_columns <- c(metadata$dyad, metadata$member, metadata$time)
   dyad_member_columns <- c(metadata$dyad, metadata$member)
   if (!is.null(metadata$role)) {
-    # Keep the stable role so temporary member rows retain their composition.
-    # Role is carried along as information. It is not part of the row key.
+    # Keep the stable role (its internal copy) so temporary member rows retain
+    # their composition. Role is carried along as information. It is not part
+    # of the row key.
     dyad_member_columns <- c(dyad_member_columns, metadata$role)
   }
 
@@ -117,6 +121,17 @@ restore_observed_dyad_rows <- function(data) {
 
   metadata <- attr(data, "dyadMLM")
   original_data_class <- class(data)
+
+  # The DSM role contrast records the role column. Point that entry back at
+  # the supplied column.
+  generated <- metadata$generated_columns
+  if (!is.null(generated) && !is.null(metadata$supplied_keys$role)) {
+    for (column in c("variable", "source_column")) {
+      is_internal <- generated[[column]] %in% metadata$role
+      generated[[column]][is_internal] <- metadata$supplied_keys$role
+    }
+    metadata$generated_columns <- generated
+  }
 
   # Remove the internal copies of the structural columns and point the metadata
   # back at the supplied columns.
