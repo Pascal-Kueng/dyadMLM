@@ -217,6 +217,16 @@ recover_exchangeable_covariance <- function(
   # 1. Normalize backend-specific random-effect blocks and covariance estimates.
   extracted <- extract_exchangeable_residual_blocks(model)
 
+  # A brms `unstr()` term is not a random-effect block, so no pair holds it.
+  if (identical(extracted$backend, "brms") &&
+      "unstr" %in% all.names(model$formula$formula)) {
+    message(
+      "The model has an `unstr()` term. It estimates the residual ",
+      "correlation directly, so this output does not include it. Read it ",
+      "from `summary(model)` (`cortime`)."
+    )
+  }
+
   # 2. Recover the fitted rows so indicator coding can be checked.
   model_frame <- tryCatch(
     stats::model.frame(model),
@@ -2087,7 +2097,8 @@ warn_about_exchangeable_residual_level <- function(extracted, pairs) {
     details <- character()
 
     if (identical(extracted$backend, "brms")) {
-      if (identical(pair$shared_indicator, "1")) {
+      if (identical(pair$shared_indicator, "1") &&
+          isTRUE(extracted$gaussian)) {
         details <- c(details, paste0(
           "For `brms`, a Gaussian model also estimates a residual variance ",
           "(sigma^2), which the recovered covariance does not include. To ",
@@ -2095,7 +2106,7 @@ warn_about_exchangeable_residual_level <- function(extracted, pairs) {
           "`unstr(time = member_position, gr = residual_group)` ",
           "structure. See `?recover_exchangeable_covariance`."
         ))
-      } else {
+      } else if (!identical(pair$shared_indicator, "1")) {
         details <- c(details, paste0(
           "For `brms`, one response cannot contain separate composition-specific ",
           "`unstr()` structures. Use `glmmTMB` for Gaussian mixed-dyad ",
@@ -2683,6 +2694,7 @@ brms_extract_exchangeable_residual_blocks <- function(model) {
   return(list(
     backend = "brms",
     blocks = blocks,
-    group_ids = group_ids
+    group_ids = group_ids,
+    gaussian = identical(stats::family(model)$family, "gaussian")
   ))
 }

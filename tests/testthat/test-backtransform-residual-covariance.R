@@ -102,7 +102,8 @@ test_that("backend adapters return aligned common block records", {
     glmm_blocks,
     c("backend", "blocks", "group_ids", "residual_variance")
   )
-  expect_named(brms_blocks, c("backend", "blocks", "group_ids"))
+  expect_named(brms_blocks, c("backend", "blocks", "group_ids", "gaussian"))
+  expect_true(brms_blocks$gaussian)
   expect_length(glmm_blocks$blocks, 4)
   expect_length(brms_blocks$blocks, 4)
   expect_equal(glmm_blocks$group_ids, brms_blocks$group_ids)
@@ -368,6 +369,32 @@ test_that("brms ignores non-mean random effects", {
   )
   expect_length(blocks$blocks, 1L)
   expect_equal(blocks$blocks[[1L]]$coefficients, c("(Intercept)", "time"))
+})
+
+test_that("a brms `unstr()` term gives a message", {
+  skip_if_not_installed("brms")
+
+  data <- data.frame(
+    outcome = stats::rnorm(20),
+    couple = factor(rep(seq_len(10), each = 2)),
+    position = rep(c("a", "b"), 10)
+  )
+  model <- brms::brm(
+    outcome ~ 1 + unstr(time = position, gr = couple),
+    data = data,
+    empty = TRUE
+  )
+
+  # The model has no random-effect blocks, so the function still stops.
+  expect_message(
+    expect_error(
+      recover_exchangeable_covariance(model),
+      "difference block was found",
+      fixed = TRUE
+    ),
+    "The model has an `unstr()` term",
+    fixed = TRUE
+  )
 })
 
 test_that("automatic matching aligns groups and coefficient order", {
@@ -1617,7 +1644,8 @@ test_that("residual-level warnings explain brms, omissions, and slopes", {
   extracted <- list(
     backend = "brms",
     blocks = blocks,
-    group_ids = list(coupleID = rep(seq_len(3L), each = 2L))
+    group_ids = list(coupleID = rep(seq_len(3L), each = 2L)),
+    gaussian = TRUE
   )
 
   warning_text <- NULL
@@ -1696,6 +1724,14 @@ test_that("residual-level warnings explain brms, omissions, and slopes", {
     "separate composition-specific `unstr()` structures",
     fixed = TRUE
   )
+
+  # The sigma sentence is for Gaussian models only.
+  non_gaussian <- extracted
+  non_gaussian$gaussian <- FALSE
+  warnings <- testthat::capture_warnings(
+    warn_about_exchangeable_residual_level(non_gaussian, list(pair))
+  )
+  expect_false(grepl("For `brms`", warnings[[1L]], fixed = TRUE))
 
   # A wholly omitted difference block is still flagged even though no idiff
   # term or member-position column exists in the fitted model.
