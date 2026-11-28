@@ -1,5 +1,7 @@
 # Changelog
 
+## dyadMLM (development version)
+
 ## dyadMLM 0.3.1
 
 - [`recover_exchangeable_covariance()`](https://pascal-kueng.github.io/dyadMLM/reference/recover_exchangeable_covariance.md)
