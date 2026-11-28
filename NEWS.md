@@ -1,4 +1,4 @@
-# dyadMLM (development version)
+# dyadMLM 0.3.1
 
 * `recover_exchangeable_covariance()` now warns when a `glmmTMB` model also has
   a term with a time structure, such as `ar1()` or `ou()`. The recovered
@@ -16,19 +16,20 @@
   in `keep_compositions` and `dsm_role_order`
   ([#62](https://github.com/Pascal-Kueng/dyadMLM/issues/62)).
 
-* Composition labels, generated column names, and factor levels no longer
-  depend on the machine's language settings. Role labels are now sorted
-  ignoring case, the same way on every machine. Labels change only in sessions
-  that sorted differently before: with `LC_ALL=C`, `"Male_x_female"` is now
-  `"female_x_Male"`, and role labels with non-ASCII letters now sort after
-  `z` everywhere
-  ([#174](https://github.com/Pascal-Kueng/dyadMLM/issues/174)).
+* Composition labels, generated column names, factor levels, and the order of
+  roles in the model checks no longer depend on the machine's language
+  settings. Role labels are now sorted ignoring case, the same way on every
+  machine. Labels with capital letters, `_` or non-ASCII letters can therefore
+  be ordered differently than before (thanks to
+  [@asimht](https://github.com/asimht),
+  [#174](https://github.com/Pascal-Kueng/dyadMLM/issues/174)).
 
 * In diary data prepared for the DIM or DSM, the lagged dyad-mean column
   `.{x}_dyad_mean_gmc_lag1` is now centered on the same mean as
   `.{x}_dyad_mean_gmc`, so it is the lag of that column. Its values shift by a
-  constant. Slopes do not change, but intercepts of models that use this column
-  do ([#172](https://github.com/Pascal-Kueng/dyadMLM/issues/172)).
+  constant. The slope of this column does not change, but other estimates can,
+  for example the intercept
+  ([#172](https://github.com/Pascal-Kueng/dyadMLM/issues/172)).
 
 * `recover_exchangeable_covariance()` now warns about singular fits in
   `glmmTMB` models: when a recovered standard deviation is practically zero
@@ -37,7 +38,8 @@
 
 * `check_dyad_outcomes()` warns when fewer than 39 simulated datasets are
   supplied, because the 95% limits are then infinite and nothing can be flagged
-  ([#180](https://github.com/Pascal-Kueng/dyadMLM/issues/180)).
+  (thanks to [@Soham1660](https://github.com/Soham1660),
+  [#180](https://github.com/Pascal-Kueng/dyadMLM/issues/180)).
 
 * `recover_exchangeable_covariance()` now warns when a Gaussian `glmmTMB`
   model has a residual variance that the recovered residual-level covariance
@@ -48,8 +50,8 @@
 
 * `recover_exchangeable_covariance()` now gives a message when a `brms` model
   has an `unstr()` term, because the residual correlation is then read from the
-  model summary. The note about the left-out residual variance is shown for
-  Gaussian `brms` models only
+  model summary. The advice to refit with `unstr()` now gives the reason and is
+  shown for Gaussian models only
   ([#162](https://github.com/Pascal-Kueng/dyadMLM/issues/162)).
 
 * Fixed `prepare_dyad_data()` treating occasions a person missed as observed
@@ -65,8 +67,8 @@
 
 * `simulate_dyad_responses()` now stops for models fitted with `REML = TRUE`.
   For these fits, `predicted_response` did not match the fitted model, which
-  affected `check_partner_dependence()` and the response SD and largest
-  deviation in `check_dyad_outcomes()`. Refit with `REML = FALSE`
+  affected `check_partner_dependence()`, `check_dyad_outcomes()` and
+  `check_dyad_residuals()`. Refit with `REML = FALSE`
   ([#164](https://github.com/Pascal-Kueng/dyadMLM/issues/164)).
 
 * Fixed `compare_nested_models()` stopping with "The larger model has a lower
@@ -75,6 +77,24 @@
   names a `glmmTMB` setting that often helps when a Gaussian model with
   `dispformula = ~ 0` does not converge
   ([#163](https://github.com/Pascal-Kueng/dyadMLM/issues/163)).
+
+* Documentation: the APIM vignette now shows `ou()` for unequally spaced
+  occasions and the whole same-day residual in the AR(1) example. Its note on
+  random-effect comparisons now says that their p-values are too large. The
+  diary models in the vignettes set `zerodisp_val` to avoid false convergence.
+  The within-dyad effect quoted in the DIM vignette is corrected. Several help
+  pages gained cautions, for example on where `.member_contrast_*` columns may
+  be used (thanks to [@asimht](https://github.com/asimht),
+  [@sridhar007-ah](https://github.com/sridhar007-ah) and
+  [@Voyagerroc](https://github.com/Voyagerroc),
+  [#181](https://github.com/Pascal-Kueng/dyadMLM/pull/181),
+  [#185](https://github.com/Pascal-Kueng/dyadMLM/pull/185),
+  [#188](https://github.com/Pascal-Kueng/dyadMLM/pull/188),
+  [#193](https://github.com/Pascal-Kueng/dyadMLM/pull/193),
+  [#194](https://github.com/Pascal-Kueng/dyadMLM/pull/194),
+  [#195](https://github.com/Pascal-Kueng/dyadMLM/pull/195),
+  [#197](https://github.com/Pascal-Kueng/dyadMLM/pull/197),
+  [#198](https://github.com/Pascal-Kueng/dyadMLM/pull/198)).
 
 # dyadMLM 0.3.0
 
