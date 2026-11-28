@@ -139,13 +139,6 @@ construct_dyad_predictor_decompositions <- function(data, model_family = "dim") 
     deviation_col <- predictors$deviation_column[[i]]
 
     if (has_time && component %in% c("raw", "cwp")) {
-      # A lagged column is centered on the mean of its unlagged column, so
-      # that it is the lag of the centered column.
-      unlagged_source_col <- predictors$source_column[
-        predictors$predictor == predictors$predictor[[i]] &
-          predictors$component == component &
-          predictors$lag == 0L
-      ]
       out <- add_dyad_time_decomposition(
         out = out,
         group = group,
@@ -155,7 +148,9 @@ construct_dyad_predictor_decompositions <- function(data, model_family = "dim") 
         mean_col = mean_col,
         deviation_col = deviation_col,
         center_mean = component == "raw",
-        center_source_col = unlagged_source_col
+        # A lagged column is centered on the mean of the unlagged predictor,
+        # so that it is the lag of the centered column.
+        center_source_col = predictors$predictor[[i]]
       )
     } else {
       out <- add_dyad_level_decomposition(
@@ -214,17 +209,14 @@ add_dyad_time_decomposition <- function(out, group, member, time, source_col,
     dplyr::ungroup()
 
   if (center_mean) {
-    # The center is the mean of the dyad-occasion means of `center_source_col`.
-    # Each dyad-occasion with both members observed counts once.
-    center_values <- out |>
-      dplyr::summarise(
-        .dy_dyad_n_observed = sum(!is.na(.data[[center_source_col]])),
-        .dy_dyad_mean = no_NaN_mean(.data[[center_source_col]]),
+    # The center is the mean of `center_source_col` over the dyad-occasions
+    # with both members observed.
+    both_observed <- out |>
+      dplyr::filter(
+        sum(!is.na(.data[[center_source_col]])) == 2L,
         .by = dplyr::all_of(c(group, time))
-      ) |>
-      dplyr::filter(.data$.dy_dyad_n_observed == 2L)
-
-    grand_mean <- no_NaN_mean(center_values$.dy_dyad_mean)
+      )
+    grand_mean <- no_NaN_mean(both_observed[[center_source_col]])
 
     dyad_time_values <- dyad_time_values |>
       dplyr::mutate("{mean_col}" := .data[[mean_col]] - grand_mean)
