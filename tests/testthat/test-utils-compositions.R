@@ -69,52 +69,6 @@ test_that("resolve_composition_references accepts supported composition aliases"
   )
 })
 
-test_that("role labels with surrounding spaces can be reused", {
-  data <- data.frame(
-    dyad = rep(1:3, each = 2),
-    member = rep(1:2, 3),
-    role = c(" mother ", " father ", " mother ", " father ", " mother ", " mother "),
-    x = 1:6
-  )
-  prepared <- prepare_dyad_data(data, dyad, member, role = role, predictors = x)
-  compositions <- attr(prepared, "dyadMLM")$dyad_compositions$composition
-  mixed <- " father _x_ mother "
-  expect_true(mixed %in% compositions)
-
-  # The returned composition label works in every composition argument.
-  kept <- prepare_dyad_data(
-    data, dyad, member,
-    role = role, predictors = x, keep_compositions = mixed
-  )
-  expect_equal(attr(kept, "dyadMLM")$dyad_compositions$composition, mixed)
-  expect_no_error(prepare_dyad_data(
-    data, dyad, member,
-    role = role, predictors = x, set_exchangeable_compositions = mixed
-  ))
-  expect_no_error(prepare_dyad_data(
-    data, dyad, member,
-    role = role, predictors = x, set_exchangeable_compositions = mixed,
-    pool_compositions = list(all = compositions)
-  ))
-
-  # The original role values work as the DSM role order.
-  dsm <- prepare_dyad_data(
-    data, dyad, member,
-    role = role, predictors = x, keep_compositions = mixed,
-    model_types = "dsm", dsm_role_order = c(" mother ", " father ")
-  )
-  expect_equal(attr(dsm, "dyadMLM")$dsm_role_order, c(" mother ", " father "))
-  expect_equal(dsm$.dsm_role_contrast, rep(c(0.5, -0.5), 2))
-
-  # Extra spaces around ordinary labels are still removed.
-  plain <- transform(data, role = trimws(role))
-  expect_no_error(prepare_dyad_data(
-    plain, dyad, member,
-    role = role, predictors = x, keep_compositions = " mother-father ",
-    model_types = "dsm", dsm_role_order = c(" mother", "father ")
-  ))
-})
-
 test_that("resolve_composition_references uses the supplied argument name in errors", {
   expect_error(
     resolve_composition_references(

@@ -126,15 +126,10 @@ validate_dyad_data <- function(
     role_name <- rlang::as_name(role)
   }
 
-  role_labels <- NULL
-  if (has_role) {
-    role_labels <- out[[role_name]]
-  }
   dsm_role_order <- resolve_dsm_role_order(
     dsm_role_order = dsm_role_order,
     model_types = model_types,
-    has_role = has_role,
-    role_labels = role_labels
+    has_role = has_role
   )
 
   time <- rlang::enquo(time)
@@ -426,13 +421,11 @@ validate_dyad_data <- function(
 #' @param dsm_role_order The requested DSM role order.
 #' @param model_types The normalized model types.
 #' @param has_role Whether a role column was supplied.
-#' @param role_labels The values of the role column, or `NULL`.
 #'
 #' @return The validated, unnamed role order, or `NULL`.
 #'
 #' @keywords internal
-resolve_dsm_role_order <- function(dsm_role_order, model_types, has_role,
-                                   role_labels = NULL) {
+resolve_dsm_role_order <- function(dsm_role_order, model_types, has_role) {
   has_dsm <- "dsm" %in% model_types
 
   if (!has_dsm && !is.null(dsm_role_order)) {
@@ -476,12 +469,6 @@ resolve_dsm_role_order <- function(dsm_role_order, model_types, has_role,
       ),
       call. = FALSE
     )
-  }
-
-  # Role values that match the data exactly are used as they are, so that
-  # labels with surrounding spaces can be supplied.
-  if (all(dsm_role_order %in% role_labels)) {
-    return(unname(dsm_role_order))
   }
 
   unname(trimws(dsm_role_order))
@@ -591,7 +578,16 @@ resolve_incomplete_dyads <- function(out, dyad_name, member_name, incomplete_dya
 }
 
 resolve_dyad_roles <- function(out, dyad_name, member_name, role_name, missing_role) {
-  known_roles <- out[[role_name]][!is.na(out[[role_name]])]
+  # Remove leading and trailing spaces, so that labels that differ only by
+  # such spaces are one role.
+  roles <- out[[role_name]]
+  if (is.factor(roles)) {
+    levels(roles) <- trimws(levels(roles))
+  } else if (is.character(roles)) {
+    roles <- trimws(roles)
+  }
+
+  known_roles <- roles[!is.na(roles)]
   role_labels <- as.character(known_roles)
 
   if (any(!nzchar(trimws(role_labels)))) {
@@ -600,6 +596,11 @@ resolve_dyad_roles <- function(out, dyad_name, member_name, role_name, missing_r
       "unknown roles so `missing_role` can handle them.",
       call. = FALSE
     )
+  }
+
+  if (!identical(roles, out[[role_name]])) {
+    message("Removed leading and trailing spaces from `role` values.")
+    out[[role_name]] <- roles
   }
 
   # Reject role labels that contain the composition separator or would form
