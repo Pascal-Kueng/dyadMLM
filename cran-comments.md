@@ -1,6 +1,6 @@
 ## Test environments
 
-* Fedora Linux 44, R 4.6.1 (2026-06-24), `R CMD check --as-cran`
+* Fedora Linux 45, R 4.6.2 (2026-10-29), `R CMD check --as-cran`
 * GitHub Actions: macOS R-release; Windows R-release; Ubuntu R-oldrel,
   R-release, and R-devel
 
