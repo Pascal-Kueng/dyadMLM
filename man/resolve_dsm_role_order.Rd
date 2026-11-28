@@ -4,7 +4,12 @@
 \alias{resolve_dsm_role_order}
 \title{Resolve the DSM role order}
 \usage{
-resolve_dsm_role_order(dsm_role_order, model_types, has_role)
+resolve_dsm_role_order(
+  dsm_role_order,
+  model_types,
+  has_role,
+  role_labels = NULL
+)
 }
 \arguments{
 \item{dsm_role_order}{The requested DSM role order.}
@@ -12,6 +17,8 @@ resolve_dsm_role_order(dsm_role_order, model_types, has_role)
 \item{model_types}{The normalized model types.}
 
 \item{has_role}{Whether a role column was supplied.}
+
+\item{role_labels}{The values of the role column, or \code{NULL}.}
 }
 \value{
 The validated, unnamed role order, or \code{NULL}.

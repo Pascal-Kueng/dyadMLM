@@ -126,10 +126,15 @@ validate_dyad_data <- function(
     role_name <- rlang::as_name(role)
   }
 
+  role_labels <- NULL
+  if (has_role) {
+    role_labels <- out[[role_name]]
+  }
   dsm_role_order <- resolve_dsm_role_order(
     dsm_role_order = dsm_role_order,
     model_types = model_types,
-    has_role = has_role
+    has_role = has_role,
+    role_labels = role_labels
   )
 
   time <- rlang::enquo(time)
@@ -421,11 +426,13 @@ validate_dyad_data <- function(
 #' @param dsm_role_order The requested DSM role order.
 #' @param model_types The normalized model types.
 #' @param has_role Whether a role column was supplied.
+#' @param role_labels The values of the role column, or `NULL`.
 #'
 #' @return The validated, unnamed role order, or `NULL`.
 #'
 #' @keywords internal
-resolve_dsm_role_order <- function(dsm_role_order, model_types, has_role) {
+resolve_dsm_role_order <- function(dsm_role_order, model_types, has_role,
+                                   role_labels = NULL) {
   has_dsm <- "dsm" %in% model_types
 
   if (!has_dsm && !is.null(dsm_role_order)) {
@@ -469,6 +476,12 @@ resolve_dsm_role_order <- function(dsm_role_order, model_types, has_role) {
       ),
       call. = FALSE
     )
+  }
+
+  # Role values that match the data exactly are used as they are, so that
+  # labels with surrounding spaces can be supplied.
+  if (all(dsm_role_order %in% role_labels)) {
+    return(unname(dsm_role_order))
   }
 
   unname(trimws(dsm_role_order))

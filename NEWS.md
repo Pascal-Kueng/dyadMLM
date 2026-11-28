@@ -10,6 +10,12 @@
   compositions the same label
   ([#173](https://github.com/Pascal-Kueng/dyadMLM/issues/173)).
 
+* Role labels with leading or trailing spaces, such as `" mother "`, can now
+  be used in `keep_compositions`, `set_exchangeable_compositions`,
+  `pool_compositions` and `dsm_role_order`. `prepare_dyad_data()` accepted
+  such labels before, but then reported them as unknown in these arguments
+  ([#62](https://github.com/Pascal-Kueng/dyadMLM/issues/62)).
+
 * Composition labels, generated column names, and factor levels no longer
   depend on the machine's language settings. Role labels are now sorted
   ignoring case, the same way on every machine. Labels change only in sessions

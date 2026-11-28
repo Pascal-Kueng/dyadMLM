@@ -187,6 +187,13 @@ resolve_composition_references <- function(references, observed_compositions, ar
   reference_values <- character(length(references))
   # try to split correctly!
   for (i in seq_along(references)) {
+    # An observed composition label is used as it is, so that labels with
+    # surrounding spaces can be reused.
+    if (references[[i]] %in% observed_compositions) {
+      reference_values[[i]] <- references[[i]]
+      next
+    }
+
     reference <- trimws(references[[i]])
 
     if (grepl(dyad_composition_sep, reference, fixed = TRUE)) {
