@@ -100,7 +100,8 @@ one row per observed time point.</p></dd>
 <dt id="arg-role">role<a class="anchor" aria-label="anchor" href="#arg-role"></a></dt>
 <dd><p>Optional column identifying a stable member role, such as gender.
 Non-missing values must be consistent within each <code>dyad</code> x <code>member</code> and
-must not contain <code>_x_</code>. In repeated-measures data, an observed role is
+must not start with <code>x_</code>, end with <code>_x</code>, or contain <code>_x_</code>. In
+repeated-measures data, an observed role is
 propagated to missing rows for the same member within a dyad.
 <code>missing_role</code> controls dyads in which a member has no non-missing role on
 any row. If no role is supplied, all dyads are treated as the same type of
