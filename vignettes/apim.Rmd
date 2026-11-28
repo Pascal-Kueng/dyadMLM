@@ -855,7 +855,7 @@ For the fitted AR model, we can recover the member-level covariance matrices for
 both the stable dyad effects and the same-occasion residual dependence. The two
 matched block pairs are returned separately:
 
-```{r backtransform-ild-exchangeable-apim, eval = has_glmmTMB}
+```{r backtransform-ild-exchangeable-apim, eval = has_glmmTMB, warning = FALSE}
 
 recovered_covariance <- dyadMLM::recover_exchangeable_covariance(
   ild_exchangeable_ar_model
