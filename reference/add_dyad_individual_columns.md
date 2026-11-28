@@ -14,7 +14,8 @@ around the grand mean of dyad means, or dyad-occasion means in
 longitudinal data, while the within-dyad member-deviation column is the
 person's deviation from the uncentered dyad mean. Selected lag
 predictors additionally create lag-1 raw and within-person dyad-mean and
-within-dyad member-deviation columns.
+within-dyad member-deviation columns. A lagged dyad-mean column is
+centered on the same mean as its unlagged column.
 
 ## Usage
 
