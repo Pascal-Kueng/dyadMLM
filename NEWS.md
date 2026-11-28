@@ -37,7 +37,7 @@
   model has a residual variance that the recovered residual-level covariance
   leaves out. This happens when the model is fitted without
   `dispformula = ~ 0`. Member variances were then too small and partner
-  correlations too far from zero. This now elicits a warning
+  correlations too far from zero
   ([#162](https://github.com/Pascal-Kueng/dyadMLM/issues/162)).
 
 * `recover_exchangeable_covariance()` now gives a message when a `brms` model
