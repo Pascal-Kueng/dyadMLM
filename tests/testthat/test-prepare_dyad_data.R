@@ -964,3 +964,52 @@ test_that("prepare_dyad_data infers compositions from sparse longitudinal roles"
     ".is_female_x_male_male"
   ) %in% names(result)))
 })
+
+test_that("leading and trailing spaces in role values are removed", {
+  data <- data.frame(
+    dyad = rep(1:3, each = 2),
+    member = rep(1:2, 3),
+    role = c(" mother ", " father ", "mother", "father ", "mother", "mother "),
+    x = 1:6
+  )
+
+  expect_message(
+    prepared <- prepare_dyad_data(
+      data, dyad, member,
+      role = role, predictors = x
+    ),
+    "Removed leading and trailing spaces from `role` values.",
+    fixed = TRUE
+  )
+  expect_equal(prepared$role, trimws(data$role))
+
+  # Labels that differ only by such spaces are one role.
+  expect_setequal(
+    attr(prepared, "dyadMLM")$dyad_compositions$composition,
+    c("father_x_mother", "mother_x_mother")
+  )
+
+  # The supplied values can still be used to name the roles.
+  dsm <- suppressMessages(prepare_dyad_data(
+    data, dyad, member,
+    role = role, predictors = x, keep_compositions = "father_x_mother",
+    model_types = "dsm", dsm_role_order = c(" mother ", " father ")
+  ))
+  expect_equal(attr(dsm, "dyadMLM")$dsm_role_order, c("mother", "father"))
+
+  # Factor levels are trimmed and merged.
+  factor_prepared <- suppressMessages(prepare_dyad_data(
+    transform(data, role = factor(role)), dyad, member,
+    role = role, predictors = x
+  ))
+  expect_equal(levels(factor_prepared$role), c("father", "mother"))
+
+  # Clean role values give no such message.
+  expect_no_message(
+    prepare_dyad_data(
+      transform(data, role = trimws(role)), dyad, member,
+      role = role, predictors = x
+    ),
+    message = "leading and trailing spaces"
+  )
+})
