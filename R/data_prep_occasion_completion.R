@@ -119,23 +119,11 @@ restore_observed_dyad_rows <- function(data) {
   original_data_class <- class(data)
 
   # Remove the internal copies of the structural columns and point the metadata
-  # back at the supplied columns. This includes generated columns recorded
-  # under an internal name, such as the DSM role contrast.
-  generated <- metadata$generated_columns
+  # back at the supplied columns.
   for (key in names(metadata$supplied_keys)) {
-    internal_column <- metadata[[key]]
-    supplied_column <- metadata$supplied_keys[[key]]
-
-    data[[internal_column]] <- NULL
-    metadata[[key]] <- supplied_column
-    if (!is.null(generated)) {
-      for (column in c("variable", "source_column")) {
-        is_internal <- generated[[column]] %in% internal_column
-        generated[[column]][is_internal] <- supplied_column
-      }
-    }
+    data[[metadata[[key]]]] <- NULL
+    metadata[[key]] <- metadata$supplied_keys[[key]]
   }
-  metadata$generated_columns <- generated
   metadata$supplied_keys <- NULL
 
   # Temporary rows have no original row number. Keep the supplied rows, restore

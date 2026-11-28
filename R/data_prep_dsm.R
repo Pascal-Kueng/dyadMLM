@@ -38,15 +38,22 @@ add_dyadic_score_columns <- function(data) {
   dsm_role_order <- meta_data$dsm_role_order
   role <- meta_data$role
 
+  # While rows are completed in diary data, `role` is an internal copy. The
+  # table of generated columns names the column the user supplied.
+  supplied_role <- meta_data$supplied_keys$role
+  if (is.null(supplied_role)) {
+    supplied_role <- role
+  }
+
   role_contrast_plan <- tibble::tibble(
     target = dyad_dsm_role_contrast_col,
-    predictor = role,
+    predictor = supplied_role,
     temporal_component = "raw",
     lag = 0L,
     model_family = "dsm",
     column_role = "role_contrast",
     variable_role = "role",
-    source_column = role
+    source_column = supplied_role
   )
   validate_generated_column_plan(data, role_contrast_plan)
 

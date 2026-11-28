@@ -318,11 +318,13 @@ test_that("temporary completion treats a role predictor like a copy", {
   expect_true(is.na(result$.position_partner[target_row]))
   expect_equal(result$position, data$position)
 
-  # The metadata names the supplied role column again.
+  # The metadata names the supplied role column again, and no internal
+  # column name is left anywhere in it.
   expect_identical(metadata$role, "position")
   expect_identical(
     generated$source_column[generated$column_role == "role_contrast"],
     "position"
   )
+  expect_false(any(grepl(".dy_", unlist(metadata), fixed = TRUE)))
   expect_false(any(startsWith(names(result), ".dy_")))
 })
