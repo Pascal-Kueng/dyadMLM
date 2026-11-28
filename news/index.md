@@ -41,6 +41,13 @@
   elicits a warning
   ([\#162](https://github.com/Pascal-Kueng/dyadMLM/issues/162)).
 
+- [`recover_exchangeable_covariance()`](https://pascal-kueng.github.io/dyadMLM/reference/recover_exchangeable_covariance.md)
+  now gives a message when a `brms` model has an `unstr()` term, because
+  the residual correlation is then read from the model summary. The note
+  about the left-out residual variance is shown for Gaussian `brms`
+  models only
+  ([\#162](https://github.com/Pascal-Kueng/dyadMLM/issues/162)).
+
 - Fixed
   [`prepare_dyad_data()`](https://pascal-kueng.github.io/dyadMLM/reference/prepare_dyad_data.md)
   treating occasions a person missed as observed when the `dyad`,
