@@ -3,9 +3,9 @@
 Adds the missing member row when only one member is present at an
 observed dyad occasion. Internal copies of the structural identifiers
 and a resolved stable role are kept. All other columns, including the
-supplied `dyad`, `member`, and `time` columns, are missing on the added
-row. The added rows are used only while model-ready columns are
-constructed.
+supplied `dyad`, `member`, `time`, and `role` columns, are missing on
+the added row. The added rows are used only while model-ready columns
+are constructed.
 
 ## Usage
 

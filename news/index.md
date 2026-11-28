@@ -69,6 +69,13 @@
   any other predictor
   ([\#117](https://github.com/Pascal-Kueng/dyadMLM/issues/117)).
 
+- Fixed
+  [`prepare_dyad_data()`](https://pascal-kueng.github.io/dyadMLM/reference/prepare_dyad_data.md)
+  treating occasions a person missed as observed when the `role` column
+  is also a predictor in diary data. Its lags and partner values now use
+  observed rows only
+  ([\#152](https://github.com/Pascal-Kueng/dyadMLM/issues/152)).
+
 - [`simulate_dyad_responses()`](https://pascal-kueng.github.io/dyadMLM/reference/simulate_dyad_responses.md)
   now stops for models fitted with `REML = TRUE`. For these fits,
   `predicted_response` did not match the fitted model, which affected
