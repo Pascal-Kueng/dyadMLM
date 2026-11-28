@@ -18,7 +18,7 @@ recording the original row order.
 Adds the missing member row when only one member is present at an observed
 dyad occasion. Internal copies of the structural identifiers and a resolved
 stable role are kept. All other columns, including the supplied \code{dyad},
-\code{member}, and \code{time} columns, are missing on the added row. The added rows
-are used only while model-ready columns are constructed.
+\code{member}, \code{time}, and \code{role} columns, are missing on the added row. The
+added rows are used only while model-ready columns are constructed.
 }
 \keyword{internal}

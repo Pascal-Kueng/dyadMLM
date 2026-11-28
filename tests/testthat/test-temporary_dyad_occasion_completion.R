@@ -26,7 +26,11 @@ test_that("temporary completion adds and then removes only missing member rows",
   expect_equal(temporary_missing_member_rows$.dy_key_dyad, 1)
   expect_equal(temporary_missing_member_rows$.dy_key_member, "B")
   expect_equal(temporary_missing_member_rows$.dy_key_time, 3)
-  expect_equal(as.character(temporary_missing_member_rows$role), "second")
+  expect_equal(
+    as.character(temporary_missing_member_rows$.dy_key_role),
+    "second"
+  )
+  expect_true(is.na(temporary_missing_member_rows$role))
   expect_true(is.na(temporary_missing_member_rows$time))
   expect_true(is.na(temporary_missing_member_rows$x))
   expect_false(2 %in% completed$.dy_key_time[completed$.dy_key_dyad == 1])
@@ -276,5 +280,51 @@ test_that("temporary completion treats structural predictors like a copy", {
     c("couple", "member", "day")
   )
   expect_null(metadata$supplied_keys)
+  expect_false(any(startsWith(names(result), ".dy_")))
+})
+
+test_that("temporary completion treats a role predictor like a copy", {
+  data <- expand.grid(day = 1:4, member = 1:2, couple = 1:2)
+  data$position <- data$member
+  data$position_copy <- data$position
+  # Member 2 of couple 1 misses day 2.
+  data <- data[!(data$couple == 1 & data$member == 2 & data$day == 2), ]
+
+  result <- prepare_dyad_data(
+    data,
+    dyad = couple,
+    member = member,
+    time = day,
+    role = position,
+    predictors = c(position, position_copy),
+    lag1_predictors = c(position, position_copy),
+    model_types = c("apim", "dsm"),
+    dsm_role_order = c("1", "2"),
+    seed = 123
+  )
+
+  metadata <- attr(result, "dyadMLM")
+  generated <- metadata$generated_columns
+  columns <- generated$column[
+    generated$variable %in% "position" &
+      grepl("position", generated$column, fixed = TRUE)
+  ]
+  copies <- sub("position", "position_copy", columns, fixed = TRUE)
+  expect_gt(length(columns), 0L)
+  expect_equal(result[columns], result[copies], ignore_attr = TRUE)
+
+  # The partner of the missed occasion has no partner value.
+  target_row <- result$couple == 1 & result$member == 1 & result$day == 2
+  expect_true(is.na(result$.position_partner[target_row]))
+  expect_equal(result$position, data$position)
+
+  # The metadata names the supplied role column again, and no internal
+  # column name is left anywhere in it.
+  expect_identical(metadata$role, "position")
+  expect_identical(
+    generated$source_column[generated$column_role == "role_contrast"],
+    "position"
+  )
+  expect_false(any(grepl(".dy_", unlist(metadata), fixed = TRUE)))
   expect_false(any(startsWith(names(result), ".dy_")))
 })
