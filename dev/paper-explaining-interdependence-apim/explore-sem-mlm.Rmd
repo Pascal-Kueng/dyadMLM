@@ -648,7 +648,7 @@ ggplot(ci_plot_data, aes(x = estimate, y = route, colour = route)) +
 ## 5. The routes as path diagrams
 
 The numbers of the path diagrams are the glmmTMB estimates from section 2. 
-The stars are bootstrap p-values from the draws in section 3. 
+The p-values in the note are bootstrap p-values from the draws in section 3.
 
 `apim-route-diagrams.R` draws the diagrams. It numbers the members: the teen
 is member 1 and the parent member 2.
