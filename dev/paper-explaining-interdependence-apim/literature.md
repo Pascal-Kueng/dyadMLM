@@ -13,6 +13,12 @@ the list was moved into the repo and merged with the older notes (the
 earlier review, its audits and the citation map), which are now in git
 history.
 
+On 2 and 3 December 2026 another search added seven applications, Kenny's
+Excel workbook and a few corrections (marked **December**). The full
+checked list, with a summary per work, is in
+`dev/references/explaining-interdependence-apim/decomposition-list/apim-partner-covariance-split-literature-2026-12-03.md`
+(git-ignored, local only, with copies of the papers in the same folder).
+
 ## Bottom line
 
 - **Teaching.** The four routes are taught almost only in Kenny's and
@@ -22,6 +28,10 @@ history.
   for the formula. A Google Books snippet of p. 146 shows a passage on
   "the nonindependence not explained by the APIM", so the printed book has
   at least the idea. The full page is still unchecked.
+  **December:** Kenny's Excel workbook *NonindependenceExplained.xlsx*
+  (2015) computes the explained part for both dyad types. The book's
+  chapter 7 companion page points to the separate handout for the
+  decomposition, so p. 146 may only describe the residual correlation.
 - **ILD.** No source applies the route decomposition at the within level,
   the between level or both. The closest sources fit a two-level APIM and
   report the partner covariance at both levels, but do not explain it
@@ -45,6 +55,14 @@ history.
   level shares. No public study-specific decomposition code was found
   (checked 7 October for the 2a papers, Figueroa, De Padova, Velten & Margraf and
   Cavalcanti); Ferraris et al. (2022) offer code on request.
+  **December:** seven more applications report only the total share
+  (Wlaschin 2011; Zerubavel et al. 2018; Velten et al. 2019; Hinnekens et
+  al. 2020; Settele 2022; Sperner 2024; Budiarto et al. 2025). This makes
+  21 applications, 14 of them in journals. Five report the four routes,
+  four report grouped parts and twelve only the total share. Still none is
+  ILD and none gives CIs for the contributions. The analysis code of
+  Cavalcanti et al. (2026) is now on
+  [GitHub](https://github.com/timlac/individual-and-shared-components-of-conversational-enjoyment).
 
 Columns: **ILD** = yes (intensive longitudinal, within/between levels),
 partial (panel or repeated waves, no within/between split) or no.
@@ -55,14 +73,15 @@ partial (panel or repeated waves, no within/between split) or no.
 
 | Source | DOI or link | Summary | ILD | Main contribution |
 |:--|:--|:--|:--|:--|
-| Kenny, Kashy & Cook (2006). *Dyadic data analysis*, ch. 7, p. 146. Guilford. **New lead.** | No DOI. ISBN 9781572309869 | Snippet only. Popp et al. (2008) and Giletta et al. (2011) cite p. 146 for the formula of the share explained by actor and partner paths. The p. 146 snippet mentions "the nonindependence not explained by the APIM". Ch. 13 (p. 344) uses "explained" only for autocorrelation. | no | Probably the first printed formula (correlation units). Check the full page in the UZH library. |
+| Kenny, Kashy & Cook (2006). *Dyadic data analysis*, ch. 7, p. 146. Guilford. **New lead.** | No DOI. ISBN 9781572309869 | Snippet only. Popp et al. (2008) and Giletta et al. (2011) cite p. 146 for the formula of the share explained by actor and partner paths. The p. 146 snippet mentions "the nonindependence not explained by the APIM". Ch. 13 (p. 344) uses "explained" only for autocorrelation. | no | Probably the first printed formula (correlation units). Check the full page in the UZH library. **December:** still not readable (print only). |
 | Kenny (2013). *Actor-partner interdependence model* [webinar slides], slides 11–15. **New.** | [davidakenny.net](https://davidakenny.net/webinars/powerpoints/Dyad/Standard/APIM.ppt) | Patient–spouse example. One diagram per route; no formulas, numbers or residual share. | no | Earliest dated teaching of the four routes found. |
-| Kenny (n.d., online by 2017). *Explained nonindependence* [handout]. | [davidakenny.net](https://davidakenny.net/kkc/c7/Explained_Nonindependence.docx) | Four route diagrams with formulas; worked example (.290 of r = .618 explained). | no | Formulas for distinguishable and exchangeable dyads; covariates. |
+| Kenny (n.d., online by 2017). *Explained nonindependence* [handout]. | [davidakenny.net](https://davidakenny.net/kkc/c7/Explained_Nonindependence.docx) | Four route diagrams with formulas; worked example (.290 of r = .618 explained). **December:** the distinguishable formula is printed as a1p1 + a2p2. By the handout's own R² formulas it should be a1p2 + a2p1, as in the workbook below. Both give .294 in the distinguishable example. | no | Formulas for distinguishable and exchangeable dyads; covariates. |
+| Kenny (2015). *NonindependenceExplained.xlsx* [Excel workbook], shared in Garcia's 2017 UCSF workshop repository. **New (December).** | [GitHub](https://github.com/RandiLGarcia/2day-dyad-workshop/blob/master/Excel/NonindependenceExplained.xlsx) | Indistinguishable sheet: explained part 2ap + rxx(a² + p²), split into "spuriousness" (2ap) and "covariation" (rxx(a² + p²)), each as a percent of the ICC (same example as the handout). Distinguishable sheet: explained and unexplained parts only. | no | Calculator for the handout's formulas. |
 | Kenny (2015, February). *An interactive tool for the estimation and testing the Actor-Partner Interdependence Model using multilevel modeling* [Computer software] (APIM_MM). **New.** | No DOI. [shinyapps.io](https://davidakenny.shinyapps.io/APIM_MM/) | The web app itself. Its 2019 manual (p. 1) asks users to cite the program this way, and Kenny, Ackerman & Kashy (2024, p. 577) cite it as Kenny (2015). | no | The citation for APIM_MM in Paper 1. The manuals are in the next row. |
 | Kenny (2016, 2019). *APIM_MM* [manual]. | [2019](https://davidakenny.net/doc/APIM_MM.pdf); [2016, Wayback](http://web.archive.org/web/20161207212246/http://davidakenny.net/doc/APIM_MM.pdf) | App output splits nonindependence into up to seven grouped parts, including covariates and negative parts. The 2016 version calls this "unique to APIM_MM". | no | Software; multiple predictors and covariates; grouped parts, not four separate routes. |
 | Bolger & Laurenceau (2016). FLASHE webinar, with Q&A **(new)** and user guide **(new)**. | [webinar](https://cancercontrol.cancer.gov/sites/default/files/2020-06/flashe-webinar-2.5.2016.pdf); [Q&A](https://cancercontrol.cancer.gov/sites/default/files/2020-06/qanda-flashe.pdf); [guide](https://cancercontrol.cancer.gov/sites/default/files/2022-08/FLASHE%20Dyadic%20Analysis%20Users%20Guide%20_%20PUF%20508C.pdf) | Self-efficacy and fruit/vegetable intake; four standardized routes plus residual. The Q&A says to use the full, untrimmed model and to fit both outcomes together. The SAS/Mplus guide fits the APIM but does not compute the routes. | no | First worked numerical teaching example; practical advice. |
 | Bolger & Laurenceau (2025, 2026). Dyadic workshops: UMass 2025 and 2026, Zurich 2–4 June 2026 **(new)**. | [UMass 2026 listing](https://www.umass.edu/family/events/introduction-dyadic-data-analysis-2026-virtual-workshop); Zurich notes in `~/Downloads/Literatur zum Ordnen Stats/` | UMass: same FLASHE example with R/Mplus files; the 2026 listing names "decomposition of interdependence effects in APIM". Zurich Day 2, slide 48: "use path tracing to partition the dyadic covariance" as a next step, not worked through. | no | Current teaching; no CIs for the contributions. |
-| Wickham & Knee (2012). *Personality and Social Psychology Review*. | [10.1177/1088868312447897](https://doi.org/10.1177/1088868312447897) | Interdependence theory and the APIM; compare the outcome covariance before and after the predictors. | no | Theoretical reason to report the total explained part. |
+| Wickham & Knee (2012). *Personality and Social Psychology Review*. | [10.1177/1088868312447897](https://doi.org/10.1177/1088868312447897) | Interdependence theory and the APIM; compare the outcome covariance before and after the predictors. **December:** full text read. It teaches the total share as 1 − residual covariance / unconditional covariance, for MLM (null vs full model) and SEM (actor, partner and A × P paths fixed to 0), with a worked example (71 couples) and SAS and SPSS syntax. No split by route. The printed "approximately 85%" (1 − .105/.863 = .847) is miscomputed. The correct share is about 87% (.878 with .863, or .874 with the 0.836 given on p. 386). | no | Theoretical reason to report the total explained part. |
 | Bonito (2022). *Comm 640 class notes*, section 10.3. University of Arizona. **New.** | [course text](https://commresearch.arizona.edu/classes/comm640/640_Book/docs/the-actor-partner-interdependence-model-apim.html) | Prints the four-term formula in correlation units and the exchangeable case 2ap + r(a² + p²). No numbers. | no | Only course text found outside the Kenny and Bolger/Laurenceau materials. |
 | Kenny, Ackerman & Kashy (2024). Handbook chapter 23, section 23.5, pp. 577–580. | [10.1017/9781009170123.024](https://doi.org/10.1017/9781009170123.024); OSF: [partition](https://osf.io/zt9s6/), [longitudinal](https://osf.io/7w3my/) | Four routes plus residual for distinguishable and exchangeable dyads; two-wave example. Tables 23.3–23.4 add multiple predictors, covariates and cross-terms. The partition OSF output gives grouped, signed parts, including covariate and cross-predictor terms, without CIs. | partial | Published methods reference; multiple predictors, covariates. Its ILD section has no partition (23.6.3, pp. 585–588; 103 couples, 14 days; the longitudinal OSF code fits within/between effects and random slopes, with no partition at either level). p. 566 excludes non-normal outcomes (binary, ordinal, count). Errata below. |
 
@@ -119,23 +138,30 @@ chapter, checked against the page images, and one in the draft:
 | Source | DOI | Summary | ILD | Main contribution |
 |:--|:--|:--|:--|:--|
 | Dwyer et al. (2017). *American Journal of Preventive Medicine*. | [10.1016/j.amepre.2017.01.011](https://doi.org/10.1016/j.amepre.2017.01.011) | FLASHE. Autonomous motivation and fruit/vegetable intake; 22.6% of the parent–teen correlation explained. Strictly, the share is of the covariance left after the controls: the denominator is the controls-only model's outcome residual covariance (1.980), and the numerators use the final model's residual motivation moments. | no | First published four-route application; controls; formulas in the supplement. |
-| Burns (2019). *Preventive Medicine*. | [10.1016/j.ypmed.2019.105756](https://doi.org/10.1016/j.ypmed.2019.105756) | FLASHE. Enjoyment, self-efficacy and physical activity; routes in correlation units and percent. | no | Two predictors; cross-predictor terms. |
+| Burns (2019). *Preventive Medicine*. | [10.1016/j.ypmed.2019.105756](https://doi.org/10.1016/j.ypmed.2019.105756) | FLASHE. Enjoyment, self-efficacy and physical activity; routes in correlation units and percent. **December:** a 2020 conference abstract (*RQES*, 91(sup1), A-35) gives the same split as ranges only (member-driven 0.7% to 6.5%, actor-driven 3.3% to 5.7%). | no | Two predictors; cross-predictor terms. |
 | Lee et al. (2021). *Journal of Child and Family Studies*. | [10.1007/s10826-021-01906-6](https://doi.org/10.1007/s10826-021-01906-6) | Mother–daughter mental health and closeness. | no | Outside FLASHE; follows Dwyer. |
 | Ferraris et al. (2022). *Journal of Family Psychology*. | [10.1037/fam0001009](https://doi.org/10.1037/fam0001009) | Social support and well-being; appendix prints the four formulas with numbers. The printed values give 29.24%, not the reported 28.76%, so it is not a replication target. | no | Formulas in an appendix. |
-| Fu et al. (2025). *International Journal of Physical Activity and Health*. | [10.18122/ijpah.4.1.3.boisestate](https://doi.org/10.18122/ijpah.4.1.3.boisestate) | Parents' perceived health and child movement; four routes plus residual. | no | Mother–father dyads. |
+| Fu et al. (2025). *International Journal of Physical Activity and Health*. | [10.18122/ijpah.4.1.3.boisestate](https://doi.org/10.18122/ijpah.4.1.3.boisestate) | Parents' perceived health and child movement; four routes plus residual. **December:** Table 3 gives 66.3% of r = .52 (Model 1) and 61.8% of r = .60 (Model 2) explained. The actor–actor part is the largest in both (34.0% and 25.3%). | no | Mother–father dyads. |
 
 ### 2b. Total or grouped share explained
 
 | Source | DOI | Summary | ILD | Main contribution |
 |:--|:--|:--|:--|:--|
-| Popp, Laursen, Kerr, Stattin & Burk (2008). *Developmental Psychology*. **New.** | [10.1037/0012-1649.44.4.1028](https://doi.org/10.1037/0012-1649.44.4.1028) | Swedish adolescent friends' intoxication, three yearly waves. Lagged APIM: actor = stability, partner = influence. 32–56% of the friends' later correlation explained. Formula in footnote 1, "adapted from Kenny et al., 2006, p. 146". | partial | Earliest application found; panel APIM; shares compared across groups. |
-| Giletta et al. (2011). *Developmental Psychology*. **New.** | [10.1037/a0023872](https://doi.org/10.1037/a0023872) | Dutch adolescent friends' depressive symptoms, two waves, exchangeable dyads. Stability and influence explain 23% of later similarity (girls). | partial | Exchangeable dyads; replicates Popp's procedure. |
+| Popp, Laursen, Kerr, Stattin & Burk (2008). *Developmental Psychology*. **New.** | [10.1037/0012-1649.44.4.1028](https://doi.org/10.1037/0012-1649.44.4.1028) | Swedish adolescent friends' intoxication, three yearly waves. Lagged APIM: actor = stability, partner = influence. 32–56% of the friends' later correlation explained. Formula in footnote 1, "adapted from Kenny et al., 2006, p. 146". **December:** the percentages seem to be the explained correlation itself, not a share of the observed r. For Time 2 friends the paper prints 47%, and the figures give about .47 explained of r = .59, a share of about 80%. | partial | Earliest application found; panel APIM; shares compared across groups. |
+| Giletta et al. (2011). *Developmental Psychology*. **New.** | [10.1037/a0023872](https://doi.org/10.1037/a0023872) | Dutch adolescent friends' depressive symptoms, two waves, exchangeable dyads. Stability and influence explain 23% of later similarity (girls). **December:** the 23% may also be the explained correlation itself (about .23), not a share of the ICC. | partial | Exchangeable dyads; replicates Popp's procedure. |
 | Figueroa et al. (2019). *Public Health Nutrition*. | [10.1017/S136898001800383X](https://doi.org/10.1017/S136898001800383X) | FLASHE, multigroup path analysis by parent role. Covariance explained, healthy beverages: 12.78% (mother–teen) vs 17.46% (father–teen). Shares only, no routes, and the difference is not tested. | no | Shares compared across dyad types. |
 | Velten & Margraf (2017). *PLOS ONE*. | [10.1371/journal.pone.0172855](https://doi.org/10.1371/journal.pone.0172855) | Sexual satisfaction in couples (APIM_MM). The APIM explains 53.7% of the nonindependence, between-dyad covariates 27.8%. | no | Covariate share. |
+| Velten, Brailovskaia & Margraf (2019). *The Journal of Sex Research*. **New (December).** | [10.1080/00224499.2018.1491521](https://doi.org/10.1080/00224499.2018.1491521) | Sexual function in 920 couples, from the same 964-couple survey sample as Velten & Margraf (2017). APIM_MM: 37.3% of the nonindependence (r = .70) explained by traits and covariates. Recomputed from the partial r (.63) and the R² values: 37.5%. | no | Total share only. |
 | De Padova et al. (2021). *Cancer Medicine*. | [10.1002/cam4.3961](https://doi.org/10.1002/cam4.3961) | Cancer survivors and caregivers; APIM_MM tables in the supplement with grouped and negative parts. In model 3 the main text calls .106 the overall correlation; the supplement gives .137 overall and .106 due to the APIM. | no | Negative and cross-predictor parts. |
-| Vadgama (2017). Doctoral dissertation, Syracuse University. **New.** | No DOI. [SURFACE](https://surface.syr.edu/etd/816); ProQuest 10682594 | 127 Asian-Indian immigrant couples; father involvement. APIM_MM partition: 66.75% of r = .54 explained; covariate share split out; pie chart. | no | Three predictors plus a covariate; pie-chart reporting. |
+| Vadgama (2017). Doctoral dissertation, Syracuse University. **New.** | No DOI. [SURFACE](https://surface.syr.edu/etd/816); ProQuest 10682594 | 127 Asian-Indian immigrant couples; father involvement. APIM_MM partition: 66.75% of r = .54 explained; covariate share split out; pie chart. **December:** the same chart is on a 2017 NCFR poster (Vadgama & Ramadoss). | no | Three predictors plus a covariate; pie-chart reporting. |
 | Riccio (2020). Doctoral dissertation, New York University. **New.** | No DOI. ProQuest 27828980 | 128 roommate dyads (exchangeable); 52.8% of r = .20 explained, including a negative part (−19.8%). | no | Exchangeable dyads; negative component. |
 | Jang (2016). Doctoral dissertation, Washington University in St. Louis. | [10.7936/K7B27SKT](https://doi.org/10.7936/K7B27SKT) | Negotiation dyads; 5.4% and 23.7% of the nonindependence explained (Study 5). | no | Total share only. |
+| Wlaschin (2011). Doctoral dissertation, University of Minnesota. **New (December).** | No DOI. [Conservancy](https://hdl.handle.net/11299/116557) | 95 roommate dyads, three waves, lagged APIM after Popp et al. An "APIM correlation proportion score" per behavior and subgroup, e.g. sedentary time 8% (Time 2) and 22% (Time 3). A rough check did not reproduce these values. | partial | Lagged total share in many subgroups. |
+| Zerubavel, Hoffman, Reich, Ochsner & Bearman (2018). *PNAS*. **New (December).** | [10.1073/pnas.1802176115](https://doi.org/10.1073/pnas.1802176115) | Round robin of 16 students (120 exchangeable dyads), two waves. Later liking is regressed on both members' neural reward response and earlier liking. The APIM explains 27% of the reciprocity correlation (r = .52), the brain-only model 14%. Path tracing with the published coefficients gives 26% and 14%. | partial | Total share, neuroscience. |
+| Hinnekens, Stas, Gistelinck & Verhofstadt (2020). *European Journal of Social Psychology*. **New (December).** | [10.1002/ejsp.2614](https://doi.org/10.1002/ejsp.2614) | 152 couples, understanding and dyadic adjustment. APIM_MM: 37.97% of the partner correlation (.56) explained. Also in Hinnekens (2017), dissertation, Ghent University. | no | Total share only. |
+| Settele (2022). Master's thesis, University of Salzburg. **New (December).** | No DOI. [ePLUS](https://eplus.uni-salzburg.at/obvusbhs/content/titleinfo/8026365/full.pdf) | 105 parent–child triads analysed as mother–father dyads. APIM_MM: 2.02%, 0% and 5.35% of r = .48 explained in three models. | no | Total share only. |
+| Sperner (2024). Master's thesis, University of Innsbruck. **New (December).** | No DOI. [ULB Tirol](https://ulb-dok.uibk.ac.at/ulbtirolhs/9713615) | 152 friend dyads (exchangeable), three single-predictor APIMs in APIM_MM: 15.7%, −1.12% and −1.71% explained. The negative shares are called not meaningful. | no | Total share, negative values. |
+| Budiarto, Hastuti & Kartasasmita (2025). *The Open Psychology Journal*. **New (December).** | [10.2174/0118743501369184250207094654](https://doi.org/10.2174/0118743501369184250207094654) | 102 Indonesian families, being phubbed and positive family communication. APIM_MM, share given for father–mother dyads only: 0.18% of r = .378. | no | Total share only. |
 | Cavalcanti et al. (2026). Preprint. | [10.21203/rs.3.rs-9910824/v1](https://doi.org/10.21203/rs.3.rs-9910824/v1) | Conversational enjoyment; crossed mixed model; signed contributions of many predictors. The exact share is 24.0% of the partner covariance; the same-predictor rows sum to 15.7%, the rest is cross-predictor terms. | partial | Many predictors; repeated encounters, not within/between levels. |
 
 ### 2c. Longitudinal and ILD applications closest to the question
@@ -233,20 +259,21 @@ nonlinear link.
 These could not be opened (Cloudflare, APA login or print only). Snippets
 and full-text index searches of most of them found no "path tracing" or
 "explained by the actor" hits, so a positive find is unlikely. All are
-worth a quick check through the UZH library.
+worth a quick check through the UZH library. **December:** five of them
+were read in full (see the notes) and need no further check.
 
 | Source | DOI or ID | Why |
 |:--|:--|:--|
 | Kenny, Kashy & Cook (2006), p. 146 | ISBN 9781572309869 | Probably the first printed formula. |
 | Laurenceau & Bolger (2012), Mehl & Conner handbook, pp. 407–422 | ISBN 9781609187477 | Main ILD dyad chapter; only snippets seen. |
-| Iida, Savord & Ledermann (2023), *Personal Relationships* | [10.1111/pere.12468](https://doi.org/10.1111/pere.12468) | Review of longitudinal dyadic models. Wiley shows a "verify you are human" check. |
+| Iida, Savord & Ledermann (2023), *Personal Relationships* | [10.1111/pere.12468](https://doi.org/10.1111/pere.12468) | Review of longitudinal dyadic models. Wiley shows a "verify you are human" check. **December:** read in full. It names the residual correlation as interdependence left after the predictors, but gives no share or split. |
 | Kenny & Kashy (2011), *Handbook of advanced multilevel analysis* | [10.4324/9780203848852.ch17](https://doi.org/10.4324/9780203848852.ch17) | Kenny's MLM chapter with an over-time example. |
-| Kenny (2018), *Personal Relationships*, 25(2), 160–170 | [10.1111/pere.12240](https://doi.org/10.1111/pere.12240) | "Reflections on the actor-partner interdependence model". Only the abstract and references were seen. |
+| Kenny (2018), *Personal Relationships*, 25(2), 160–170 | [10.1111/pere.12240](https://doi.org/10.1111/pere.12240) | "Reflections on the actor-partner interdependence model". Only the abstract and references were seen. **December:** read in full. It covers the k ratio and the APIM_MM and APIM_SEM apps, but not the partition of nonindependence. |
 | Kashy & Kenny (2000), *Handbook of research methods in social and personality psychology* (1st ed.), pp. 451–477 | No DOI | Earlier chapter cited by APIM_MM; the text was not found. |
-| Westman & Vinokur (1998), *Human Relations* | [10.1177/001872679805100202](https://doi.org/10.1177/001872679805100202) | SEM of why spouses' depression correlates: common stressors vs crossover. May quantify the parts. Free copy on Deep Blue (browser download). |
+| Westman & Vinokur (1998), *Human Relations* | [10.1177/001872679805100202](https://doi.org/10.1177/001872679805100202) | SEM of why spouses' depression correlates: common stressors vs crossover. May quantify the parts. Free copy on Deep Blue (browser download). **December:** read in full. It compares nested models but does not compute how much of the correlation each route carries. |
 | Howe, Levy & Caplan (2004), *Journal of Family Psychology* | [10.1037/0893-3200.18.4.639](https://doi.org/10.1037/0893-3200.18.4.639) | Common stressors vs stress transmission in couples. |
-| Mehulić (2024), doctoral dissertation, University of Zagreb | [10.17234/diss.2024.266578](https://doi.org/10.17234/diss.2024.266578) | Dyadic diary DSEM APIM, 140 couples. |
-| Schatz (2018), doctoral dissertation, University of Duisburg-Essen | Repository blocked | Job-insecurity crossover with longitudinal dyadic data; matched the phrase "explained by the APIM". |
+| Mehulić (2024), doctoral dissertation, University of Zagreb | [10.17234/diss.2024.266578](https://doi.org/10.17234/diss.2024.266578) | Dyadic diary DSEM APIM, 140 couples. **December:** read in full. It reports partner random-intercept and residual covariances, but no share or split. |
+| Schatz (2018), doctoral dissertation, University of Duisburg-Essen | Repository blocked | Job-insecurity crossover with longitudinal dyadic data; matched the phrase "explained by the APIM". **December:** read in full. It repeats that the residual correlation is the nonindependence the APIM cannot explain, but computes no share. |
 | Iida, Shrout, Laurenceau & Bolger (2023), *APA handbook of research methods in psychology* | [10.1037/0000318-016](https://doi.org/10.1037/0000318-016) | ILD chapter; may include a dyadic example. |
 
 Also worth asking J-P and Niall whether their dyadic ILD workshop slides
@@ -276,6 +303,14 @@ search used seven agents, each with a different strategy:
 Verifier agents checked each new claim in the full text, and a final agent
 looked for gaps. All DOIs were checked against Crossref.
 
+**December 2026 search.** Nine search agents with one strategy each
+(forward citations of method sources and of applications, full-text
+phrases, theses, other grey literature, eleven languages, a field sweep,
+backward references), snowball rounds on every new hit, three Codex agents,
+and a blind second check of all 97 candidate works, with a third check
+where the two verdicts differed. Google Scholar blocked automated searches.
+Paywalled papers were downloaded by hand.
+
 **Checked and left out.** These were checked and have no decomposition:
 
 - Expected teaching sources: Kenny (1996); Kenny & Cook (1999); Cook & Kenny
@@ -291,6 +326,23 @@ looked for gaps. All DOIs were checked against Crossref.
   al. (2022); Niermann et al. (2020/2022); Kim & Chae (2024/2025);
   Damrongsakul (2022); Niu et al. (2026); Jang, Bottom & Elfenbein (2025).
   Vu et al. (2026) was excluded from the abstract only.
+- **December**, after a full-text check: Moloney (2017), Caban (2025),
+  Simpson et al. (2026), Xiao et al. (2024), Soares et al. (2023), Phillips
+  (2019), Kunkel-Jordan (2019), Wood (2015), Ivanich (2018), Knight (2011)
+  and Vinokur et al. (1996). Zerubavel (2016), the dissertation behind
+  Zerubavel et al. (2018), has no share. Papers downloaded by hand and read
+  in full: Kenny et al. (2002), Kenny & La Voie (1985), Kiuru et al.
+  (2012), Salvas et al. (2025), Pereira & Tavares (2026), Sadler et al.
+  (2011) and Legerski et al. (2015). Several report the partner correlation
+  before and after the predictors without turning it into a share. Five
+  more are marked **December** under "Promising, but no access".
+- **December**, close but not the method: Kenny & Ackerman's power appendix
+  (2019, 2023) and APIMPower (Ackerman & Kenny, 2016) print the grouped
+  formula for the partner correlation, but only to derive standard errors.
+  Wickham & Macia (2019) show that the dyad-level variance equals the
+  partner covariance, without an explained share. Laursen et al. (2008),
+  Orth et al. (2018) and van den Broek et al. (2022) describe the lagged
+  routes in words or fit the model without computing the share.
 
 Weaker ILD near misses (synchrony and concordance studies without any
 explained share) are in the search log, not in these lists.
