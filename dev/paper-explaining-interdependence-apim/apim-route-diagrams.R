@@ -24,7 +24,8 @@
 # `values` and `p_values` give estimates for the paths, variances and
 # covariances (named a1, a2, p1, p2, c1, c2, var_x1, var_x2, var_c, cov_x1_x2,
 # cov_x1_c, cov_x2_c, psi), and `contributions` gives the size of each route
-# (named as in apim_routes).
+# (named as in apim_routes). A p-value named after a route, or "total" for
+# the sum of all routes, adds stars to that result.
 # Percentages are relative to the sum of all routes.
 
 local({
@@ -117,24 +118,24 @@ apim_layout <- function(covariate) {
       # subscript names, and just outside their own line (`offset`), so each
       # covers only that line. The covariance label runs along its arc.
       nodes = list(
-        X1 = c(0.235, 0.74), X2 = c(0.235, 0.40),
-        Y1 = c(0.735, 0.74), Y2 = c(0.735, 0.40),
-        e1 = c(0.895, 0.74), e2 = c(0.895, 0.40)
+        X1 = c(0.235, 0.71), X2 = c(0.235, 0.38),
+        Y1 = c(0.735, 0.71), Y2 = c(0.735, 0.38),
+        e1 = c(0.895, 0.71), e2 = c(0.895, 0.38)
       ),
-      box = c(width = 0.15, height = 0.15),
+      box = c(width = 0.15, height = 0.14),
       paths = list(
-        a1 = list(from = "X1", to = "Y1", y = c(0.74, 0.74), label = 0.50),
-        a2 = list(from = "X2", to = "Y2", y = c(0.40, 0.40), label = 0.50),
-        p2 = list(from = "X1", to = "Y2", y = c(0.715, 0.43), label = 0.68, offset = -0.035),
-        p1 = list(from = "X2", to = "Y1", y = c(0.425, 0.71), label = 0.68, offset = 0.035)
+        a1 = list(from = "X1", to = "Y1", y = c(0.71, 0.71), label = 0.50),
+        a2 = list(from = "X2", to = "Y2", y = c(0.38, 0.38), label = 0.50),
+        p2 = list(from = "X1", to = "Y2", y = c(0.685, 0.41), label = 0.68, offset = -0.035),
+        p1 = list(from = "X2", to = "Y1", y = c(0.405, 0.68), label = 0.68, offset = 0.035)
       ),
       arcs = list(
-        cov_x1_x2 = list(from = c(0.16, 0.795), to = c(0.16, 0.345),
-                         curvature = 0.30, label = c(0.075, 0.57), rot = 90),
-        var_x1 = list(from = c(0.21, 0.815), to = c(0.26, 0.815),
-                      curvature = -1, label = c(0.235, 0.885)),
-        var_x2 = list(from = c(0.21, 0.325), to = c(0.26, 0.325),
-                      curvature = 1, label = c(0.235, 0.255))
+        cov_x1_x2 = list(from = c(0.16, 0.76), to = c(0.16, 0.33),
+                         curvature = 0.30, label = c(0.075, 0.545), rot = 90),
+        var_x1 = list(from = c(0.195, 0.78), to = c(0.275, 0.78),
+                      curvature = -1, label = c(0.235, 0.88)),
+        var_x2 = list(from = c(0.195, 0.31), to = c(0.275, 0.31),
+                      curvature = 1, label = c(0.235, 0.21))
       )
     ))
   }
@@ -470,8 +471,11 @@ draw_apim_routes <- function(routes = "all", covariate = FALSE, title = NULL,
     value <- sum(contributions[routes])
     # Adding 0 turns a rounded -0 into 0.
     percent <- sprintf(" (%.1f%%)", round(100 * value / total, 1) + 0)
+    # Stars from the route's p-value, or the total's when all routes are shown.
+    key <- if (length(routes) == 1L) routes else if (setequal(routes, available)) "total" else ""
+    stars <- if (key %in% names(p_values)) .diagram_significance_stars(p_values[[key]]) else ""
     if (covariate || is.null(formula)) {
-      amount <- paste0(format_value(value), percent)
+      amount <- paste0(format_value(value), stars, percent)
       formula <- if (is.null(formula)) {
         substitute(plain(Contribution) == plain(AMOUNT), list(AMOUNT = amount))
       } else {
@@ -483,24 +487,24 @@ draw_apim_routes <- function(routes = "all", covariate = FALSE, title = NULL,
                                          names(values))])
       numbers <- paste0(
         "= ", if (length(factors) > 1) paste0(paste(format_value(factors), collapse = " × "), " = "),
-        format_value(value), percent
+        format_value(value), stars, percent
       )
     } else {
       numbers <- paste0("= ", paste(format_value(contributions[routes]), collapse = " + "),
-                        " = ", format_value(value))
+                        " = ", format_value(value), stars)
     }
   }
   if (!is.null(formula)) {
     grid::grid.text(
       # Lower with the covariate, below the label of the X2 variance.
       .diagram_math_label(as.expression(formula)), native(0.50),
-      native(if (covariate) 0.025 else if (is.null(numbers)) 0.045 else 0.15),
+      native(if (covariate) 0.025 else if (is.null(numbers)) 0.045 else 0.125),
       gp = grid::gpar(col = diagram_colours[["ink"]], fontsize = 12 * text_scale)
     )
   }
   if (!is.null(numbers)) {
     grid::grid.text(
-      numbers, native(0.50), native(0.065),
+      numbers, native(0.50), native(0.05),
       gp = grid::gpar(col = diagram_colours[["ink"]], fontsize = 12 * text_scale)
     )
   }
@@ -545,7 +549,13 @@ draw_apim_route_grid <- function(panels, ncol = 2, formulas = list(),
     heights <- (rev(seq_along(lines)) - 0.5) / length(lines)
     for (index in seq_along(lines)) {
       if (lines[index] == "key" && index == 1L && !is.null(arguments$p_values)) {
-        .draw_diagram_significance_key(TRUE, y = heights[index], fontsize = 11)
+        # The vignette key, but without leading zeros, as in APA style.
+        grid::grid.text(
+          expression("*" ~ italic(p) < ".05" * ";" ~~ "**" ~ italic(p) < ".01" * ";" ~~
+                       "***" ~ italic(p) < ".001"),
+          grid::unit(0.5, "native"), grid::unit(heights[index], "native"),
+          gp = grid::gpar(col = "#64748B", fontsize = 11)
+        )
       } else {
         grid::grid.text(lines[index], grid::unit(0.5, "native"),
                         grid::unit(heights[index], "native"),

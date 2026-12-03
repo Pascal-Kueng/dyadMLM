@@ -648,7 +648,8 @@ ggplot(ci_plot_data, aes(x = estimate, y = route, colour = route)) +
 ## 5. The routes as path diagrams
 
 The numbers of the path diagrams are the glmmTMB estimates from section 2. 
-The p-values in the note are bootstrap p-values from the draws in section 3.
+The stars and the p-values in the note are bootstrap p-values from the draws
+in section 3.
 
 `apim-route-diagrams.R` draws the diagrams. It numbers the members: the teen
 is member 1 and the parent member 2.
@@ -687,8 +688,13 @@ diagram_p_values <- diagram_inputs |>
   tibble::deframe()
 ```
 
-```{r route-diagrams, dev="svg", fig.width=12, fig.height=12, echo=FALSE}
-# Stars would all be the same here, so the note states the p-values once.
+```{r route-diagrams, dev="svg", fig.width=12, fig.height=13.5, echo=FALSE}
+# Stars mark the result of each route and the total. The paths and
+# covariances would all get the same stars, so the note states them once.
+route_p_values <- c(
+  diagram_p_values[c("actor_driven", "partner_driven", "x1_driven", "x2_driven", "residual")],
+  total = diagram_p_values[["total_covariance"]]
+)
 shown <- c("a1", "a2", "p1", "p2", "cov_x1_x2", "psi")
 draw_apim_route_grid(
   list(
@@ -701,13 +707,63 @@ draw_apim_route_grid(
   trace = c("1. Actor-driven", "3. Parent-driven"),
   note = c(
     "X = self-efficacy for eating fruit and vegetables, Y = fruit and vegetable intake (both 0 to 10).",
-    if (all(diagram_p_values[shown] < .001)) "All paths and covariances: p < .001 (bootstrap).",
+    paste("Stars: bootstrap p-values of the routes and the total.",
+          if (all(diagram_p_values[shown] < .001)) "All paths and covariances also have p < .001."),
     "Numbers may not add up exactly because of rounding."
   ),
   roles = c("teen", "parent"),
-  values = diagram_estimates, contributions = diagram_estimates,
-  text_scale = 1.35
+  values = diagram_estimates, p_values = route_p_values,
+  contributions = diagram_estimates, text_scale = 1.35
 )
+```
+
+### The routes as one waterfall
+
+The waterfall shows the glmmTMB routes in the order of the path diagrams,
+with the 95% CIs from section 3. Each whisker starts at the lower edge of its
+bar, so it shows the uncertainty of that route alone.
+
+```{r route-waterfall, dev="svg", fig.width=7, fig.height=4.2, echo=FALSE}
+route_order <- c(
+  actor_driven = "Actor-driven", partner_driven = "Partner-driven",
+  parent_driven = "Parent-driven", teen_driven = "Teen-driven",
+  residual = "Residual"
+)
+waterfall_data <- glmmtmb_cis |>
+  dplyr::filter(parameter %in% names(route_order)) |>
+  dplyr::mutate(route = factor(route_order[parameter], levels = route_order)) |>
+  dplyr::arrange(route) |>
+  dplyr::mutate(
+    x = as.numeric(route),
+    end = cumsum(estimate), start = end - estimate,
+    percent = 100 * estimate / sum(estimate)
+  )
+total <- dplyr::filter(glmmtmb_cis, parameter == "total_covariance")
+
+ggplot(waterfall_data, aes(x = x)) +
+  geom_rect(aes(xmin = x - 0.4, xmax = x + 0.4, ymin = start, ymax = end,
+                fill = route)) +
+  geom_errorbar(aes(ymin = start + ci_low, ymax = start + ci_high),
+                width = 0.15, colour = "#334155") +
+  # Each share sits just above its bar, to the right of the whisker.
+  geom_text(aes(x = x + 0.1, y = end, label = sprintf("%.1f%%", percent)),
+            hjust = 0, vjust = -0.5, colour = "#475569", size = 3.5) +
+  geom_hline(yintercept = total$estimate, linetype = "dotted",
+             colour = "#475569") +
+  annotate(
+    "text", x = 0.6, y = total$estimate, hjust = 0, vjust = -0.6,
+    colour = "#475569",
+    label = sprintf("Total = %.3f [%.3f, %.3f]",
+                    total$estimate, total$ci_low, total$ci_high)
+  ) +
+  scale_x_continuous(breaks = waterfall_data$x,
+                     labels = gsub("-", "\n", waterfall_data$route)) +
+  scale_y_continuous(expand = expansion(mult = c(0.02, 0.08))) +
+  scale_fill_manual(values = setNames(route_colours, route_labels)) +
+  labs(x = NULL, y = "Outcome covariance",
+       caption = "Whiskers and brackets: 95% CIs from 1999 dyad bootstrap samples.") +
+  theme_minimal() +
+  theme(legend.position = "none")
 ```
 
 ## 6. Example with a covariate
