@@ -687,20 +687,26 @@ diagram_p_values <- diagram_inputs |>
   tibble::deframe()
 ```
 
-```{r route-diagrams, dev="svg", fig.width=12, fig.height=10.4, echo=FALSE}
+```{r route-diagrams, dev="svg", fig.width=12, fig.height=12, echo=FALSE}
+# Stars would all be the same here, so the note states the p-values once.
+shown <- c("a1", "a2", "p1", "p2", "cov_x1_x2", "psi")
 draw_apim_route_grid(
   list(
     "1. Actor-driven" = "actor_driven", "2. Partner-driven" = "partner_driven",
     "3. Parent-driven" = "x2_driven", "4. Teen-driven" = "x1_driven",
-    "5. Residual" = "residual", "Total" = "all"
+    "5. Residual" = "residual",
+    "Total" = c("actor_driven", "partner_driven", "x2_driven", "x1_driven", "residual")
   ),
   formulas = list("Total" = quote(Cov(Y[S1], Y[S2]))),
-  trace = "1. Actor-driven",
-  note = "Percentages may not add up to 100 because of rounding.",
-  labels = list(predictor = "Efficacy", outcome = "Intake"),
+  trace = c("1. Actor-driven", "3. Parent-driven"),
+  note = c(
+    "X = self-efficacy for eating fruit and vegetables, Y = fruit and vegetable intake (both 0 to 10).",
+    if (all(diagram_p_values[shown] < .001)) "All paths and covariances: p < .001 (bootstrap).",
+    "Numbers may not add up exactly because of rounding."
+  ),
   roles = c("teen", "parent"),
-  values = diagram_estimates, p_values = diagram_p_values,
-  contributions = diagram_estimates
+  values = diagram_estimates, contributions = diagram_estimates,
+  text_scale = 1.35
 )
 ```
 

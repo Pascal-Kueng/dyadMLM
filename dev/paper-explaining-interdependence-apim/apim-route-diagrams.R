@@ -91,7 +91,7 @@ apim_routes <- list(
   ),
   residual = list(
     paths = c("e1", "e2"), link = "psi",
-    formula = quote(Cov(epsilon[S1], epsilon[S2]))
+    formula = quote(italic("ψ") == Cov(epsilon[S1], epsilon[S2]))
   )
 )
 
@@ -113,25 +113,28 @@ apim_buckets <- list(
 apim_layout <- function(covariate) {
   if (!covariate) {
     return(list(
+      # Partner labels sit past the crossing, toward the outcome member their
+      # subscript names, and just outside their own line (`offset`), so each
+      # covers only that line. The covariance label runs along its arc.
       nodes = list(
-        X1 = c(0.25, 0.70), X2 = c(0.25, 0.30),
-        Y1 = c(0.71, 0.70), Y2 = c(0.71, 0.30),
-        e1 = c(0.88, 0.70), e2 = c(0.88, 0.30)
+        X1 = c(0.235, 0.74), X2 = c(0.235, 0.40),
+        Y1 = c(0.735, 0.74), Y2 = c(0.735, 0.40),
+        e1 = c(0.895, 0.74), e2 = c(0.895, 0.40)
       ),
-      box = c(width = 0.19, height = 0.19),
+      box = c(width = 0.15, height = 0.15),
       paths = list(
-        a1 = list(from = "X1", to = "Y1", y = c(0.70, 0.70), label = 0.50),
-        a2 = list(from = "X2", to = "Y2", y = c(0.30, 0.30), label = 0.50),
-        p2 = list(from = "X1", to = "Y2", y = c(0.67, 0.34), label = 0.30),
-        p1 = list(from = "X2", to = "Y1", y = c(0.33, 0.66), label = 0.30)
+        a1 = list(from = "X1", to = "Y1", y = c(0.74, 0.74), label = 0.50),
+        a2 = list(from = "X2", to = "Y2", y = c(0.40, 0.40), label = 0.50),
+        p2 = list(from = "X1", to = "Y2", y = c(0.715, 0.43), label = 0.68, offset = -0.035),
+        p1 = list(from = "X2", to = "Y1", y = c(0.425, 0.71), label = 0.68, offset = 0.035)
       ),
       arcs = list(
-        cov_x1_x2 = list(from = c(0.155, 0.67), to = c(0.155, 0.33),
-                         curvature = 0.32, label = c(0.085, 0.50)),
-        var_x1 = list(from = c(0.225, 0.795), to = c(0.275, 0.795),
-                      curvature = -1, label = c(0.25, 0.88)),
-        var_x2 = list(from = c(0.225, 0.205), to = c(0.275, 0.205),
-                      curvature = 1, label = c(0.25, 0.12))
+        cov_x1_x2 = list(from = c(0.16, 0.795), to = c(0.16, 0.345),
+                         curvature = 0.30, label = c(0.075, 0.57), rot = 90),
+        var_x1 = list(from = c(0.21, 0.815), to = c(0.26, 0.815),
+                      curvature = -1, label = c(0.235, 0.885)),
+        var_x2 = list(from = c(0.21, 0.325), to = c(0.26, 0.325),
+                      curvature = 1, label = c(0.235, 0.255))
       )
     ))
   }
@@ -214,19 +217,39 @@ draw_apim_routes <- function(routes = "all", covariate = FALSE, title = NULL,
     intersect(active, names(layout$paths)), \(p) layout$paths[[p]]$from, ""
   )
 
-  # Label of a path or arc: its symbol, plus its estimate when highlighted.
+  # Label of a path or arc: its symbol, plus its estimate with three decimals
+  # when highlighted, so readers can redo the products. Stars only with
+  # p-values. With estimates, faint elements get no label.
+  format_value <- function(value) sub("^-", "−", sprintf("%.3f", round(value, 3) + 0))
   element_label <- function(name, symbol) {
     symbol <- with_roles(symbol, roles)
     if (is.null(values) || !is_active(name) || !name %in% names(values)) {
       return(symbol)
     }
-    p_value <- if (name %in% names(p_values)) p_values[[name]] else NULL
-    .diagram_estimate_label(symbol, values[[name]], p_value)
+    stars <- if (name %in% names(p_values)) .diagram_significance_stars(p_values[[name]]) else ""
+    substitute(LABEL == plain(VALUE), list(
+      LABEL = .diagram_math_label(symbol),
+      VALUE = paste0(format_value(values[[name]]), stars)
+    ))
   }
-  draw_label <- function(label, x, y, on, colour) {
-    .draw_residual_annotation(
-      label, x, y, fontsize = 13 * text_scale, colour = colour_if(on, colour)
+  show_label <- function(name) is.null(values) || is_active(name)
+  draw_label <- function(label, x, y, on, colour, rot = 0) {
+    if (rot == 0) {
+      return(.draw_residual_annotation(
+        label, x, y, fontsize = 11 * text_scale, colour = colour_if(on, colour)
+      ))
+    }
+    # Rotated label on a white box, measured before rotating.
+    label <- .diagram_math_label(as.expression(label))
+    gp <- grid::gpar(col = colour_if(on, colour), fontsize = 11 * text_scale)
+    flat <- grid::textGrob(label, gp = gp)
+    grid::grid.rect(
+      native(x), native(y),
+      width = grid::grobHeight(flat) + grid::unit(1.5, "mm"),
+      height = grid::grobWidth(flat) + grid::unit(2, "mm"),
+      gp = grid::gpar(fill = "white", col = NA)
     )
+    grid::grid.text(label, native(x), native(y), rot = rot, gp = gp)
   }
 
   if (newpage) grid::grid.newpage()
@@ -250,7 +273,8 @@ draw_apim_routes <- function(routes = "all", covariate = FALSE, title = NULL,
     list(
       x = x, y = path$y,
       label_x = x[1] + path$label * (x[2] - x[1]),
-      label_y = path$y[1] + path$label * (path$y[2] - path$y[1]),
+      label_y = path$y[1] + path$label * (path$y[2] - path$y[1]) +
+        (if (is.null(path$offset)) 0 else path$offset),
       colour = diagram_colours[[path_colours[[substr(name, 1, 1)]]]]
     )
   }
@@ -294,16 +318,17 @@ draw_apim_routes <- function(routes = "all", covariate = FALSE, title = NULL,
   }
 
   # Labels of paths and arcs, on top of all lines.
-  for (name in by_activity(names(layout$paths))) {
+  for (name in Filter(show_label, by_activity(names(layout$paths)))) {
     path <- path_geometry(name)
     symbol <- str2lang(paste0(substr(name, 1, 1), "[S", substr(name, 2, 2), "]"))
     draw_label(element_label(name, symbol), path$label_x, path$label_y,
                is_active(name), path$colour)
   }
-  for (name in by_activity(names(layout$arcs))) {
+  for (name in Filter(show_label, by_activity(names(layout$arcs)))) {
     arc <- layout$arcs[[name]]
     draw_label(element_label(name, arc_symbols[[name]]), arc$label[1],
-               arc$label[2], is_active(name), diagram_colours[["covariance"]])
+               arc$label[2], is_active(name), diagram_colours[["covariance"]],
+               rot = if (is.null(arc$rot)) 0 else arc$rot)
   }
 
   # Residuals point into the outcomes; psi is their covariance.
@@ -330,8 +355,10 @@ draw_apim_routes <- function(routes = "all", covariate = FALSE, title = NULL,
                     lwd = (if (on) 2 else 1.2) * text_scale)
   )
   psi_symbol <- if (word_roles) quote(italic("\u03c8")) else quote(italic("\u03c8")[S1 * S2])
-  draw_label(element_label("psi", psi_symbol),
-             e1[1], (e1[2] + e2[2]) / 2, on, diagram_colours[["residual"]])
+  if (show_label("psi")) {
+    draw_label(element_label("psi", psi_symbol),
+               e1[1], (e1[2] + e2[2]) / 2, on, diagram_colours[["residual"]])
+  }
 
   # Nodes. Predictors used by a highlighted route are dark.
   member_label <- function(variable, symbol, member) {
@@ -370,7 +397,7 @@ draw_apim_routes <- function(routes = "all", covariate = FALSE, title = NULL,
         r = grid::unit(0.04, "snpc"), gp = gp
       )
     }
-    font_size <- if (residual_node) 15 else if (word_labels) 14 else 19
+    font_size <- if (residual_node) 15 else if (word_labels) 14 else 15
     grid::grid.text(
       .diagram_math_label(as.expression(node_labels[[name]])),
       native(position[1]), native(position[2]),
@@ -398,11 +425,12 @@ draw_apim_routes <- function(routes = "all", covariate = FALSE, title = NULL,
         path$y[1] + share * (path$y[2] - path$y[1]))
     }
     badges <- list(
-      list(at = point_on(first, 0.82) + c(0, 0.06),
+      # Above the arrowhead into Y1, clear of the path labels.
+      list(at = c(first$x[2] - 0.05, layout$nodes[[layout$paths[[route$paths[1]]]$to]][2] + 0.065),
            text = paste("1", step_arrow(c(first$x[2], first$y[2]), c(first$x[1], first$y[1])))),
       # Beside a variance label, or above and left of a covariance label.
       list(at = link$label + if (identical(sources[[1]], sources[[2]]))
-             c(0.1, 0) else c(-0.035, 0.09),
+             c(0.15, 0) else c(0, 0.25),
            text = if (identical(sources[[1]], sources[[2]])) "2" else
              paste("2", step_arrow(sources[[1]], sources[[2]]))),
       list(at = point_on(second, 0.18) - c(0, 0.06),
@@ -411,7 +439,7 @@ draw_apim_routes <- function(routes = "all", covariate = FALSE, title = NULL,
     for (badge in badges) {
       badge_grob <- grid::textGrob(
         badge$text, native(badge$at[1]), native(badge$at[2]),
-        gp = grid::gpar(col = "white", fontsize = 12.5 * text_scale, fontface = "bold")
+        gp = grid::gpar(col = "white", fontsize = 11 * text_scale, fontface = "bold")
       )
       grid::grid.roundrect(
         native(badge$at[1]), native(badge$at[2]),
@@ -429,29 +457,51 @@ draw_apim_routes <- function(routes = "all", covariate = FALSE, title = NULL,
     grid::grid.text(
       title, native(0.03), native(0.955), just = "left",
       gp = grid::gpar(col = diagram_colours[["ink"]],
-                      fontsize = 15 * text_scale, fontface = "bold")
+                      fontsize = 13 * text_scale, fontface = "bold")
     )
   }
   if (is.null(formula) && length(routes) == 1L) formula <- apim_routes[[routes]]$formula
   if (!is.null(formula)) formula <- with_roles(formula, roles)
+  # Without the covariate, a second line gives the numbers: the three factors
+  # multiplied out for one route, or the routes added up for several.
+  numbers <- NULL
   if (!is.null(contributions)) {
     total <- sum(contributions[available])
     value <- sum(contributions[routes])
     # Adding 0 turns a rounded -0 into 0.
-    amount <- sprintf("%.3f (%.1f%%)", round(value, 3) + 0,
-                      round(100 * value / total, 1) + 0)
-    formula <- if (is.null(formula)) {
-      substitute(plain(Contribution) == plain(AMOUNT), list(AMOUNT = amount))
+    percent <- sprintf(" (%.1f%%)", round(100 * value / total, 1) + 0)
+    if (covariate || is.null(formula)) {
+      amount <- paste0(format_value(value), percent)
+      formula <- if (is.null(formula)) {
+        substitute(plain(Contribution) == plain(AMOUNT), list(AMOUNT = amount))
+      } else {
+        substitute(FORMULA == plain(AMOUNT), list(FORMULA = formula, AMOUNT = amount))
+      }
+    } else if (length(routes) == 1L) {
+      route <- apim_routes[[routes]]
+      factors <- unlist(values[intersect(c(route$paths[1], route$link, route$paths[2]),
+                                         names(values))])
+      numbers <- paste0(
+        "= ", if (length(factors) > 1) paste0(paste(format_value(factors), collapse = " × "), " = "),
+        format_value(value), percent
+      )
     } else {
-      substitute(FORMULA == plain(AMOUNT), list(FORMULA = formula, AMOUNT = amount))
+      numbers <- paste0("= ", paste(format_value(contributions[routes]), collapse = " + "),
+                        " = ", format_value(value))
     }
   }
   if (!is.null(formula)) {
     grid::grid.text(
       # Lower with the covariate, below the label of the X2 variance.
       .diagram_math_label(as.expression(formula)), native(0.50),
-      native(if (covariate) 0.025 else 0.045),
-      gp = grid::gpar(col = diagram_colours[["ink"]], fontsize = 13 * text_scale)
+      native(if (covariate) 0.025 else if (is.null(numbers)) 0.045 else 0.15),
+      gp = grid::gpar(col = diagram_colours[["ink"]], fontsize = 12 * text_scale)
+    )
+  }
+  if (!is.null(numbers)) {
+    grid::grid.text(
+      numbers, native(0.50), native(0.065),
+      gp = grid::gpar(col = diagram_colours[["ink"]], fontsize = 12 * text_scale)
     )
   }
   invisible(NULL)
@@ -466,8 +516,7 @@ draw_apim_route_grid <- function(panels, ncol = 2, formulas = list(),
                                  text_scale = 0.9, ...) {
   arguments <- list(...)
   nrow <- ceiling(length(panels) / ncol)
-  key_height <- (if (is.null(arguments$p_values)) 0 else 0.4) +
-    (if (is.null(note)) 0 else 0.3)
+  key_height <- (if (is.null(arguments$p_values)) 0 else 0.4) + 0.3 * length(note)
   grid::grid.newpage()
   grid::pushViewport(grid::viewport(layout = grid::grid.layout(
     nrow + 1, ncol,
@@ -491,14 +540,17 @@ draw_apim_route_grid <- function(panels, ncol = 2, formulas = list(),
   if (key_height > 0) {
     grid::pushViewport(grid::viewport(layout.pos.row = nrow + 1, layout.pos.col = seq_len(ncol)))
     grid::pushViewport(grid::viewport(xscale = c(0, 1), yscale = c(0, 1)))
-    if (!is.null(arguments$p_values)) {
-      .draw_diagram_significance_key(TRUE, y = if (is.null(note)) 0.5 else 0.7,
-                                     fontsize = 11)
-    }
-    if (!is.null(note)) {
-      grid::grid.text(note, grid::unit(0.5, "native"),
-                      grid::unit(if (is.null(arguments$p_values)) 0.5 else 0.25, "native"),
-                      gp = grid::gpar(col = "#64748B", fontsize = 11))
+    # One line each for the key and every note line, from the top.
+    lines <- c(if (!is.null(arguments$p_values)) "key", note)
+    heights <- (rev(seq_along(lines)) - 0.5) / length(lines)
+    for (index in seq_along(lines)) {
+      if (lines[index] == "key" && index == 1L && !is.null(arguments$p_values)) {
+        .draw_diagram_significance_key(TRUE, y = heights[index], fontsize = 11)
+      } else {
+        grid::grid.text(lines[index], grid::unit(0.5, "native"),
+                        grid::unit(heights[index], "native"),
+                        gp = grid::gpar(col = "#64748B", fontsize = 11))
+      }
     }
     grid::popViewport(2)
   }
