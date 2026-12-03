@@ -217,9 +217,23 @@ printed appendix and an online supplement.
     - maybe as a Short extension, optional example. lavaan supports multigroup models (`group =`), with routes defined per group and differences tested by constraints. In glmmTMB, dyadMLM’s composition blocks give the same tests. A cheap example: FLASHE mother–teen vs father–teen. NCI’s FLASHE user guide already tests mother/father differences, and Figueroa et al. (2019) already compared the explained shares by parent role, so it could even be the second example, without new data. Otherwise one paragraph plus supplement code.
   - mention that we show how to deal with random effects? maybe even with an example of school clustering? Does this work in SEM too or only MLM?
 
-Sections 2–9 are a draft (13 November 2026).
+### 2. The routes (current draft, from the Google Doc, 3 December 2026)
 
-### 2. The routes
+- To illustrate the covariance decomposition, the following section will use a running example from the FLASHE dataset, already used by Bolger…
+  - Example data/design explained briefly.
+- The basic path-tracing rules relevant to this application are…
+- This then allows us to partition the covariance between the partners’ outcomes into four interpretable routes plus the residual covariance. Each route is the product of three parts: a path into one outcome, the variance of one predictor or the covariance of the two predictors, and a path into the other outcome. A route is negative when one or three of these parts are negative.
+  - The first is what we call “actor-driven”: when both partners’ predictors covary across dyads (e.g., in dyads where one partner scores high on the predictor, the other tends to score high too), and each partner's predictor predicts their own outcome (i.e., has an actor effect), then the outcomes of both partners covary, in part, because of this.
+  - The second route is “partner-driven”: when both partners’ predictors covary, and each person's predictor predicts their partner’s outcome (i.e., has a partner effect), then the outcomes of both partners covary, in part, because of this.
+  - The third route we call “member 1-driven”. In our running example, we have distinguishable parent-teen dyads, so we can call this route “parent-driven”: when parents differ on the predictor, and the parent’s predictor predicts both their own outcome and their teen’s outcome (i.e., has both an actor and a partner effect), then the outcomes of both partners covary, in part, because of this, even if the partners’ predictors do not covary.
+  - The fourth route, “member 2-driven”, is the same as the third, but it starts with the teen and is thus called “teen-driven” in our running example: when teens differ on the predictor, and the teen’s predictor predicts both their own outcome and their parent’s outcome, then the outcomes of both partners covary, in part, because of this.
+- Like “actor effect” and “partner effect”, the route names are only labels. The routes describe associations across dyads, not causal effects or changes within a person.
+
+[insert conceptual plots]
+
+Sections 2–9 below are the older draft (13 November 2026), kept as a reference.
+
+### 2. The routes (older draft, reference)
 
 - Goal: name the five routes, show how each is built and what they add up to.
 - Running example: FLASHE, teen and parent self-efficacy → fruit and vegetable intake (Bolger & Laurenceau, 2016).
