@@ -691,10 +691,12 @@ diagram_p_values <- diagram_inputs |>
 draw_apim_route_grid(
   list(
     "1. Actor-driven" = "actor_driven", "2. Partner-driven" = "partner_driven",
-    "3. Teen-driven" = "x1_driven", "4. Parent-driven" = "x2_driven",
-    "5. Residual" = "residual", "All routes" = "all"
+    "3. Parent-driven" = "x2_driven", "4. Teen-driven" = "x1_driven",
+    "5. Residual" = "residual", "Total" = "all"
   ),
-  formulas = list("All routes" = quote(Cov(Y[S1], Y[S2]))),
+  formulas = list("Total" = quote(Cov(Y[S1], Y[S2]))),
+  trace = "1. Actor-driven",
+  note = "Percentages may not add up to 100 because of rounding.",
   labels = list(predictor = "Efficacy", outcome = "Intake"),
   roles = c("teen", "parent"),
   values = diagram_estimates, p_values = diagram_p_values,

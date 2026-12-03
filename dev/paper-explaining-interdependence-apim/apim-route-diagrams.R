@@ -8,13 +8,17 @@
 #   Y2 = a2 X2 + p2 X1 + c2 C + e2
 #
 # Every route joins one path into Y1 with one path into Y2, through the
-# variance or covariance of the variables those two paths start from. A
-# variance is drawn as a loop on top of the variable's box.
+# variance or covariance of the variables those two paths start from. Each
+# formula lists its three parts in the order a tracing passes them: from Y1
+# back along the first path, through the (co)variance, and forward along the
+# second path into Y2. A variance is drawn as a loop on the outer side of the
+# variable's box: above X1 and C, below X2.
 #
 #   source("apim-route-diagrams.R")
 #   draw_apim_routes("actor_driven")
 #   draw_apim_routes(apim_buckets$mixed, covariate = TRUE)
 #   draw_apim_route_grid(list("Mixed" = apim_buckets$mixed), covariate = TRUE)
+#   draw_apim_routes("actor_driven", trace = TRUE)  # numbers the tracing steps
 #
 # With results: `labels` names the variables, `roles` the two members,
 # `values` and `p_values` give estimates for the paths, variances and
@@ -51,39 +55,39 @@ diagram_colours <- c(
 apim_routes <- list(
   actor_driven = list(
     paths = c("a1", "a2"), link = "cov_x1_x2",
-    formula = quote(a[S1] * a[S2] %.% Cov(X[S1], X[S2]))
+    formula = quote(a[S1] %.% Cov(X[S1], X[S2]) %.% a[S2])
   ),
   partner_driven = list(
     paths = c("p1", "p2"), link = "cov_x1_x2",
-    formula = quote(p[S1] * p[S2] %.% Cov(X[S1], X[S2]))
+    formula = quote(p[S1] %.% Cov(X[S2], X[S1]) %.% p[S2])
   ),
   x1_driven = list(
     paths = c("a1", "p2"), link = "var_x1",
-    formula = quote(a[S1] * p[S2] %.% Var(X[S1]))
+    formula = quote(a[S1] %.% Var(X[S1]) %.% p[S2])
   ),
   x2_driven = list(
     paths = c("p1", "a2"), link = "var_x2",
-    formula = quote(p[S1] * a[S2] %.% Var(X[S2]))
+    formula = quote(p[S1] %.% Var(X[S2]) %.% a[S2])
   ),
   covariate_driven = list(
     paths = c("c1", "c2"), link = "var_c",
-    formula = quote(c[S1] * c[S2] %.% Var(italic(C)))
+    formula = quote(c[S1] %.% Var(italic(C)) %.% c[S2])
   ),
   x1_actor_with_c = list(
     paths = c("a1", "c2"), link = "cov_x1_c",
-    formula = quote(a[S1] * c[S2] %.% Cov(X[S1], italic(C)))
+    formula = quote(a[S1] %.% Cov(X[S1], italic(C)) %.% c[S2])
   ),
   c_with_x1_partner = list(
     paths = c("c1", "p2"), link = "cov_x1_c",
-    formula = quote(c[S1] * p[S2] %.% Cov(X[S1], italic(C)))
+    formula = quote(c[S1] %.% Cov(italic(C), X[S1]) %.% p[S2])
   ),
   c_with_x2_actor = list(
     paths = c("c1", "a2"), link = "cov_x2_c",
-    formula = quote(c[S1] * a[S2] %.% Cov(X[S2], italic(C)))
+    formula = quote(c[S1] %.% Cov(italic(C), X[S2]) %.% a[S2])
   ),
   x2_partner_with_c = list(
     paths = c("p1", "c2"), link = "cov_x2_c",
-    formula = quote(p[S1] * c[S2] %.% Cov(X[S2], italic(C)))
+    formula = quote(p[S1] %.% Cov(X[S2], italic(C)) %.% c[S2])
   ),
   residual = list(
     paths = c("e1", "e2"), link = "psi",
@@ -126,8 +130,8 @@ apim_layout <- function(covariate) {
                          curvature = 0.32, label = c(0.085, 0.50)),
         var_x1 = list(from = c(0.225, 0.795), to = c(0.275, 0.795),
                       curvature = -1, label = c(0.25, 0.88)),
-        var_x2 = list(from = c(0.225, 0.395), to = c(0.275, 0.395),
-                      curvature = -1, label = c(0.25, 0.48))
+        var_x2 = list(from = c(0.225, 0.205), to = c(0.275, 0.205),
+                      curvature = 1, label = c(0.25, 0.12))
       )
     ))
   }
@@ -157,8 +161,8 @@ apim_layout <- function(covariate) {
                     curvature = -1, label = c(0.29, 0.885)),
       var_c = list(from = c(0.265, 0.525), to = c(0.315, 0.525),
                    curvature = -1, label = c(0.29, 0.605)),
-      var_x2 = list(from = c(0.265, 0.245), to = c(0.315, 0.245),
-                    curvature = -1, label = c(0.29, 0.325))
+      var_x2 = list(from = c(0.265, 0.115), to = c(0.315, 0.115),
+                    curvature = 1, label = c(0.385, 0.095))
     )
   )
 }
@@ -174,7 +178,8 @@ draw_apim_routes <- function(routes = "all", covariate = FALSE, title = NULL,
                              labels = NULL, roles = c("1", "2"),
                              values = NULL, p_values = NULL,
                              contributions = NULL,
-                             formula = NULL, text_scale = 1, newpage = TRUE) {
+                             formula = NULL, trace = FALSE,
+                             text_scale = 1, newpage = TRUE) {
   available <- names(apim_routes)
   if (!covariate) {
     available <- setdiff(available, unlist(apim_buckets[c("covariate", "mixed")]))
@@ -272,8 +277,8 @@ draw_apim_routes <- function(routes = "all", covariate = FALSE, title = NULL,
     var_c = quote(sigma[italic(C)]^2)
   )
   if (word_roles) {
-    arc_symbols[] <- list(quote(sigma))
-    arc_symbols[startsWith(names(arc_symbols), "var")] <- list(quote(sigma^2))
+    arc_symbols[] <- list(quote(plain(Cov)))
+    arc_symbols[startsWith(names(arc_symbols), "var")] <- list(quote(plain(Var)))
   }
   for (name in by_activity(names(layout$arcs))) {
     arc <- layout$arcs[[name]]
@@ -373,6 +378,52 @@ draw_apim_routes <- function(routes = "all", covariate = FALSE, title = NULL,
     )
   }
 
+  # Tracing steps of a single route: 1 back along the path into Y1, 2 through
+  # the (co)variance, 3 forward along the path into Y2. Each badge shows the
+  # step and the direction of travel. The badges are placed for the diagram
+  # without the covariate.
+  if (trace && length(routes) == 1L && routes != "residual") {
+    route <- apim_routes[[routes]]
+    step_arrow <- function(from, to) {
+      angle <- atan2(to[2] - from[2], to[1] - from[1]) * 180 / pi
+      c("\u2192", "\u2197", "\u2191", "\u2196", "\u2190", "\u2199",
+        "\u2193", "\u2198", "\u2192")[round((angle %% 360) / 45) + 1]
+    }
+    first <- path_geometry(route$paths[1])
+    second <- path_geometry(route$paths[2])
+    link <- layout$arcs[[route$link]]
+    sources <- lapply(route$paths, \(p) layout$nodes[[layout$paths[[p]]$from]])
+    point_on <- function(path, share) {
+      c(path$x[1] + share * (path$x[2] - path$x[1]),
+        path$y[1] + share * (path$y[2] - path$y[1]))
+    }
+    badges <- list(
+      list(at = point_on(first, 0.82) + c(0, 0.06),
+           text = paste("1", step_arrow(c(first$x[2], first$y[2]), c(first$x[1], first$y[1])))),
+      # Beside a variance label, or above and left of a covariance label.
+      list(at = link$label + if (identical(sources[[1]], sources[[2]]))
+             c(0.1, 0) else c(-0.035, 0.09),
+           text = if (identical(sources[[1]], sources[[2]])) "2" else
+             paste("2", step_arrow(sources[[1]], sources[[2]]))),
+      list(at = point_on(second, 0.18) - c(0, 0.06),
+           text = paste("3", step_arrow(c(second$x[1], second$y[1]), c(second$x[2], second$y[2]))))
+    )
+    for (badge in badges) {
+      badge_grob <- grid::textGrob(
+        badge$text, native(badge$at[1]), native(badge$at[2]),
+        gp = grid::gpar(col = "white", fontsize = 12.5 * text_scale, fontface = "bold")
+      )
+      grid::grid.roundrect(
+        native(badge$at[1]), native(badge$at[2]),
+        width = grid::grobWidth(badge_grob) + grid::unit(3.5, "mm"),
+        height = grid::grobHeight(badge_grob) + grid::unit(2.4, "mm"),
+        r = grid::unit(0.5, "snpc"),
+        gp = grid::gpar(fill = diagram_colours[["ink"]], col = NA)
+      )
+      grid::grid.draw(badge_grob)
+    }
+  }
+
   # Title, and below the diagram the formula with the contribution.
   if (!is.null(title)) {
     grid::grid.text(
@@ -397,7 +448,9 @@ draw_apim_routes <- function(routes = "all", covariate = FALSE, title = NULL,
   }
   if (!is.null(formula)) {
     grid::grid.text(
-      .diagram_math_label(as.expression(formula)), native(0.50), native(0.045),
+      # Lower with the covariate, below the label of the X2 variance.
+      .diagram_math_label(as.expression(formula)), native(0.50),
+      native(if (covariate) 0.025 else 0.045),
       gp = grid::gpar(col = diagram_colours[["ink"]], fontsize = 13 * text_scale)
     )
   }
@@ -406,11 +459,15 @@ draw_apim_routes <- function(routes = "all", covariate = FALSE, title = NULL,
 
 # Several panels in a grid. `panels` is a named list: title = routes. Other
 # arguments, such as `labels` or `values`, are passed to draw_apim_routes().
+# `trace` names the panels that number their tracing steps, and `note` adds
+# a line below the panels.
 draw_apim_route_grid <- function(panels, ncol = 2, formulas = list(),
+                                 trace = character(), note = NULL,
                                  text_scale = 0.9, ...) {
   arguments <- list(...)
   nrow <- ceiling(length(panels) / ncol)
-  key_height <- if (is.null(arguments$p_values)) 0 else 0.4
+  key_height <- (if (is.null(arguments$p_values)) 0 else 0.4) +
+    (if (is.null(note)) 0 else 0.3)
   grid::grid.newpage()
   grid::pushViewport(grid::viewport(layout = grid::grid.layout(
     nrow + 1, ncol,
@@ -424,6 +481,7 @@ draw_apim_route_grid <- function(panels, ncol = 2, formulas = list(),
     do.call(draw_apim_routes, c(
       list(panels[[index]], title = names(panels)[index],
            formula = formulas[[names(panels)[index]]],
+           trace = names(panels)[index] %in% trace,
            text_scale = text_scale, newpage = FALSE),
       arguments
     ), quote = TRUE)
@@ -433,7 +491,15 @@ draw_apim_route_grid <- function(panels, ncol = 2, formulas = list(),
   if (key_height > 0) {
     grid::pushViewport(grid::viewport(layout.pos.row = nrow + 1, layout.pos.col = seq_len(ncol)))
     grid::pushViewport(grid::viewport(xscale = c(0, 1), yscale = c(0, 1)))
-    .draw_diagram_significance_key(TRUE, y = 0.5, fontsize = 11)
+    if (!is.null(arguments$p_values)) {
+      .draw_diagram_significance_key(TRUE, y = if (is.null(note)) 0.5 else 0.7,
+                                     fontsize = 11)
+    }
+    if (!is.null(note)) {
+      grid::grid.text(note, grid::unit(0.5, "native"),
+                      grid::unit(if (is.null(arguments$p_values)) 0.5 else 0.25, "native"),
+                      gp = grid::gpar(col = "#64748B", fontsize = 11))
+    }
     grid::popViewport(2)
   }
   grid::popViewport()
