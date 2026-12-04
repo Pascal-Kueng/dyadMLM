@@ -90,7 +90,7 @@ apim_routes <- list(
   ),
   residual = list(
     paths = c("e1", "e2"), link = "psi",
-    formula = quote(italic("ψ") == Cov(epsilon[S1], epsilon[S2]))
+    formula = quote(Cov(epsilon[S1], epsilon[S2]))
   )
 )
 
@@ -327,7 +327,8 @@ draw_apim_routes <- function(routes = "all", covariate = FALSE, title = NULL,
                rot = if (is.null(arc$rot)) 0 else arc$rot)
   }
 
-  # Residuals point into the outcomes; psi is their covariance.
+  # Residuals point into the outcomes. The arc between them is their
+  # covariance, named psi in `values`.
   on <- is_active("psi")
   residual_colour <- colour_if(on, diagram_colours[["residual"]])
   for (member in c("1", "2")) {
@@ -350,7 +351,8 @@ draw_apim_routes <- function(routes = "all", covariate = FALSE, title = NULL,
     gp = grid::gpar(col = residual_colour, fill = residual_colour,
                     lwd = (if (on) 2 else 1.2) * text_scale)
   )
-  psi_symbol <- if (word_roles) quote(italic("\u03c8")) else quote(italic("\u03c8")[S1 * S2])
+  # Labelled like the other covariances: Cov with role names, sigma with numbers.
+  psi_symbol <- if (word_roles) quote(plain(Cov)) else quote(sigma[epsilon[S1] * epsilon[S2]])
   if (show_label("psi")) {
     draw_label(element_label("psi", psi_symbol),
                e1[1], (e1[2] + e2[2]) / 2, on, diagram_colours[["residual"]])
