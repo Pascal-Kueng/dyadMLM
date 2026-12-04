@@ -21,12 +21,10 @@
 #   draw_apim_routes("actor_driven", trace = TRUE)  # numbers the tracing steps
 #
 # With results: `labels` names the variables, `roles` the two members,
-# `values` and `p_values` give estimates for the paths, variances and
-# covariances (named a1, a2, p1, p2, c1, c2, var_x1, var_x2, var_c, cov_x1_x2,
-# cov_x1_c, cov_x2_c, psi), and `contributions` gives the size of each route
-# (named as in apim_routes). A p-value named after a route, or "total" for
-# the sum of all routes, adds stars to that result.
-# Percentages are relative to the sum of all routes.
+# `values` gives estimates for the paths, variances and covariances (named
+# a1, a2, p1, p2, c1, c2, var_x1, var_x2, var_c, cov_x1_x2, cov_x1_c,
+# cov_x2_c, psi), and `contributions` gives the size of each route (named as
+# in apim_routes). Percentages are relative to the sum of all routes.
 
 local({
   helper_file <- c(
@@ -180,8 +178,7 @@ with_roles <- function(expression, roles) {
 # a bucket, or "all". Draws into the current viewport.
 draw_apim_routes <- function(routes = "all", covariate = FALSE, title = NULL,
                              labels = NULL, roles = c("1", "2"),
-                             values = NULL, p_values = NULL,
-                             contributions = NULL,
+                             values = NULL, contributions = NULL,
                              formula = NULL, trace = FALSE,
                              text_scale = 1, newpage = TRUE) {
   available <- names(apim_routes)
@@ -219,18 +216,16 @@ draw_apim_routes <- function(routes = "all", covariate = FALSE, title = NULL,
   )
 
   # Label of a path or arc: its symbol, plus its estimate with three decimals
-  # when highlighted, so readers can redo the products. Stars only with
-  # p-values. With estimates, faint elements get no label.
+  # when highlighted, so readers can redo the products. With estimates,
+  # faint elements get no label.
   format_value <- function(value) sub("^-", "−", sprintf("%.3f", round(value, 3) + 0))
   element_label <- function(name, symbol) {
     symbol <- with_roles(symbol, roles)
     if (is.null(values) || !is_active(name) || !name %in% names(values)) {
       return(symbol)
     }
-    stars <- if (name %in% names(p_values)) .diagram_significance_stars(p_values[[name]]) else ""
     substitute(LABEL == plain(VALUE), list(
-      LABEL = .diagram_math_label(symbol),
-      VALUE = paste0(format_value(values[[name]]), stars)
+      LABEL = .diagram_math_label(symbol), VALUE = format_value(values[[name]])
     ))
   }
   show_label <- function(name) is.null(values) || is_active(name)
@@ -425,31 +420,42 @@ draw_apim_routes <- function(routes = "all", covariate = FALSE, title = NULL,
       c(path$x[1] + share * (path$x[2] - path$x[1]),
         path$y[1] + share * (path$y[2] - path$y[1]))
     }
+    # A variance label is measured, so step 2 can end just left of it.
+    variance <- identical(sources[[1]], sources[[2]])
+    link_label <- grid::textGrob(
+      .diagram_math_label(element_label(route$link, arc_symbols[[route$link]])),
+      gp = grid::gpar(fontsize = 11 * text_scale)
+    )
     badges <- list(
       # Above the arrowhead into Y1, clear of the path labels.
-      list(at = c(first$x[2] - 0.05, layout$nodes[[layout$paths[[route$paths[1]]]$to]][2] + 0.065),
+      list(x = native(first$x[2] - 0.05),
+           y = layout$nodes[[layout$paths[[route$paths[1]]]$to]][2] + 0.065,
            text = paste("1", step_arrow(c(first$x[2], first$y[2]), c(first$x[1], first$y[1])))),
-      # Beside a variance label, or above and left of a covariance label.
-      list(at = link$label + if (identical(sources[[1]], sources[[2]]))
-             c(0.15, 0) else c(0, 0.25),
-           text = if (identical(sources[[1]], sources[[2]])) "2" else
-             paste("2", step_arrow(sources[[1]], sources[[2]]))),
-      list(at = point_on(second, 0.18) - c(0, 0.06),
+      # Left of a variance label, or at the end of a covariance where the
+      # tracing enters it.
+      if (variance) {
+        list(right = native(link$label[1]) - 0.5 * grid::grobWidth(link_label) -
+               grid::unit(2.5, "mm"),
+             y = link$label[2], text = "2")
+      } else {
+        list(x = native(link$label[1]),
+             y = link$label[2] + 0.25 * sign(sources[[1]][2] - sources[[2]][2]),
+             text = paste("2", step_arrow(sources[[1]], sources[[2]])))
+      },
+      list(x = native(point_on(second, 0.18)[1]), y = point_on(second, 0.18)[2] - 0.06,
            text = paste("3", step_arrow(c(second$x[1], second$y[1]), c(second$x[2], second$y[2]))))
     )
     for (badge in badges) {
-      badge_grob <- grid::textGrob(
-        badge$text, native(badge$at[1]), native(badge$at[2]),
-        gp = grid::gpar(col = "white", fontsize = 11 * text_scale, fontface = "bold")
-      )
+      gp <- grid::gpar(col = "white", fontsize = 11 * text_scale, fontface = "bold")
+      width <- grid::grobWidth(grid::textGrob(badge$text, gp = gp)) + grid::unit(3.5, "mm")
+      x <- if (is.null(badge$right)) badge$x else badge$right - 0.5 * width
       grid::grid.roundrect(
-        native(badge$at[1]), native(badge$at[2]),
-        width = grid::grobWidth(badge_grob) + grid::unit(3.5, "mm"),
-        height = grid::grobHeight(badge_grob) + grid::unit(2.4, "mm"),
+        x, native(badge$y), width = width,
+        height = grid::grobHeight(grid::textGrob(badge$text, gp = gp)) + grid::unit(2.4, "mm"),
         r = grid::unit(0.5, "snpc"),
         gp = grid::gpar(fill = diagram_colours[["ink"]], col = NA)
       )
-      grid::grid.draw(badge_grob)
+      grid::grid.text(badge$text, x, native(badge$y), gp = gp)
     }
   }
 
@@ -471,11 +477,8 @@ draw_apim_routes <- function(routes = "all", covariate = FALSE, title = NULL,
     value <- sum(contributions[routes])
     # Adding 0 turns a rounded -0 into 0.
     percent <- sprintf(" (%.1f%%)", round(100 * value / total, 1) + 0)
-    # Stars from the route's p-value, or the total's when all routes are shown.
-    key <- if (length(routes) == 1L) routes else if (setequal(routes, available)) "total" else ""
-    stars <- if (key %in% names(p_values)) .diagram_significance_stars(p_values[[key]]) else ""
     if (covariate || is.null(formula)) {
-      amount <- paste0(format_value(value), stars, percent)
+      amount <- paste0(format_value(value), percent)
       formula <- if (is.null(formula)) {
         substitute(plain(Contribution) == plain(AMOUNT), list(AMOUNT = amount))
       } else {
@@ -487,11 +490,11 @@ draw_apim_routes <- function(routes = "all", covariate = FALSE, title = NULL,
                                          names(values))])
       numbers <- paste0(
         "= ", if (length(factors) > 1) paste0(paste(format_value(factors), collapse = " × "), " = "),
-        format_value(value), stars, percent
+        format_value(value), percent
       )
     } else {
       numbers <- paste0("= ", paste(format_value(contributions[routes]), collapse = " + "),
-                        " = ", format_value(value), stars)
+                        " = ", format_value(value))
     }
   }
   if (!is.null(formula)) {
@@ -520,11 +523,11 @@ draw_apim_route_grid <- function(panels, ncol = 2, formulas = list(),
                                  text_scale = 0.9, ...) {
   arguments <- list(...)
   nrow <- ceiling(length(panels) / ncol)
-  key_height <- (if (is.null(arguments$p_values)) 0 else 0.4) + 0.3 * length(note)
+  note_height <- 0.3 * length(note)
   grid::grid.newpage()
   grid::pushViewport(grid::viewport(layout = grid::grid.layout(
     nrow + 1, ncol,
-    heights = grid::unit(c(rep(1, nrow), key_height), c(rep("null", nrow), "inches"))
+    heights = grid::unit(c(rep(1, nrow), note_height), c(rep("null", nrow), "inches"))
   )))
   for (index in seq_along(panels)) {
     grid::pushViewport(grid::viewport(
@@ -540,27 +543,15 @@ draw_apim_route_grid <- function(panels, ncol = 2, formulas = list(),
     ), quote = TRUE)
     grid::popViewport()
   }
-  # One key for the significance stars, below all panels.
-  if (key_height > 0) {
+  # The note below all panels, one line each from the top.
+  if (note_height > 0) {
     grid::pushViewport(grid::viewport(layout.pos.row = nrow + 1, layout.pos.col = seq_len(ncol)))
     grid::pushViewport(grid::viewport(xscale = c(0, 1), yscale = c(0, 1)))
-    # One line each for the key and every note line, from the top.
-    lines <- c(if (!is.null(arguments$p_values)) "key", note)
-    heights <- (rev(seq_along(lines)) - 0.5) / length(lines)
-    for (index in seq_along(lines)) {
-      if (lines[index] == "key" && index == 1L && !is.null(arguments$p_values)) {
-        # The vignette key, but without leading zeros, as in APA style.
-        grid::grid.text(
-          expression("*" ~ italic(p) < ".05" * ";" ~~ "**" ~ italic(p) < ".01" * ";" ~~
-                       "***" ~ italic(p) < ".001"),
-          grid::unit(0.5, "native"), grid::unit(heights[index], "native"),
-          gp = grid::gpar(col = "#64748B", fontsize = 11)
-        )
-      } else {
-        grid::grid.text(lines[index], grid::unit(0.5, "native"),
-                        grid::unit(heights[index], "native"),
-                        gp = grid::gpar(col = "#64748B", fontsize = 11))
-      }
+    heights <- (rev(seq_along(note)) - 0.5) / length(note)
+    for (index in seq_along(note)) {
+      grid::grid.text(note[index], grid::unit(0.5, "native"),
+                      grid::unit(heights[index], "native"),
+                      gp = grid::gpar(col = "#64748B", fontsize = 11))
     }
     grid::popViewport(2)
   }

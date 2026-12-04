@@ -647,9 +647,7 @@ ggplot(ci_plot_data, aes(x = estimate, y = route, colour = route)) +
 
 ## 5. The routes as path diagrams
 
-The numbers of the path diagrams are the glmmTMB estimates from section 2. 
-The stars and the p-values in the note are bootstrap p-values from the draws
-in section 3.
+The numbers of the path diagrams are the glmmTMB estimates from section 2.
 
 `apim-route-diagrams.R` draws the diagrams. It numbers the members: the teen
 is member 1 and the parent member 2.
@@ -657,19 +655,8 @@ is member 1 and the parent member 2.
 ```{r route-diagram-inputs, echo=FALSE}
 source("apim-route-diagrams.R")
 
-# Two-sided bootstrap p-value: twice the share of draws on the far side of 0.
-bootstrap_p_values <- glmmtmb_draws |>
-  tidyr::pivot_longer(
-    dplyr::everything(), names_to = "parameter", values_to = "draw"
-  ) |>
-  dplyr::summarise(
-    p_value = min(1, 2 * min(mean(draw <= 0), mean(draw >= 0))),
-    .by = parameter
-  )
-
-# Estimates and p-values with the diagram's names (teen = 1, parent = 2).
+# Estimates with the diagram's names (teen = 1, parent = 2).
 diagram_inputs <- glmmtmb_cis |>
-  dplyr::left_join(bootstrap_p_values, by = "parameter") |>
   dplyr::mutate(diagram_name = dplyr::recode(
     parameter,
     actor_teen = "a1", actor_parent = "a2",
@@ -681,21 +668,9 @@ diagram_inputs <- glmmtmb_cis |>
 diagram_estimates <- tibble::deframe(
   dplyr::select(diagram_inputs, diagram_name, estimate)
 )
-# Variances are always positive, so they get no p-value.
-diagram_p_values <- diagram_inputs |>
-  dplyr::filter(!startsWith(diagram_name, "var_")) |>
-  dplyr::select(diagram_name, p_value) |>
-  tibble::deframe()
 ```
 
 ```{r route-diagrams, dev="svg", fig.width=12, fig.height=13.5, echo=FALSE}
-# Stars mark the result of each route and the total. The paths and
-# covariances would all get the same stars, so the note states them once.
-route_p_values <- c(
-  diagram_p_values[c("actor_driven", "partner_driven", "x1_driven", "x2_driven", "residual")],
-  total = diagram_p_values[["total_covariance"]]
-)
-shown <- c("a1", "a2", "p1", "p2", "cov_x1_x2", "psi")
 draw_apim_route_grid(
   list(
     "1. Actor-driven" = "actor_driven", "2. Partner-driven" = "partner_driven",
@@ -704,15 +679,13 @@ draw_apim_route_grid(
     "Total" = c("actor_driven", "partner_driven", "x2_driven", "x1_driven", "residual")
   ),
   formulas = list("Total" = quote(Cov(Y[S1], Y[S2]))),
-  trace = c("1. Actor-driven", "3. Parent-driven"),
+  trace = c("1. Actor-driven", "2. Partner-driven", "3. Parent-driven", "4. Teen-driven"),
   note = c(
     "X = self-efficacy for eating fruit and vegetables, Y = fruit and vegetable intake (both 0 to 10).",
-    paste("Stars: bootstrap p-values of the routes and the total.",
-          if (all(diagram_p_values[shown] < .001)) "All paths and covariances also have p < .001."),
     "Numbers may not add up exactly because of rounding."
   ),
   roles = c("teen", "parent"),
-  values = diagram_estimates, p_values = route_p_values,
+  values = diagram_estimates,
   contributions = diagram_estimates, text_scale = 1.35
 )
 ```
