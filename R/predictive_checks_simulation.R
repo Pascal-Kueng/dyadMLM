@@ -33,6 +33,7 @@
 #' @section Supported models:
 #' Supports unweighted `glmmTMB` models with the following families:
 #' - `gaussian()`
+#' - `binomial()` for ungrouped 0/1, logical, or two-level factor responses
 #' - `poisson()`, `glmmTMB::compois()`, `glmmTMB::genpois()`, `glmmTMB::bell()`
 #' - `glmmTMB::nbinom1()`, `glmmTMB::nbinom2()`, `glmmTMB::nbinom12()`
 #' - `glmmTMB::truncated_poisson()`, `glmmTMB::truncated_nbinom1()`,
@@ -62,6 +63,11 @@
 #' matching [glmmTMB's predictions][glmmTMB::family_glmmTMB]. The checks compare
 #' observed and simulated scores. The scores do not measure
 #' distances on an underlying continuous scale.
+#'
+#' Binary `binomial()` models accept numeric 0/1, logical, and two-level factor
+#' responses. For factors, the first level represents 0. Grouped success/failure
+#' matrices and weighted proportions are rejected. Outcome checks show separate
+#' bars for 0 and 1 rather than an ECDF and do not add a redundant zero-count row.
 #'
 #' Because each dyad contains only two people, glmmTMB tends to underestimate
 #' the dyad variance in ordinal models, and also in zero-inflated and strongly
@@ -128,7 +134,7 @@ simulate_dyad_responses <- function(model, nsim = 1000, seed = NULL) {
 
   family <- stats::family(model)
   supported <- c(
-    "gaussian", "poisson", "nbinom1", "nbinom2", "nbinom12", "compois", "genpois",
+    "gaussian", "binomial", "poisson", "nbinom1", "nbinom2", "nbinom12", "compois", "genpois",
     "truncated_poisson", "truncated_nbinom1", "truncated_nbinom2",
     "truncated_compois", "truncated_genpois", "tweedie", "Gamma", "beta",
     "lognormal", "skewnormal", "bell", "t", "ordinal"
@@ -136,6 +142,12 @@ simulate_dyad_responses <- function(model, nsim = 1000, seed = NULL) {
   if (!family$family %in% supported) {
     stop("Unsupported family. ",
          "See the supported models in ?simulate_dyad_responses.", call. = FALSE)
+  }
+  if (family$family == "binomial" &&
+      !is.null(dim(stats::model.response(stats::model.frame(model))))) {
+    # glmmTMB stores trial totals as weights, so detect this before the general weights rejection.
+    stop("Grouped binomial responses are not supported; use one 0/1 outcome per fitted row.",
+         call. = FALSE)
   }
   if (any(stats::weights(model) != 1)) {
     stop("Predictive checks currently only support unweighted models.", call. = FALSE)
@@ -159,6 +171,26 @@ simulate_dyad_responses <- function(model, nsim = 1000, seed = NULL) {
 
   frame <- stats::model.frame(model)
   observed <- stats::model.response(frame) # response variable from frame (vector)
+  if (family$family == "binomial") {
+    if (!is.null(dim(observed))) {
+      stop("Grouped binomial responses are not supported; use one 0/1 outcome per fitted row.",
+           call. = FALSE)
+    }
+    if (is.logical(observed)) {
+      observed <- as.numeric(observed)
+    } else if (is.factor(observed)) {
+      if (nlevels(observed) != 2L) {
+        stop("A factor binomial response must have exactly two levels; the first level is 0.",
+             call. = FALSE)
+      }
+      observed <- as.numeric(observed) - 1
+    }
+    if (!is.numeric(observed) || any(!observed %in% c(0, 1))) {
+      stop("Binomial responses must be numeric 0/1, logical, or a two-level factor ",
+           "(first level = 0). Weighted proportions and grouped counts are not supported.",
+           call. = FALSE)
+    }
+  }
   if (family$family == "ordinal") {
     # Match predictions, which use category positions 1, 2, ..., K.
     observed <- as.numeric(observed)
@@ -234,6 +266,12 @@ simulate_dyad_responses <- function(model, nsim = 1000, seed = NULL) {
 
   # simulate() returns a data frame with one column per draw.
   simulated <- stats::simulate(model, nsim = nsim)
+  if (family$family == "binomial") {
+    # glmmTMB can return each draw as a two-column successes/failures matrix.
+    simulated[] <- lapply(simulated, function(draw) {
+      if (is.matrix(draw)) draw[, 1L] else as.numeric(draw)
+    })
+  }
   if (family$family == "ordinal") {
     # Convert factor columns to category scores before creating the matrix.
     simulated[] <- lapply(simulated, as.numeric)
