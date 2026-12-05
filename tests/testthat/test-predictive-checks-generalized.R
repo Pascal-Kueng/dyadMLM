@@ -114,6 +114,21 @@ test_that("supported scalar families and alternative links share the response-ch
 })
 
 
+test_that("binomial simulations work with the residual check", {
+  skip_if_not_installed("glmmTMB")
+  data <- generalized_check_test_data(stats::binomial())
+  model <- glmmTMB::glmmTMB(
+    outcome ~ predictor + role + (1 | dyad), data = data, family = stats::binomial()
+  )
+  simulations <- simulate_dyad_responses(model, nsim = 200, seed = 460)
+
+  expect_s3_class(
+    check_dyad_residuals(simulations, dyad = "dyad", role = "role", plot = FALSE),
+    "dyadMLM_residual_check"
+  )
+})
+
+
 test_that("NB2 offsets and dispersion-only missing values preserve fitted rows", {
   skip_if_not_installed("glmmTMB")
   withr::local_seed(8120)
