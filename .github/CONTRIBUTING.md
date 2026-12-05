@@ -35,3 +35,14 @@ locally, feel free to mention how.
 
 Please only use data you are permitted to share publicly. Never commit
 identifiable or confidential research data.
+
+## Using AI Tools
+
+You are welcome to use AI tools. Please treat their output as a draft: make
+sure you understand every change, and edit it until it is as clear and concise
+as code you would write yourself. You should be able to answer review questions
+in your own words.
+
+Contributions are most helpful when they come from your own work with dyadic
+data or your interest in the package. Pull requests that are mostly unreviewed
+AI output may be closed without a detailed review.
