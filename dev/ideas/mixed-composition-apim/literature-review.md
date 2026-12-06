@@ -1,8 +1,8 @@
 # Literature notes: mixed compositions and singletons
 
-Focused search and comparison, 1–2 October 2026. This is a starting evidence map,
-not an exhaustive systematic review. Bibliographic records for the 11 sources
-below are in [references.bib](references.bib).
+Focused search and comparison, 1–2 October 2026, updated 6 December 2026. This
+is a starting evidence map, not an exhaustive systematic review. Bibliographic
+records for the main sources below are in [references.bib](references.bib).
 
 ## Findings and originality boundary
 
@@ -11,6 +11,12 @@ exchangeable covariance parameterizations and two-part predictors all have
 precedents. Composition-specific slopes can be obtained using ordinary
 interactions. The focused search did not identify an exact published workflow
 combining all our examples, but that does not establish that none exists.
+
+The closest precedent is the multigroup SEM of Ledermann, Rudaz and Grob (2017).
+For complete cross-sectional Gaussian data, our unpooled model matches a
+three-group SEM with exchangeable same-sex groups. Joint MLMs of all
+compositions are common in applied work. The ones we checked use one
+exchangeable covariance structure for all couples.
 
 For cross-sectional Gaussian models, our random terms with near-zero remaining
 dispersion encode the marginal residual covariance. When the mean, covariance
@@ -38,10 +44,71 @@ Data: An Actor-Partner Interdependence Model Approach.*
   actor and partner slopes are already possible.
 - Uses SPSS `MIXED` and provides SAS `PROC MIXED` syntax. The demonstrated models
   impose one common compound-symmetric residual covariance across compositions.
+  Not re-checked against the full text in December 2026. Applied papers that
+  cite West et al. for their models use one exchangeable structure with equal
+  error variances for all couples, for example
+  [Behler et al. (2019)](https://pmc.ncbi.nlm.nih.gov/articles/PMC6386620/),
+  [Pollitt et al. (2020)](https://pmc.ncbi.nlm.nih.gov/articles/PMC7676150/) and
+  [Garcia et al. (2026)](https://pmc.ncbi.nlm.nih.gov/articles/PMC13061512/).
 - Our unpooled cross-sectional example instead has seven covariance parameters:
   three for FM, two for FF and two for MM. It permits unequal role variances in
   FM and different variances/correlations across compositions. This changes the
   assumptions; indicator coding alone does not.
+
+### Ledermann, Rudaz and Grob (2017): multigroup SEM for mixed compositions
+
+*Analysis of Group Composition in Multimember Multigroup Data.*
+[Paper](https://doi.org/10.1111/pere.12176),
+[submitted version](https://edoc.unibas.ch/58280/).
+
+- Presents the multimember multigroup (MMMG) APIM in SEM. The abstract names gay,
+  lesbian and heterosexual couples as an example, and a two-member three-group
+  APIM is one of three models discussed in detail.
+- Ledermann and Kenny (2017) call multigroup SEM the more flexible route when
+  some dyads are indistinguishable, citing this paper.
+- In multigroup SEM, each composition is a group with its own means, slopes,
+  variances and covariances unless equality constraints share them. In a
+  simulated check (complete cross-sectional Gaussian data, 300 female–male, 100
+  female–female and 100 male–male couples), our three-block model gave the same
+  outcome log-likelihood, estimates and standard errors as a three-group SEM
+  with exchangeable same-sex groups.
+- The SEM also models the predictors. With missing predictors, and in tests of
+  distinguishability, it therefore differs from our model. Its chi-square fit
+  test against the saturated model depends on the arbitrary member order in
+  exchangeable groups unless it is corrected as in Olsen and Kenny (2006).
+  Nested likelihood-ratio tests do not.
+- Not checked in the full text: the constraints in the same-sex groups, the data
+  set, and whether singletons appear.
+
+### Bolger, Laurenceau and DiGiovanni (2025): two-group hybrid model
+
+*Unified Analysis Model for Indistinguishable and Distinguishable Dyads.*
+Conference slides, [OSF](https://doi.org/10.17605/OSF.IO/WYDCJ).
+
+- Fits a two-group Mplus model. In the group of indistinguishable dyads, actor
+  effects, partner effects, intercepts and residual variances are equal for both
+  members. In the group of distinguishable dyads, all parameters are free.
+- Tests whether the indistinguishable actor or partner effect differs from the
+  average of the two distinguishable effects.
+- This is a two-group special case of Ledermann et al. (2017), which the slides
+  do not cite. Our model with pooled same-sex compositions gave the same outcome
+  log-likelihood, estimates and standard errors in a simulated check.
+- The slides also fit a two-group model that treats all dyads as
+  indistinguishable, and cover the known equivalence of actor–partner and
+  dyad-level models (Iida et al., 2018).
+
+### Wickham et al. (2016): composition-specific covariance in MLM
+
+*Accuracy and Bias in Perceptions of Conflict Style Among Same-Sex and
+Heterosexual Couples.* [Paper](https://doi.org/10.1016/j.jrp.2016.10.004),
+[full text](https://pmc.ncbi.nlm.nih.gov/articles/PMC6588187/).
+
+- One SAS `PROC MIXED` model for female same-sex, male same-sex and heterosexual
+  couples. The `GROUP=` option of the `REPEATED` statement gives each couple
+  type its own residual variance and partner covariance.
+- `GROUP=` keeps the same structure type for all groups, so all three types are
+  exchangeable here. Our model differs by giving female–male couples
+  role-specific variances.
 
 ### Knafl et al. (2009): incomplete distinguishable dyads
 
