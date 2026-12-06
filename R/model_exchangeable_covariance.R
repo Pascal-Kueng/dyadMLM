@@ -25,10 +25,12 @@
 #'   - `difference_indicator`: the exact name of the difference-indicator
 #'     column used in `difference_block`. It is required when `difference_block`
 #'     selects a block and optional when `difference_block = NULL`;
-#'   - `shared_indicator`: the exact shared composition-indicator column, coded
-#'     1 on the rows of this composition and 0 elsewhere, needed only for
-#'     composition-specific blocks in mixed-dyad models. It defaults to `"1"`,
-#'     meaning that every fitted row belongs to the pair and an ordinary
+#'   - `shared_indicator`: needed only for blocks of one composition in
+#'     mixed-dyad models. Name the column that is 1 on the rows of this
+#'     composition and 0 elsewhere, such as `".is_female_x_female"`, or a sum
+#'     of columns, such as
+#'     `"I(.is_female_x_male_female + .is_female_x_male_male)"`. It defaults to
+#'     `"1"`, meaning that every fitted row belongs to the pair and an ordinary
 #'     intercept is the shared intercept coordinate.
 #' @param posterior For `brms` models, return posterior `"mean"` matrices
 #'   (default), `"median"` matrices, or full posterior `"draws"`. Ignored for
@@ -46,6 +48,19 @@
 #' result <- dyadMLM::recover_exchangeable_covariance(model)
 #' print(result)
 #' ```
+#'
+#' To test whether a composition is distinguishable, also fit it as
+#' exchangeable on the same prepared data and compare the two models with
+#' [compare_nested_models()]. In the exchangeable model, the shared block adds
+#' up the composition's two role indicators and the difference block uses its
+#' member contrast (from `include_arbitrary_member_contrast = TRUE`):
+#'
+#' ```r
+#' us(0 + I(.is_female_x_male_female + .is_female_x_male_male) | coupleID) +
+#'   us(0 + .member_contrast_female_x_male_arbitrary | coupleID)
+#' ```
+#'
+#' Automatic matching recognizes these blocks.
 #'
 #' Supply `block_pairings` when automatic matching is ambiguous or when a
 #' model uses custom indicators or deliberately omitted blocks or terms.
@@ -653,6 +668,79 @@ split_exchangeable_interaction <- function(coefficient) {
   return(flatten_interaction_parts(parsed_expression))
 }
 
+# A shared block can add up indicator columns inside I(). For example,
+# I(.is_female_x_male_female + .is_female_x_male_male) fits a distinguishable
+# composition as exchangeable. The next four helpers read such a sum from its
+# text.
+
+# The column names in an indicator: "a" gives "a" and "I(a + b)" gives
+# c("a", "b"). Anything else, such as "I(a * b)" or "I(time^2)", gives NULL.
+columns_in_indicator_sum <- function(term) {
+  # 1. Remove the I() around the sum.
+  text_without_I <- sub("^I\\((.*)\\)$", "\\1", term)
+
+  # 2. Split the sum at each "+".
+  column_names <- trimws(strsplit(text_without_I, "+", fixed = TRUE)[[1L]])
+
+  # 3. Each part must be a plain column name, used only once.
+  is_column_name <- column_names == make.names(column_names)
+  if (!all(is_column_name) || anyDuplicated(column_names) > 0L) {
+    return(NULL)
+  }
+  return(column_names)
+}
+
+# Whether each term is the given indicator. Two sums are the same indicator when
+# they add up the same columns, so "I(b + a)" is the same as "I(a + b)".
+is_same_indicator <- function(terms, indicator) {
+  indicator_columns <- columns_in_indicator_sum(indicator)
+  is_same <- terms == indicator
+  for (i in seq_along(terms)) {
+    term_columns <- columns_in_indicator_sum(terms[[i]])
+    if (!is.null(term_columns) && setequal(term_columns, indicator_columns)) {
+      is_same[[i]] <- TRUE
+    }
+  }
+  return(is_same)
+}
+
+# Find the sum of the two role indicators of one composition in the fitted
+# blocks, for example I(.is_female_x_male_female + .is_female_x_male_male) for
+# `.is_female_x_male`. Returns the sum as written in the model, or NULL.
+find_sum_of_role_indicators <- function(blocks, composition_indicator) {
+  # 1. All terms of all blocks, with interactions split at ":".
+  block_terms <- blocks |>
+    lapply(function(block) block$coefficients) |>
+    unlist() |>
+    lapply(split_exchangeable_interaction) |>
+    unlist() |>
+    unique()
+
+  # 2. The first sum of two columns whose names start with the composition
+  # indicator, such as `.is_female_x_male_female`.
+  role_indicator_start <- paste0(composition_indicator, "_")
+  for (term in block_terms) {
+    column_names <- columns_in_indicator_sum(term)
+    if (length(column_names) == 2L &&
+        all(startsWith(column_names, role_indicator_start))) {
+      return(term)
+    }
+  }
+  return(NULL)
+}
+
+# The values of an indicator on the fitted rows. glmmTMB and brms keep a sum
+# such as I(a + b) as one model-frame column, named as written in the model.
+# The indicator may list the same columns in another order. Returns NULL if the
+# model frame has no such column.
+indicator_values_from_model_frame <- function(model_frame, indicator) {
+  is_indicator <- is_same_indicator(names(model_frame), indicator)
+  if (!any(is_indicator)) {
+    return(NULL)
+  }
+  return(model_frame[[which(is_indicator)[[1L]]]])
+}
+
 # Remove the shared/difference indicator so both blocks use common term names.
 exchangeable_underlying_terms <- function(coefficients, indicator = "1") {
   # Keep one normalized term per coefficient, preserving the covariance-matrix
@@ -683,18 +771,20 @@ exchangeable_underlying_terms <- function(coefficients, indicator = "1") {
         # I(idiff * time) becomes c("idiff", "time").
         term_parts <- literal_product
       } else {
-        # support:idiff:time becomes c("support", "idiff", "time"). Uses of
-        # the indicator inside any other expression are not interpreted.
+        # support:idiff:time becomes c("support", "idiff", "time"). A sum
+        # such as I(a + b) is one part. Uses of the indicator inside any other
+        # expression are not interpreted.
         term_parts <- split_exchangeable_interaction(coefficient)
-        if (
-          is.null(term_parts) ||
-            !indicator %in% parsed_coefficient$variables ||
-            sum(term_parts == indicator) != 1L
-        ) {
+        if (is.null(term_parts)) {
           return(NULL)
         }
       }
-      term_parts <- term_parts[term_parts != indicator]
+      # Exactly one part must be the indicator. I(b + a) counts as I(a + b).
+      is_indicator <- is_same_indicator(term_parts, indicator)
+      if (sum(is_indicator) != 1L) {
+        return(NULL)
+      }
+      term_parts <- term_parts[!is_indicator]
     }
 
     if (is.null(term_parts)) {
@@ -825,13 +915,18 @@ validate_exchangeable_coding <- function(
   difference_values <- model_frame[[idiff]]
   all_rows_supported <- identical(shared_indicator, "1")
 
-  # 3. Obtain the support values. `shared_indicator = "1"` supports every row;
-  # a named indicator marks one composition in a mixed-dyad model.
+  # 3. Obtain the support values. `shared_indicator = "1"` supports every row.
+  # A named indicator or a sum of indicators marks one composition in a
+  # mixed-dyad model.
   if (all_rows_supported) {
     support_values <- rep(1, nrow(model_frame))
-  } else if (shared_indicator %in% names(model_frame)) {
-    support_values <- model_frame[[shared_indicator]]
   } else {
+    support_values <- indicator_values_from_model_frame(
+      model_frame,
+      shared_indicator
+    )
+  }
+  if (is.null(support_values)) {
     # Infer support from idiff if the fitted frame omitted the named indicator,
     # but warn because the two columns can no longer be checked independently.
     warning(
@@ -1322,6 +1417,15 @@ match_exchangeable_residual_blocks <- function(
         qualified_composition_indicator_pattern,
         fixed = TRUE
       )
+      # A distinguishable composition has no composition indicator. Fitted as
+      # exchangeable, its shared block uses the sum of its role indicators.
+      sum_of_role_indicators <- find_sum_of_role_indicators(
+        blocks,
+        shared_indicator
+      )
+      if (!is.null(sum_of_role_indicators)) {
+        shared_indicator <- sum_of_role_indicators
+      }
     }
 
     indicator_pairs <- match_blocks_for_exchangeable_indicator(
@@ -1887,7 +1991,10 @@ match_one_supplied_exchangeable_pair <- function(
   } else if (!identical(pair$shared_indicator, "1") && !is.null(model_frame)) {
     # Without a difference block, still check a named shared indicator, because
     # values other than 0 and 1 rescale the shared random effects.
-    shared_values <- model_frame[[pair$shared_indicator]]
+    shared_values <- indicator_values_from_model_frame(
+      model_frame,
+      pair$shared_indicator
+    )
     if (!all(shared_values %in% c(0, 1))) {
       stop(
         pair_label, ": `", pair$shared_indicator,
