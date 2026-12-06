@@ -4,6 +4,8 @@
 
 ## dyadMLM 0.3.1
 
+CRAN release: 2026-11-28
+
 - [`recover_exchangeable_covariance()`](https://pascal-kueng.github.io/dyadMLM/reference/recover_exchangeable_covariance.md)
   now warns when a `glmmTMB` model also has a term with a time
   structure, such as `ar1()` or `ou()`. The recovered same-occasion
