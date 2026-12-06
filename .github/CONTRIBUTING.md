@@ -38,11 +38,13 @@ identifiable or confidential research data.
 
 ## Using AI Tools
 
-You are welcome to use AI tools. Please treat their output as a draft: make
-sure you understand every change, and edit it until it is as clear and concise
-as code you would write yourself. You should be able to answer review questions
-in your own words.
+Contributions are most helpful from people who work with dyadic data or have a
+personal interest in the package. You are welcome to use AI tools to draft and
+review your code. Please make sure you understand every change. AI-generated
+code and documentation are often over-engineered and harder to understand than
+they need to be, so edit them until they are as clear and concise as what you
+would write yourself.
 
-Contributions are most helpful when they come from your own work with dyadic
-data or your interest in the package. Pull requests that are mostly unreviewed
-AI output may be closed without a detailed review.
+This repository does not accept mass-produced pull requests from AI agents that
+open many unrelated pull requests across repositories. Pull requests that are
+mostly unreviewed AI output may be closed without a detailed review.
