@@ -47,6 +47,7 @@ the observed data. For a complete example see \code{\link[=check_partner_depende
 Supports unweighted \code{glmmTMB} models with the following families:
 \itemize{
 \item \code{gaussian()}
+\item \code{binomial()} for ungrouped 0/1, logical, or two-level factor responses
 \item \code{poisson()}, \code{glmmTMB::compois()}, \code{glmmTMB::genpois()}, \code{glmmTMB::bell()}
 \item \code{glmmTMB::nbinom1()}, \code{glmmTMB::nbinom2()}, \code{glmmTMB::nbinom12()}
 \item \code{glmmTMB::truncated_poisson()}, \code{glmmTMB::truncated_nbinom1()},
@@ -77,6 +78,11 @@ Ordinal checks use category scores \verb{1, 2, ..., K} in their fitted order,
 matching \link[glmmTMB:family_glmmTMB]{glmmTMB's predictions}. The checks compare
 observed and simulated scores. The scores do not measure
 distances on an underlying continuous scale.
+
+Binary \code{binomial()} models accept numeric 0/1, logical, and two-level factor
+responses. For factors, the first level represents 0. Grouped success/failure
+matrices and weighted proportions are rejected. Outcome checks show separate
+bars for 0 and 1 rather than an ECDF and do not add a redundant zero-count row.
 
 Because each dyad contains only two people, glmmTMB tends to underestimate
 the dyad variance in ordinal models, and also in zero-inflated and strongly

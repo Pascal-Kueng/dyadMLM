@@ -116,6 +116,28 @@ test_that("ordinal outcomes use role proportions and all declared categories", {
 })
 
 
+test_that("binary outcomes use zero/one bars without a redundant zero row", {
+  simulations <- distribution_check_fixture()
+  simulations$observed_response <- rep(c(0, 1), each = 6)
+  simulations$simulated_responses <- matrix(
+    rep(c(0, 1), length.out = 40 * 12), nrow = 40, ncol = 12
+  )
+  attr(simulations, "dyadMLM") <- list(family = "binomial")
+  outcomes <- check_dyad_outcomes(simulations, "dyad", "role", plot = FALSE)
+  distribution <- outcomes$compositions[[1]]$distribution
+
+  expect_identical(distribution$labels, c("0", "1"))
+  for (role in c("A", "B")) {
+    rows <- which(simulations$model_frame$role == role)
+    observed <- simulations$observed_response[rows]
+    expect_equal(distribution$roles[[role]]$observed,
+                 tabulate(observed + 1L, nbins = 2L) / length(rows))
+    expect_false("Number of zeros" %in%
+                   rownames(outcomes$compositions[[1]]$statistics[[role]]))
+  }
+})
+
+
 test_that("outcome check warns when fewer than 39 simulated datasets cannot flag anything", {
   simulations <- distribution_check_fixture()
   simulations$simulated_responses <- simulations$simulated_responses[1:20, , drop = FALSE]
