@@ -27,7 +27,7 @@ Design notes, drafts and helpers for developing dyadMLM. This folder is not part
 ## Ideas
 
 - [ideas/exchangeable-location-scale-dim-apim.md](ideas/exchangeable-location-scale-dim-apim.md): paper idea for an exchangeable DIM in which the dyad average relates to how much partners differ, with a worked example in [exchangeable-location-scale-dim-apim.Rmd](ideas/exchangeable-location-scale-dim-apim.Rmd). Provisional.
-- [ideas/mixed-composition-apim/](ideas/mixed-composition-apim/plan.md): paper idea for one APIM across several dyad compositions and with singletons, with a literature review and references. Provisional.
+- [ideas/mixed-composition-apim/plan.md](ideas/mixed-composition-apim/plan.md): paper idea for one APIM across several dyad compositions and with singletons, with a literature review and references. Provisional.
 
 ## Decisions
 
