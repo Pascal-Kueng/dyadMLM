@@ -1517,4 +1517,4 @@ not the changing residual-cloud shape that identifies $\lambda$.
 > does not require the magnitude of that difference to be constant.
 
 For the more technical derivations and the developing paper plan, see
-[`paper-idea-exchangeable-location-scale-dim-apim.md`](../paper-idea-exchangeable-location-scale-dim-apim.md).
+[`exchangeable-location-scale-dim-apim.md`](exchangeable-location-scale-dim-apim.md).
