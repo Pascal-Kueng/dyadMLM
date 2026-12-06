@@ -73,25 +73,28 @@ substantively useful. These are proposed next steps, not completed studies.
 
 A review with a literature search and numerical checks concluded that this is
 not a methods paper as it stands. Most sources were checked at the abstract
-level only. See the [literature review](literature-review.md) for details.
+level only. West et al. (2008) and Ledermann et al. (2017) were checked in the
+full text. See the [literature review](literature-review.md) for details.
 
 - **The model exists in SEM.** For complete cross-sectional Gaussian data, our
   model with one block per composition matches a three-group SEM with
-  exchangeable same-sex groups, as in the multigroup approach of Ledermann,
-  Rudaz and Grob (2017). The two-group hybrid model of Bolger, Laurenceau and
-  DiGiovanni (2025) is a special case. Both gave the same outcome
-  log-likelihood, estimates and standard errors as the matching version of our
-  model in a simulated check.
+  exchangeable same-sex groups, as in the multiple group version of Ledermann,
+  Rudaz and Grob (2017, Table B2). Their main model shares one residual
+  structure across all couples. The hybrid model of Bolger, Laurenceau and
+  DiGiovanni (2025) is a two-group variant. In a simulated check, both SEMs
+  gave the same outcome log-likelihood, estimates and standard errors as the
+  matching version of our model.
 - **Joint MLMs are common.** The applied studies we checked fit all
   compositions in one MLM, mostly with one exchangeable structure for all
   couples. Wickham et al. (2016) already gave each couple type its own
   exchangeable covariance.
 - **Not found in published work:** one MLM with an unstructured block for
   female–male couples and exchangeable blocks for same-sex couples, in R, with
-  singletons and diary data. This is what dyadMLM adds. Unlike the SEM, it needs
-  no fit test that must be corrected for the arbitrary member order. The SEM
-  keeps full-information estimation with missing predictors and absolute fit
-  indices.
+  singletons and diary data. West et al. (2008) already kept people whose
+  partner's data were missing, with one shared structure. The combination is
+  what dyadMLM adds. Unlike the SEM, it needs no fit test that must be
+  corrected for the arbitrary member order. The SEM keeps full-information
+  estimation with missing predictors and absolute fit indices.
 
 The realistic outcome is a dyadMLM vignette. An applied tutorial (for example in
 *Personal Relationships*, *JSPR* or *AMPPS*) needs one result that the

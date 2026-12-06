@@ -12,10 +12,11 @@ precedents. Composition-specific slopes can be obtained using ordinary
 interactions. The focused search did not identify an exact published workflow
 combining all our examples, but that does not establish that none exists.
 
-The closest precedent is the multigroup SEM of Ledermann, Rudaz and Grob (2017).
-For complete cross-sectional Gaussian data, our unpooled model matches a
-three-group SEM with exchangeable same-sex groups. Joint MLMs of all
-compositions are common in applied work. The ones we checked use one
+The closest precedent is Ledermann, Rudaz and Grob (2017). Their main SEM shares
+one residual structure across all couples, but they also report a three-group
+SEM with exchangeable same-sex groups. For complete cross-sectional Gaussian
+data, our unpooled model matches such a three-group SEM. Joint MLMs of all
+compositions are common in applied work. Most of the ones we checked use one
 exchangeable covariance structure for all couples.
 
 For cross-sectional Gaussian models, our random terms with near-zero remaining
@@ -43,27 +44,40 @@ Data: An Actor-Partner Interdependence Model Approach.*
 - Includes interactions with actor and partner age, so composition/role-specific
   actor and partner slopes are already possible.
 - Uses SPSS `MIXED` and provides SAS `PROC MIXED` syntax. The demonstrated models
-  impose one common compound-symmetric residual covariance across compositions.
-  Not re-checked against the full text in December 2026. Applied papers that
+  impose one common compound-symmetric residual covariance across compositions
+  (`COVTYPE(CS)` in every model, checked in the full text). Applied papers that
   cite West et al. for their models use one exchangeable structure with equal
   error variances for all couples, for example
   [Behler et al. (2019)](https://pmc.ncbi.nlm.nih.gov/articles/PMC6386620/),
   [Pollitt et al. (2020)](https://pmc.ncbi.nlm.nih.gov/articles/PMC7676150/) and
   [Garcia et al. (2026)](https://pmc.ncbi.nlm.nih.gov/articles/PMC13061512/).
+- Keeps 120 people whose partner's data were missing, as single records in the
+  pairwise data (pp. 324, 326).
 - Our unpooled cross-sectional example instead has seven covariance parameters:
   three for FM, two for FF and two for MM. It permits unequal role variances in
   FM and different variances/correlations across compositions. This changes the
   assumptions; indicator coding alone does not.
 
-### Ledermann, Rudaz and Grob (2017): multigroup SEM for mixed compositions
+### Ledermann, Rudaz and Grob (2017): SEM for mixed compositions
 
 *Analysis of Group Composition in Multimember Multigroup Data.*
 [Paper](https://doi.org/10.1111/pere.12176),
 [submitted version](https://edoc.unibas.ch/58280/).
 
-- Presents the multimember multigroup (MMMG) APIM in SEM. The abstract names gay,
-  lesbian and heterosexual couples as an example, and a two-member three-group
-  APIM is one of three models discussed in detail.
+- Presents the multimember multigroup (MMMG) APIM in SEM (lavaan and Mplus). One
+  of three worked models is a two-member three-group APIM for 943 gay, 762
+  lesbian and 4,180 heterosexual couples from the American Couples study,
+  cross-sectional and with complete data only (p. 258).
+- The main model is one SEM with gender product terms in which all members are
+  indistinguishable (Olsen and Kenny, 2006, 48 equality constraints, p. 257).
+  Heterosexual partners must be assigned randomly and evenly to the two
+  positions. All couples then share one residual variance and covariance, as in
+  West et al. (2008).
+- As an alternative, a multiple group analysis allows separate means and
+  variances for each group (p. 260). Its unrestricted three-group results have
+  one actor and one partner effect per same-sex group and gender-specific
+  effects in heterosexual couples (Table B2, p. 264). The variance constraints
+  are only in the online Appendix S1.
 - Ledermann and Kenny (2017) call multigroup SEM the more flexible route when
   some dyads are indistinguishable, citing this paper.
 - In multigroup SEM, each composition is a group with its own means, slopes,
@@ -77,8 +91,9 @@ Data: An Actor-Partner Interdependence Model Approach.*
   test against the saturated model depends on the arbitrary member order in
   exchangeable groups unless it is corrected as in Olsen and Kenny (2006).
   Nested likelihood-ratio tests do not.
-- Not checked in the full text: the constraints in the same-sex groups, the data
-  set, and whether singletons appear.
+- They note that MLM avoids the position assignment but is limited in testing
+  specific effects and patterns (p. 257). They do not discuss covariance
+  structures in MLM, singletons or diary data.
 
 ### Bolger, Laurenceau and DiGiovanni (2025): two-group hybrid model
 
@@ -90,9 +105,10 @@ Conference slides, [OSF](https://doi.org/10.17605/OSF.IO/WYDCJ).
   members. In the group of distinguishable dyads, all parameters are free.
 - Tests whether the indistinguishable actor or partner effect differs from the
   average of the two distinguishable effects.
-- This is a two-group special case of Ledermann et al. (2017), which the slides
-  do not cite. Our model with pooled same-sex compositions gave the same outcome
-  log-likelihood, estimates and standard errors in a simulated check.
+- This is a two-group variant of the multiple group version in Ledermann et al.
+  (2017), which the slides do not cite. Our model with pooled same-sex
+  compositions gave the same outcome log-likelihood, estimates and standard
+  errors in a simulated check.
 - The slides also fit a two-group model that treats all dyads as
   indistinguishable, and cover the known equivalence of actor–partner and
   dyad-level models (Iida et al., 2018).
