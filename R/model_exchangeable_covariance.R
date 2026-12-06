@@ -25,11 +25,12 @@
 #'   - `difference_indicator`: the exact name of the difference-indicator
 #'     column used in `difference_block`. It is required when `difference_block`
 #'     selects a block and optional when `difference_block = NULL`;
-#'   - `shared_indicator`: the exact shared composition-indicator column, or a
-#'     sum of indicator columns such as `"I(a + b)"`, coded 1 on the rows of
-#'     this composition and 0 elsewhere, needed only for
-#'     composition-specific blocks in mixed-dyad models. It defaults to `"1"`,
-#'     meaning that every fitted row belongs to the pair and an ordinary
+#'   - `shared_indicator`: needed only for blocks of one composition in
+#'     mixed-dyad models. Name the column that is 1 on the rows of this
+#'     composition and 0 elsewhere, such as `".is_female_x_female"`, or a sum
+#'     of columns, such as
+#'     `"I(.is_female_x_male_female + .is_female_x_male_male)"`. It defaults to
+#'     `"1"`, meaning that every fitted row belongs to the pair and an ordinary
 #'     intercept is the shared intercept coordinate.
 #' @param posterior For `brms` models, return posterior `"mean"` matrices
 #'   (default), `"median"` matrices, or full posterior `"draws"`. Ignored for
@@ -48,20 +49,18 @@
 #' print(result)
 #' ```
 #'
-#' A distinguishable composition has one indicator per role and no
-#' composition indicator. To fit it as exchangeable, use the sum of its two
-#' role indicators in the shared block and its member contrast (added by
-#' `include_arbitrary_member_contrast = TRUE`) in the difference block:
+#' To test whether a composition is distinguishable, also fit it as
+#' exchangeable on the same prepared data and compare the two models with
+#' [compare_nested_models()]. In the exchangeable model, the shared block adds
+#' up the composition's two role indicators and the difference block uses its
+#' member contrast (from `include_arbitrary_member_contrast = TRUE`):
 #'
 #' ```r
 #' us(0 + I(.is_female_x_male_female + .is_female_x_male_male) | coupleID) +
 #'   us(0 + .member_contrast_female_x_male_arbitrary | coupleID)
 #' ```
 #'
-#' Automatic matching recognizes this sum, with the two indicators in either
-#' order. The distinguishable and the exchangeable model then use the same
-#' prepared data, so [compare_nested_models()] can test whether the
-#' composition is distinguishable.
+#' Automatic matching recognizes these blocks.
 #'
 #' Supply `block_pairings` when automatic matching is ambiguous or when a
 #' model uses custom indicators or deliberately omitted blocks or terms.
