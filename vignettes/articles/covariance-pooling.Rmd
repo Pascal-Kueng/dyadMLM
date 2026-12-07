@@ -1,6 +1,6 @@
 ---
 title: "Covariance-pooling checks across outcome families"
-description: "Composition checks and model comparison when one covariance is pooled across dyad compositions."
+description: "Composition checks, model comparison, and interval coverage when one covariance is pooled across dyad compositions."
 output:
   html_document:
     toc: true
@@ -10,6 +10,7 @@ output:
 params:
   gaussian_directory: "../../dev/diagnostic_checks/simulation-studies/report-data/covariance-pooling"
   generalized_directory: "../../dev/diagnostic_checks/simulation-studies/report-data/generalized-covariance-pooling"
+  coverage_directory: "../../dev/diagnostic_checks/simulation-studies/report-data/pooling-coverage"
 ---
 
 ```{r setup, include=FALSE}
@@ -40,6 +41,8 @@ fits <- bind_rows(read_results(params$gaussian_directory, "fits.csv") |> mutate(
   read_results(params$generalized_directory, "fits.csv"))
 response_settings <- read_results(params$generalized_directory, "settings.csv")
 screening <- read_results(params$generalized_directory, "screening.csv")
+coverage <- read_results(params$coverage_directory, "summary.csv")
+coverage_check <- read_results(params$coverage_directory, "glmmTMB-check.csv")
 
 families <- tibble::tribble(
   ~family, ~label,
@@ -90,8 +93,11 @@ of correctly pooled datasets, and no more than
 `r percent_range(summarise(filter(small_sample, scenario != "Correct pooling"), rate = max(rate), .by = family)$rate)`
 of wrongly pooled ones, depending on the family. So a flag or its absence says little.
 
-Use model comparison when both models can be fitted. The checks show where a
-simpler model misfits and still work when the full model cannot be fitted.
+Use model comparison when both models can be fitted. A non-significant
+comparison does not show that pooling is harmless (see
+[Interval coverage when pooling is wrong](#interval-coverage-when-pooling-is-wrong)).
+The checks show where a simpler model misfits and still work when the full model
+cannot be fitted.
 Checking all dyads together (`role = NULL`) rarely flagged anything: at most
 `r scales::percent(max(summary$rate[summary$method == "overall"], na.rm = TRUE), accuracy = 1)`
 in any condition.
@@ -185,3 +191,88 @@ for (family_index in seq_len(nrow(families))) {
   cat("\n\n</details>\n\n")
 }
 ```
+
+## Interval coverage when pooling is wrong
+
+Wrong pooling matters most for contrasts with a small composition, such as the
+difference between its intercept and that of a larger composition. A pooled
+covariance mostly reflects the larger compositions. If the small composition varies
+more, intervals for these contrasts are too narrow. If it varies less, they are too
+wide. The loss in coverage depends on the small composition's share of dyads and on
+how much more it varies, but hardly on the total number of dyads. With compositions
+of similar size, pooling hardly affects these intervals.
+
+```{r coverage-figure, dev = "svg", fig.ext = "svg", fig.width = 10, fig.height = 6, fig.alt = "Coverage of pooled 95% intervals by the small composition's share of dyads. Coverage falls below 95% when the small composition varies more and rises above it when it varies less. Both effects shrink as the share approaches 50%."}
+pooled_coverage <- function(small_share, sd_ratio) {
+  # With equal partner correlations, the dyad-sum variance ratio is the squared SD ratio.
+  variance_ratio <- sd_ratio^2
+  # Variance of the difference under pooling, relative to its true variance.
+  ratio <- (small_share * variance_ratio + 1 - small_share) /
+    (variance_ratio * (1 - small_share) + small_share)
+  2 * pnorm(qnorm(0.975) * sqrt(ratio)) - 1
+}
+expected_coverage <- tidyr::crossing(sd_ratio = unique(coverage$sd_ratio),
+    small_share = seq(0.01, 0.5, by = 0.005)) |>
+  mutate(coverage = pooled_coverage(small_share, sd_ratio))
+simulated_coverage <- coverage |>
+  mutate(small_share = small_dyads / (small_dyads + large_dyads), coverage = pooled)
+plot_pooling_coverage(expected_coverage, simulated_coverage,
+  datasets = unique(coverage$datasets), large_dyads = unique(coverage$large_dyads))
+```
+
+The table shows how often model comparison detected the wrong pooling and how
+often 95% intervals covered the true difference, with
+`r unique(coverage$large_dyads)` dyads in the large composition. With few dyads
+in the small composition, the comparison often missed it. A non-significant
+comparison is no reassurance. In those datasets, pooled intervals covered no better
+than in all datasets. Choosing the model by the comparison therefore recovered only
+part of the coverage. The full model, or the larger of the two standard errors,
+gave about 94% with 30 dyads in the small composition. With 15 dyads, every
+approach stayed below 94%. Maximum likelihood underestimates the small
+composition's variance, and Wald intervals do not account for the uncertainty in
+this estimate.
+
+```{r coverage-table}
+coverage |>
+  filter(sd_ratio > 1, small_dyads < large_dyads) |>
+  mutate(sd_ratio = as.character(sd_ratio),
+    across(comparison_significant:larger, ~ sprintf("%.0f%%", 100 * .x))) |>
+  select(sd_ratio, small_dyads, comparison_significant, pooled, chosen, separate, larger) |>
+  knitr::kable(col.names = c("SD ratio", "Dyads in small composition",
+    "Comparison significant", "Pooled", "Chosen by comparison", "Full",
+    "Larger SE"), align = "r")
+```
+
+<details>
+<summary>Coverage study details</summary>
+
+The large composition has `r unique(coverage$large_dyads)` dyads with member SDs
+of 1. The small composition has 15 to `r max(coverage$small_dyads)` dyads with
+member SDs of `r paste(sort(unique(coverage$sd_ratio)), collapse = ", ")`. Members
+are exchangeable in both, with partner correlations of
+`r unique(coverage$correlation)`, and the true intercepts are equal. Outcomes are
+Gaussian, cross-sectional, and complete. Both models estimate one intercept per
+composition by maximum likelihood. The pooled model has one exchangeable covariance
+for all dyads, the full model one for each composition. Intervals are 95% Wald
+intervals, as glmmTMB reports them. Model comparison is a likelihood-ratio test at
+5%. The table's "Larger SE" uses the larger of the pooled and full models' standard
+errors. Each setting has `r format(unique(coverage$datasets), big.mark = ",")`
+datasets, so a simulated coverage near 95% has a standard error of about
+`r round(100 * sqrt(0.95 * 0.05 / unique(coverage$datasets)), 2)` percentage points.
+
+With exchangeable members, a dyad's sum and difference are independent, so maximum
+likelihood has closed forms. On five datasets, estimates, standard errors, and
+likelihood-ratio statistics matched glmmTMB and `compare_nested_models()` to within about
+`r format(signif(max(abs(coverage_check$glmmTMB - coverage_check$closed_form)), 1), scientific = FALSE)`.
+The lines in the figure show the coverage that pooled intervals approach in large
+samples. It depends only on the small composition's share of dyads and on the ratio
+of the two compositions' dyad-sum variances, which is the squared SD ratio when the
+partner correlations are equal.
+
+The study did not run the composition checks or include distinguishable
+compositions, predictors, or random slopes. See the code for the
+[study](https://github.com/Pascal-Kueng/dyadMLM/blob/main/dev/diagnostic_checks/simulation-studies/pooling-coverage/run.R),
+the [closed forms](https://github.com/Pascal-Kueng/dyadMLM/blob/main/dev/diagnostic_checks/simulation-studies/pooling-coverage/helpers.R),
+and the [glmmTMB check](https://github.com/Pascal-Kueng/dyadMLM/blob/main/dev/diagnostic_checks/simulation-studies/pooling-coverage/check-glmmTMB.R).
+
+</details>
