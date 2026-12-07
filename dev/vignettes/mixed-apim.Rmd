@@ -49,7 +49,7 @@ here, while variances and partner correlations may differ between the two
 compositions. Some people have no partner throughout the study or at certain
 measurement occasions. Others have partners who do not participate or miss
 some occasions. You want to retain these observations, including
-*singletons*: groups with only one member observed in the supplied data.
+*singletons*: people with no partner at any observed occasion.
 
 This vignette shows how to analyze these groups in one APIM while accounting
 for dependence between partners' scores. You can compare the different
@@ -273,7 +273,8 @@ marginaleffects::hypotheses(
 
 ```
 
-We set `re.form = NA` to compare fixed effects only.
+The tests compare fixed effects only. Setting `re.form = NA` avoids a
+`marginaleffects` warning about random effects.
 
 Fitting all compositions together does not itself create partial pooling:
 estimates are not automatically pulled toward those of other compositions.
@@ -283,7 +284,7 @@ fitting differences.
 
 We can also compare models that require parameters to be equal across
 compositions. For example, we can test whether sharing fixed effects and
-covariance parameters between male-male and female-female dyads worsens fit.
+covariance parameters between female-male and male-male dyads worsens fit.
 Use `dyadMLM::compare_nested_models()`, as shown in
 [Testing distinguishability in the APIM vignette](apim.html#testing-distinguishability).
 Both models must use the same observations. The restricted model must be
@@ -528,12 +529,12 @@ comparison of effects across compositions is part of the research question,
 and add further random effects only when the data support the additional
 complexity.
 
-[Simulations](articles/mixed-apim-recovery.Rmd) supported parameter recovery for the
+[Simulations](https://pascal-kueng.github.io/dyadMLM/articles/mixed-apim-recovery.html) supported parameter recovery for the
 cross-sectional and random-intercept Gaussian models combining distinguishable
 and exchangeable dyads. Some 95% Wald confidence intervals included the true value
 less often than expected, and many random-slope fits failed the fit checks.
 
-Singleton models were not included in these simulations.
+People observed without their partner were not included in these simulations.
 
 ---
 
