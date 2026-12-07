@@ -342,6 +342,20 @@ all imposed constraints together, including the shared fixed effects and
 residual covariance structure. It does not show which constraint accounts
 for the difference.
 
+A non-significant test does not show that pooling is harmless. When
+compositions differ greatly in size, a pooled covariance mostly reflects the
+larger one. If the smaller composition varies more, confidence intervals for
+contrasts involving it are too narrow. For example, take 30 dyads in one
+composition, 300 in the other, and residual SDs about 1.2 times larger in the
+smaller one. Nominal 95% intervals for the difference between their intercepts
+then cover the true value only about 90% of the time. With few dyads in the
+smaller composition, neither model comparison nor the composition checks of
+the pooled model reliably detect such a difference (see
+[Covariance-pooling checks](https://pascal-kueng.github.io/dyadMLM/articles/covariance-pooling.html)).
+With compositions of similar size, pooling hardly affects these intervals. If
+contrasts with a small composition matter for your question, keep its own
+covariance block, or fit both models and report the larger standard error.
+
 ## People observed without their partner
 
 Singles, partners who did not take part, and partners lost or gained during a
