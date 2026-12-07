@@ -82,3 +82,28 @@ plot_pooling_false_alarms <- function(plot_data, family_label, subtitle,
     ) +
     pooling_plot_theme()
 }
+
+# Coverage of pooled intervals by the small composition's share of dyads. Lines show
+# large-sample coverage, points simulated coverage.
+plot_pooling_coverage <- function(expected, simulated, datasets, large_dyads) {
+  sd_colours <- c("0.8" = "#0072B2", "1" = "grey50", "1.25" = "#E69F00", "1.5" = "#D55E00")
+  percent <- function(values) paste0(100 * values, "%")
+  ggplot2::ggplot(expected, ggplot2::aes(small_share, coverage,
+      colour = factor(sd_ratio), group = sd_ratio)) +
+    ggplot2::geom_line(linewidth = 0.8) +
+    ggplot2::geom_point(data = simulated, size = 2) +
+    ggplot2::scale_colour_manual(values = sd_colours) +
+    ggplot2::scale_x_continuous(limits = c(0, 0.5), breaks = seq(0, 0.5, 0.1), labels = percent) +
+    ggplot2::scale_y_continuous(limits = c(0.8, 1), breaks = seq(0.8, 1, 0.05), labels = percent) +
+    ggplot2::labs(
+      title = "Interval coverage when one covariance is pooled",
+      subtitle = "Gaussian outcomes, difference between the intercepts of two exchangeable compositions",
+      x = "Small composition's share of dyads", y = "Coverage of 95% intervals",
+      colour = "Member SD ratio, small to large composition",
+      caption = paste0("Lines: large-sample coverage. Points: simulated coverage, ",
+        format(datasets, big.mark = ","), " datasets each, with ", large_dyads,
+        " dyads in the large composition.")
+    ) +
+    pooling_plot_theme() +
+    ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 0, hjust = 0.5))
+}
