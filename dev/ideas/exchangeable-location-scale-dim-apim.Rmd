@@ -213,7 +213,10 @@ $$
 The signed covariance cancels even if $A$ changes strongly with $r_{\mathrm{M}}$. The
 usual Gaussian DIM goes further: zero covariance plus joint normality makes
 $r_{\mathrm{M}}$ and $r_{\mathrm{D}}$ independent, implying one constant seesaw variance.
-Exchangeability itself does not require that constant variance.
+Exchangeability itself does not require that constant variance. The full DSM
+also has this constant variance. With a free covariance, joint normality gives
+$\operatorname{Var}(r_{\mathrm{D}}\mid r_{\mathrm{M}})=\operatorname{Var}(r_{\mathrm{D}})(1-\rho^2)$, where
+$\rho=\operatorname{Cor}(r_{\mathrm{M}},r_{\mathrm{D}})$.
 
 ## The location–scale extension
 
@@ -769,8 +772,8 @@ Here the extended model lowers AIC by
 statistic is `r fmt(lr, 1)` on one degree of freedom
 ($p$ `r if (lr_p < 0.001) "< .001" else paste0("= ", fmt_p(lr_p))`). The fit
 comparison is useful in this controlled simulation, but a substantive analysis
-should use profile likelihood or a parametric bootstrap rather than relying on
-one Wald or asymptotic likelihood-ratio test.
+should use a nonparametric bootstrap over dyads rather than relying on one Wald
+or asymptotic likelihood-ratio test.
 
 ## What the standard DIM misses
 
@@ -1387,7 +1390,7 @@ related ideas answer different questions.
 
 ### Let an observed predictor mean explain seesaw variability
 
-An easier distributional model uses an observed, standardized dyad-level
+A related distributional model uses an observed, standardized dyad-level
 predictor $z_X$:
 
 $$
@@ -1442,7 +1445,9 @@ $$
 $D_X^2$ is unchanged by a member swap, whereas $M_XD_X$ reverses sign together
 with $D_Y$. Both terms are therefore exchangeable. They extend the conditional
 mean rather than the residual variance and are not needed for the fitted
-location–scale model above.
+location–scale model above. A full exchangeable quadratic model would also add
+$gM_X^2$ to the $M_Y$ equation. That model is dyadic response surface analysis
+with exchangeability constraints.
 
 <details>
 <summary><strong>Show the nonlinear APIM back-transformation</strong></summary>
@@ -1481,7 +1486,7 @@ A substantive application should report at least:
 - for a new implementation, verification that reversing arbitrary member
   labels leaves the likelihood unchanged.
 
-Four cautions matter:
+Five cautions matter:
 
 1. **Association is not temporal or causal.** The elevator and seesaw residuals
    are two coordinates computed from the same cross-sectional outcomes.
@@ -1491,10 +1496,15 @@ Four cautions matter:
 3. **Bounded outcomes can create mechanical fanning.** Floor and ceiling effects
    can link a dyad's mean to its possible member gap even without a substantive
    scale process.
-4. **One gap per dyad is data-hungry.** $\lambda$ is learned from the association
-   between $r_{\mathrm{M}}$ and $r_{\mathrm{D}}^2$, making it sensitive to unusual dyads. A paper-ready
-   implementation should use TMB or Stan, regularization where appropriate,
-   profile or bootstrap inference, and simulation-based calibration.
+4. **Skew and the measurement scale can produce a nonzero $\lambda$.** Under the
+   model, $\lambda=E(r_{\mathrm{M}}r_{\mathrm{D}}^2)/\{\sigma_{\mathrm{M}}E(r_{\mathrm{D}}^2)\}$, a scaled third moment
+   of the member residuals. Skew in individual residuals, or a monotone rescaling of
+   $Y$, changes $\lambda$ without any dyadic process.
+5. **One gap per dyad is data-hungry.** $\lambda$ is learned from the association
+   between $r_{\mathrm{M}}$ and $r_{\mathrm{D}}^2$, making it sensitive to unusual dyads. The
+   likelihood is closed-form, so ordinary maximum likelihood works. Use a
+   nonparametric bootstrap over dyads, because heavy tails make the model-based
+   standard errors and profile intervals of $\lambda$ too narrow.
 
 Complete outcome pairs are required for the score-space likelihood used here.
 Repeated observations require a different multilevel location–scale model.
@@ -1505,7 +1515,7 @@ The standard linear Gaussian DIM is the exchangeability-constrained DSM. Its
 zero signed mean–difference residual covariance is a genuine consequence of
 arbitrary member labels. One constant **conditional** difference variance,
 however, is an additional homoscedastic Gaussian restriction—not a requirement
-of exchangeability.
+of exchangeability. The distinguishable APIM and DSM make the same restriction.
 
 The location–scale DIM relaxes that restriction while preserving symmetry. In
 APIM coordinates, the same model says that the residual average is associated
@@ -1516,5 +1526,5 @@ not the changing residual-cloud shape that identifies $\lambda$.
 > Exchangeability removes the direction of an arbitrary member difference. It
 > does not require the magnitude of that difference to be constant.
 
-For the more technical derivations and the developing paper plan, see
+For the derivations, the paper plan and an assessment of the idea, see
 [`exchangeable-location-scale-dim-apim.md`](exchangeable-location-scale-dim-apim.md).

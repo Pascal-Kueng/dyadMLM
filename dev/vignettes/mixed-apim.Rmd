@@ -42,30 +42,31 @@ mixed_apim_fitted_alt <-
   "Fitted mixed-composition APIM diagram unavailable."
 ```
 
-Suppose you study how support relates to closeness in female–male
-(distinguishable by gender), female–female, and male–male couples.
+Suppose you study how support relates to closeness in female-male
+(distinguishable by gender), female-female, and male-male couples.
 Partners within each same-gender composition are treated as indistinguishable
 here, while variances and partner correlations may differ between the two
 compositions. Some people have no partner throughout the study or at certain
 measurement occasions. Others have partners who do not participate or miss
 some occasions. You want to retain these observations, including
-*singletons*: groups with only one member observed in the supplied data.
+*singletons*: people with no partner at any observed occasion.
 
 This vignette shows how to analyze these groups in one APIM while accounting
 for dependence between partners' scores. You can compare the different
 compositions and choose which effects, variances, and partner correlations
-to estimate separately or share across groups.
+to estimate separately or share across compositions.
 
-Distinguishable models allow parameters to differ by member role; exchangeable
-models use the same parameters for both members. We adapt the structural
-equation modeling approach of @Bolger2025Unified to a multilevel model.
+Distinguishable models allow parameters to differ by member role. Exchangeable
+models use the same parameters for both members. We adapt the multiple group
+structural equation models of @ledermannGroupCompositionMultimember2017 and
+@Bolger2025Unified to a multilevel model.
 
 Joint multilevel APIMs for same- and different-gender couples also have
 methodological and applied precedents
 [@westGenderSexualOrientation2008; @spahrGossipCouples2025].
 
 > **Software.** These models use `glmmTMB`. Standard `brms` models with one
-> outcome variable do not currently support the exact Gaussian residual
+> outcome variable do not support the exact Gaussian residual
 > covariance structures shown here.
 
 This vignette builds on the
@@ -109,7 +110,7 @@ exchangeable composition and `0` for all other compositions.
 
 The three composition-specific blocks are combined within one joint model:
 
-```{r mixed-composition-diagram, echo=FALSE, fig.width=10, fig.height=5.5, out.width="100%", fig.cap="Structure of the cross-sectional mixed-composition APIM (Intercept only example). Female-male dyads have distinguishable member intercepts and an unrestricted residual covariance block. Each same-gender composition has a pooled intercept and an exchangeable residual covariance block. The three blocks are estimated jointly but are not connected by covariance parameters.", fig.alt="Diagram of one joint mixed-composition model containing three separate blocks. The female-male block has distinct female and male intercepts, separate residual variances, and their covariance. Female-female and male-male blocks each have one shared intercept, equal member residual variances, and a covariance. No covariance parameters connect the three composition blocks."}
+```{r mixed-composition-diagram, echo=FALSE, fig.width=10, fig.height=5.5, out.width="100%", fig.cap="Structure of the cross-sectional mixed-composition APIM (intercept-only example). Female-male dyads have distinguishable member intercepts and an unrestricted residual covariance block. Each same-gender composition has a pooled intercept and an exchangeable residual covariance block. The three blocks are estimated jointly but are not connected by covariance parameters.", fig.alt="Diagram of one joint mixed-composition model containing three separate blocks. The female-male block has distinct female and male intercepts, separate residual variances, and their covariance. Female-female and male-male blocks each have one shared intercept, equal member residual variances, and a covariance. No covariance parameters connect the three composition blocks."}
 draw_mixed_apim_diagram()
 ```
 
@@ -187,11 +188,11 @@ mixed_apim_fitted_alt <- sprintf(
 )
 ```
 
-```{r fitted-mixed-apim-diagram, echo=FALSE, eval=has_glmmTMB, fig.width=10, fig.height=5.5, out.width="100%", fig.cap="Fitted intercept-only mixed-composition APIM. Intercepts and composition-specific residual parameters are extracted from the fitted joint model; the two exchangeable blocks are shown on the member scale.", fig.alt=mixed_apim_fitted_alt}
+```{r fitted-mixed-apim-diagram, echo=FALSE, eval=has_glmmTMB, fig.width=10, fig.height=5.5, out.width="100%", fig.cap="Fitted intercept-only mixed-composition APIM. Intercepts and composition-specific residual parameters are extracted from the fitted joint model. The two exchangeable blocks are shown on the member scale.", fig.alt=mixed_apim_fitted_alt}
 draw_mixed_apim_diagram(model = mixed_cross_gaussian_model)
 ```
 
-Exactly one of the four fixed-effect indicators is 1 for each person; the
+Exactly one of the four fixed-effect indicators is 1 for each person. The
 others are 0. With $I$ denoting a generated `.is_{composition_role}` indicator
 and $b_0$ a fixed intercept, the model's fixed mean is:
 
@@ -272,7 +273,8 @@ marginaleffects::hypotheses(
 
 ```
 
-We set `re.form = NA` to compare fixed effects only.
+The tests compare fixed effects only. Setting `re.form = NA` avoids a
+`marginaleffects` warning about random effects.
 
 Fitting all compositions together does not itself create partial pooling:
 estimates are not automatically pulled toward those of other compositions.
@@ -282,7 +284,7 @@ fitting differences.
 
 We can also compare models that require parameters to be equal across
 compositions. For example, we can test whether sharing fixed effects and
-covariance parameters between male-male and female-female dyads worsens fit.
+covariance parameters between female-male and male-male dyads worsens fit.
 Use `dyadMLM::compare_nested_models()`, as shown in
 [Testing distinguishability in the APIM vignette](apim.html#testing-distinguishability).
 Both models must use the same observations. The restricted model must be
@@ -341,6 +343,19 @@ all imposed constraints together, including the shared fixed effects and
 residual covariance structure. It does not show which constraint accounts
 for the difference.
 
+A non-significant test does not show that pooling is harmless. When
+compositions differ greatly in size, a pooled covariance mostly reflects the
+larger one. If the smaller composition varies more, confidence intervals for
+contrasts involving it are too narrow. For example, take 30 dyads in one
+composition, 300 in the other, and residual SDs 1.25 times larger in the
+smaller one. Nominal 95% intervals for the difference between their intercepts
+then cover the true value only about 90% of the time. With few dyads in the
+smaller composition, model comparison does not reliably detect the larger SDs (see
+[Interval coverage when pooling is wrong](https://pascal-kueng.github.io/dyadMLM/articles/covariance-pooling.html#interval-coverage-when-pooling-is-wrong)).
+With compositions of similar size, pooling hardly affects these intervals. If
+contrasts with a small composition matter for your question, keep its own
+covariance block, or fit both models and report the larger standard error.
+
 ## People observed without their partner
 
 Singles, partners who did not take part, and partners lost or gained during a
@@ -353,7 +368,7 @@ study are covered in
 cross-sectional example, with repeated paired observations over `diaryday`.
 
 To keep the example lighter, we pool female-female and male-male dyads into one
-same-sex composition. This is a simplifying modeling assumption and does not
+`same-sex` composition. This is a simplifying modeling assumption and does not
 reflect all differences used to simulate these example data. In an applied
 analysis, pooling should be theoretically justified or evaluated by comparing
 pooled and unpooled models fitted to the same observations.
@@ -513,14 +528,12 @@ comparison of effects across compositions is part of the research question,
 and add further random effects only when the data support the additional
 complexity.
 
-[Simulations](articles/mixed-apim-recovery.Rmd) supported parameter recovery for the
+[Simulations](https://pascal-kueng.github.io/dyadMLM/articles/mixed-apim-recovery.html) supported parameter recovery for the
 cross-sectional and random-intercept Gaussian models combining distinguishable
 and exchangeable dyads. Some 95% Wald confidence intervals included the true value
 less often than expected, and many random-slope fits failed the fit checks.
 
-Singleton models were not included. The proposed extension would check both
-variance choices and shared or separate actor slopes, including partnered
-people observed alone.
+People observed without their partner were not included in these simulations.
 
 ---
 
