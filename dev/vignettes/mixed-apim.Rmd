@@ -57,8 +57,9 @@ compositions and choose which effects, variances, and partner correlations
 to estimate separately or share across groups.
 
 Distinguishable models allow parameters to differ by member role; exchangeable
-models use the same parameters for both members. We adapt the structural
-equation modeling approach of @Bolger2025Unified to a multilevel model.
+models use the same parameters for both members. We adapt the multiple group
+structural equation models of @ledermannGroupCompositionMultimember2017 and
+@Bolger2025Unified to a multilevel model.
 
 Joint multilevel APIMs for same- and different-gender couples also have
 methodological and applied precedents
