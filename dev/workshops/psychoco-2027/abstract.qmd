@@ -1,0 +1,21 @@
+---
+title: "dyadMLM: R tools for dyadic multilevel models"
+author:
+    - name: "Pascal Küng"
+      affiliation: "University of Zurich"
+      orcid: 0000-0001-7346-9414
+      url: https://pascalkueng.com
+date: 2027-01-01
+date-format: '[Psychoco] YYYY'
+sidebar: '2027'
+---
+
+Dyadic studies collect data from both members of a pair, such as romantic partners, friends, or a parent and child. To analyse these data, researchers need to align each person’s observations with their partner’s and account for dependence between partners and, with repeated measures, across time. Multilevel models can capture this dependence, but matching observations, specifying constraints across partners, and checking model fit are not straightforward.
+
+I introduce dyadMLM, an R package that validates dyad coding, matches partners’ records, and builds model-ready predictors for cross-sectional and intensive longitudinal data. For repeated measures, it can separate within- and between-person components and construct lagged predictors. Worked vignettes cover the Actor–Partner Interdependence Model (APIM) for distinguishable and exchangeable dyads, the Dyad–Individual Model (DIM) for exchangeable dyads, and the Dyadic Score Model (DSM) for distinguishable dyads. A hybrid model can use actor and partner scores for one predictor and a dyad mean and individual deviations for another. A single APIM can also compare associations across female–female, male–male, and female–male couples. Researchers fit the models directly in `glmmTMB` or `brms` and retain control over the formula, outcome distribution, and covariance structure.
+
+I illustrate two experimental checks for `glmmTMB` models, both based on simulations that preserve the fitted dependence structure. DHARMa-style residual plots help identify distributional misfit and systematic residual patterns. A separate check compares observed and simulated within-person variation and the same-day correlation between partners’ deviations from their own means.
+
+Using the same female–male couples from the package’s simulated 14-day diary, I fit and compare distinguishable and exchangeable APIMs in `glmmTMB`. I show how to recover member-level variances and partner covariances from the exchangeable model and apply the two checks. Package functions reduce the custom code needed for data preparation, covariance recovery, and model checking.
+
+The package is available on [CRAN](https://cran.r-project.org/package=dyadMLM).
