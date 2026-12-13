@@ -577,8 +577,8 @@ How often predictive checks detect mismatches and raise false alarms.
 - [Covariance-pooling checks across outcome
   families](https://pascal-kueng.github.io/dyadMLM/articles/covariance-pooling.md):
 
-  Composition checks and model comparison when one covariance is pooled
-  across dyad compositions.
+  Composition checks, model comparison, and interval coverage when one
+  covariance is pooled across dyad compositions.
 
 - [Residual and outcome distribution
   checks](https://pascal-kueng.github.io/dyadMLM/articles/distribution-checks.md):

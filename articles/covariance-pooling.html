@@ -16,8 +16,8 @@
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
 <meta property="og:title" content="Covariance-pooling checks across outcome families">
-<meta name="description" content="Composition checks and model comparison when one covariance is pooled across dyad compositions.">
-<meta property="og:description" content="Composition checks and model comparison when one covariance is pooled across dyad compositions.">
+<meta name="description" content="Composition checks, model comparison, and interval coverage when one covariance is pooled across dyad compositions.">
+<meta property="og:description" content="Composition checks, model comparison, and interval coverage when one covariance is pooled across dyad compositions.">
 <meta property="og:image" content="https://pascal-kueng.github.io/dyadMLM/social-preview.png">
 <meta property="og:image:alt" content="dyadMLM R package: tools for dyadic multilevel models for distinguishable and exchangeable dyads">
 </head>
@@ -117,10 +117,13 @@ because of these extra false alarms. For the non-Gaussian families with
 40 dyads, the checks flagged 14–21% of correctly pooled datasets, and no
 more than 22–35% of wrongly pooled ones, depending on the family. So a
 flag or its absence says little.</p>
-<p>Use model comparison when both models can be fitted. The checks show
-where a simpler model misfits and still work when the full model cannot
-be fitted. Checking all dyads together (<code>role = NULL</code>) rarely
-flagged anything: at most 9% in any condition.</p>
+<p>Use model comparison when both models can be fitted. A
+non-significant comparison does not show that pooling is harmless (see
+<a href="#interval-coverage-when-pooling-is-wrong">Interval coverage
+when pooling is wrong</a>). The checks show where a simpler model
+misfits and still work when the full model cannot be fitted. Checking
+all dyads together (<code>role = NULL</code>) rarely flagged anything:
+at most 9% in any condition.</p>
 <details><summary>
 Study details
 </summary><p>Gaussian outcomes have the covariance on the outcome scale, with
@@ -335,6 +338,155 @@ Model settings and checks
 effects.</p>
 <p>Model comparison was unavailable for 9 datasets because the full
 model had a lower log-likelihood than the pooled model.</p>
+</details>
+</div>
+<div class="section level2">
+<h2 id="interval-coverage-when-pooling-is-wrong">Interval coverage when pooling is wrong<a class="anchor" aria-label="anchor" href="#interval-coverage-when-pooling-is-wrong"></a>
+</h2>
+<p>Wrong pooling matters most for contrasts with a small composition,
+such as the difference between its intercept and that of a larger
+composition. A pooled covariance mostly reflects the larger
+compositions. If the small composition varies more, intervals for these
+contrasts are too narrow. If it varies less, they are too wide. The loss
+in coverage depends on the small composition’s share of dyads and on how
+much more it varies, but hardly on the total number of dyads. With
+compositions of similar size, pooling hardly affects these
+intervals.</p>
+<p><img src="covariance-pooling_files/figure-html/coverage-figure-1.svg" class="r-plt" alt="Coverage of pooled 95% intervals by the small composition's share of dyads. Coverage falls below 95% when the small composition varies more and rises above it when it varies less. Both effects shrink as the share approaches 50%." width="100%"></p>
+<p>The table shows how often model comparison detected the wrong pooling
+and how often 95% intervals covered the true difference, with 300 dyads
+in the large composition. With few dyads in the small composition, the
+comparison often missed it. A non-significant comparison is no
+reassurance. In those datasets, pooled intervals covered no better than
+in all datasets. Choosing the model by the comparison therefore
+recovered only part of the coverage. The full model, or the larger of
+the two standard errors, gave about 94% with 30 dyads in the small
+composition. With 15 dyads, every approach stayed below 94%. Maximum
+likelihood underestimates the small composition’s variance, and Wald
+intervals do not account for the uncertainty in this estimate.</p>
+<table style="width:100%;" class="table">
+<colgroup>
+<col width="8%">
+<col width="26%">
+<col width="22%">
+<col width="6%">
+<col width="20%">
+<col width="4%">
+<col width="9%">
+</colgroup>
+<thead><tr class="header">
+<th align="right">SD ratio</th>
+<th align="right">Dyads in small composition</th>
+<th align="right">Comparison significant</th>
+<th align="right">Pooled</th>
+<th align="right">Chosen by comparison</th>
+<th align="right">Full</th>
+<th align="right">Larger SE</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="right">1.25</td>
+<td align="right">15</td>
+<td align="right">30%</td>
+<td align="right">89%</td>
+<td align="right">90%</td>
+<td align="right">92%</td>
+<td align="right">93%</td>
+</tr>
+<tr class="even">
+<td align="right">1.25</td>
+<td align="right">30</td>
+<td align="right">54%</td>
+<td align="right">90%</td>
+<td align="right">93%</td>
+<td align="right">94%</td>
+<td align="right">94%</td>
+</tr>
+<tr class="odd">
+<td align="right">1.25</td>
+<td align="right">60</td>
+<td align="right">81%</td>
+<td align="right">91%</td>
+<td align="right">94%</td>
+<td align="right">95%</td>
+<td align="right">95%</td>
+</tr>
+<tr class="even">
+<td align="right">1.25</td>
+<td align="right">120</td>
+<td align="right">96%</td>
+<td align="right">92%</td>
+<td align="right">95%</td>
+<td align="right">95%</td>
+<td align="right">95%</td>
+</tr>
+<tr class="odd">
+<td align="right">1.5</td>
+<td align="right">15</td>
+<td align="right">77%</td>
+<td align="right">82%</td>
+<td align="right">91%</td>
+<td align="right">93%</td>
+<td align="right">93%</td>
+</tr>
+<tr class="even">
+<td align="right">1.5</td>
+<td align="right">30</td>
+<td align="right">97%</td>
+<td align="right">84%</td>
+<td align="right">94%</td>
+<td align="right">94%</td>
+<td align="right">94%</td>
+</tr>
+<tr class="odd">
+<td align="right">1.5</td>
+<td align="right">60</td>
+<td align="right">100%</td>
+<td align="right">86%</td>
+<td align="right">94%</td>
+<td align="right">94%</td>
+<td align="right">94%</td>
+</tr>
+<tr class="even">
+<td align="right">1.5</td>
+<td align="right">120</td>
+<td align="right">100%</td>
+<td align="right">90%</td>
+<td align="right">95%</td>
+<td align="right">95%</td>
+<td align="right">95%</td>
+</tr>
+</tbody>
+</table>
+<details><summary>
+Coverage study details
+</summary><p>The large composition has 300 dyads with member SDs of 1. The small
+composition has 15 to 300 dyads with member SDs of 0.8, 1, 1.25, 1.5.
+Members are exchangeable in both, with partner correlations of 0.3, and
+the true intercepts are equal. Outcomes are Gaussian, cross-sectional,
+and complete. Both models estimate one intercept per composition by
+maximum likelihood. The pooled model has one exchangeable covariance for
+all dyads, the full model one for each composition. Intervals are 95%
+Wald intervals, as glmmTMB reports them. Model comparison is a
+likelihood-ratio test at 5%. The table’s “Larger SE” uses the larger of
+the pooled and full models’ standard errors. Each setting has 20,000
+datasets, so a simulated coverage near 95% has a standard error of about
+0.15 percentage points.</p>
+<p>With exchangeable members, a dyad’s sum and difference are
+independent, so maximum likelihood has closed forms. On five datasets,
+estimates, standard errors, and likelihood-ratio statistics matched
+glmmTMB and <code><a href="../reference/compare_nested_models.html">compare_nested_models()</a></code> to within about
+0.00003. The lines in the figure show the coverage that pooled intervals
+approach in large samples. It depends only on the small composition’s
+share of dyads and on the ratio of the two compositions’ dyad-sum
+variances, which is the squared SD ratio when the partner correlations
+are equal.</p>
+<p>The study did not run the composition checks or include
+distinguishable compositions, predictors, or random slopes. See the code
+for the <a href="https://github.com/Pascal-Kueng/dyadMLM/blob/main/dev/diagnostic_checks/simulation-studies/pooling-coverage/run.R" class="external-link">study</a>,
+the <a href="https://github.com/Pascal-Kueng/dyadMLM/blob/main/dev/diagnostic_checks/simulation-studies/pooling-coverage/helpers.R" class="external-link">closed
+forms</a>, and the <a href="https://github.com/Pascal-Kueng/dyadMLM/blob/main/dev/diagnostic_checks/simulation-studies/pooling-coverage/check-glmmTMB.R" class="external-link">glmmTMB
+check</a>.</p>
 </details>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
