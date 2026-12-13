@@ -1,6 +1,7 @@
 # Beyond the Standard DIM: Exchangeable Dyadic Models with Mean-Dependent Discrepancy
 
-**Status:** paper concept note
+**Status:** idea note. Assessed on 6 December 2026: not a standalone paper (see
+[Assessment](#assessment-6-december-2026)).
 
 > Exchangeability says that the seesaw has no preferred side. It does not say
 > that every dyad's seesaw must swing equally far.
@@ -19,7 +20,8 @@ mean could have partners who are farther apart than predicted, while either
 arbitrary member is equally likely to be the higher one. The standard Gaussian
 DIM does not model this symmetric form of dependence. In APIM coordinates, the
 same omission is present but hidden inside one constant residual variance and
-correlation.
+correlation. The distinguishable APIM and DSM share the omission, because it
+comes from the constant Gaussian covariance matrix.
 
 ## Notation: elevator and seesaw coordinates
 
@@ -112,9 +114,9 @@ A_j\geq 0.
 $$
 
 $A_j$ is how far the seesaw tilts, and $S_j$ records its arbitrary direction.
-Under random seating—or, equivalently, under exchangeability of the joint
-distribution—both directions are equally likely conditional on $r_{Mj}$ and
-$A_j$:
+Under random seating, both directions are equally likely conditional on
+$r_{Mj}$ and $A_j$. Exchangeability of the joint distribution, averaged over the
+predictors, gives the same:
 
 $$
 P(S_j=1\mid r_{Mj},A_j)
@@ -166,7 +168,11 @@ $$
 
 Under joint normality, zero covariance makes $r_M$ and $r_D$ independent, so
 $\operatorname{Var}(r_D\mid r_M)=\sigma_D^2$. Exchangeability alone does not
-require this constant conditional variance. More generally, conditional
+require this constant conditional variance. Freeing the cross-paths and the
+covariance, as in the full DSM, does not relax it either. With
+$\operatorname{Cov}(r_M,r_D)\neq0$, joint normality still gives the constant
+$\operatorname{Var}(r_D\mid r_M)=\sigma_D^2(1-\rho^2)$, where $\sigma_D^2=\operatorname{Var}(r_D)$ and
+$\rho=\operatorname{Cor}(r_M,r_D)$. More generally, conditional
 exchangeability requires
 
 $$
@@ -176,6 +182,13 @@ $$
 
 The residual-driven model below does not otherwise depend on $D_X$, so this
 reduces to the simpler symmetry $f(r_M,r_D)=f(r_M,-r_D)$.
+
+Conditional on the predictors, conditional exchangeability still allows a
+signed covariance that is odd in $D_X$. A member-level scale model,
+$\log\operatorname{Var}(e_i)=\delta_0+\delta_aX_i+\delta_pX_k$, gives
+$\operatorname{Cov}(r_M,r_D\mid X)=\{\operatorname{Var}(e_1)-\operatorname{Var}(e_2)\}/4$,
+which changes sign with $D_X$ unless $\delta_a=\delta_p$. The zero covariance
+above holds after averaging over the predictors.
 
 ## Proposed extension: an exchangeable location–scale DIM
 
@@ -224,9 +237,9 @@ $$
 
 while $E(r_D\mid z_M)=0$.
 
-### Easier observed-predictor version
+### Observed-predictor version
 
-A related, easier model lets an observed dyad-level variable predict seesaw
+A related model lets an observed dyad-level variable predict seesaw
 variability. For example, with standardized predictor mean $z_{Xj}$,
 
 $$
@@ -236,9 +249,13 @@ $$
 
 $\lambda_X$ asks whether dyads with a higher average $X$ show larger or smaller
 unexplained outcome differences, without predicting which member will be
-higher. This version is an ordinary distributional regression. The
-residual-driven version is more novel—and harder to estimate—because the
-elevator residual must be estimated jointly with the seesaw variance.
+higher. This version is an ordinary distributional regression. So is the
+residual-driven version. Because $r_M=M_Y-\beta_0-\beta_BM_X$, its likelihood
+factors into $f(M_Y\mid X)$ and a regression of $D_Y$ on $D_X$ whose
+log-variance is linear in the observed $M_Y$ and $M_X$, with one constraint (the
+$M_X$ coefficient is $-\beta_B$ times the $M_Y$ coefficient). A dyad-level
+`glmmTMB()` fit with `dispformula = ~ M_Y + M_X` estimates the unconstrained
+version.
 
 ## Why this could matter
 
@@ -263,8 +280,17 @@ consequences are:
 - a substantively meaningful form of dyadic heterogeneity is missed;
 - one global covariance matrix hides how the seesaw spread changes across
   dyads;
-- model-based uncertainty, prediction intervals, and dyad-specific shrinkage
-  may be poorly calibrated.
+- prediction intervals are too wide where the seesaw is narrow and too narrow
+  where it is wide.
+
+The mean slopes lose some efficiency. Without the scale model, the variance of
+$\hat\beta_W$ is about $\exp(\lambda^2)$ times larger, about 1.09 at
+$\lambda=0.3$. Their model-based standard errors stay valid in the
+residual-driven version, because the scale does not depend on the predictors. In
+the observed-predictor version they are wrong only when $D_X^2$ is related to
+$M_X$, for example with skewed predictors. They are then too small when the
+seesaw variance rises with $D_X^2$ and too large when it falls. Sandwich standard
+errors fix that.
 
 Bias in mean slopes becomes a clearer possibility only when the omitted term
 also changes the conditional mean. One example appears below: if $D_X^2$
@@ -554,6 +580,13 @@ it makes the exchangeable structure easier to see and describe. It is no
 longer equivalent to the **standard linear** APIM, but it remains equivalent to
 this nonlinear exchangeable APIM.
 
+A full exchangeable quadratic model also has a term $gM_X^2$ in the $M_Y$
+equation. Without it, the actor-by-partner coefficient above is forced to equal
+minus the sum of the two squared-term coefficients. With it, the actor-squared,
+partner-squared and actor-by-partner coefficients become $(g+q+h)/4$, $(g+q-h)/4$ and $(g-q)/2$. This is dyadic
+response surface analysis (Schönbrodt, Humberg, & Nestler, 2018) with
+exchangeability constraints.
+
 ## Minimal R prototype
 
 The following simulation creates a residual elevator–seesaw association while
@@ -645,10 +678,12 @@ fit <- optim(start, nll, data = dat)
 fit$par
 ```
 
-This is a mathematical prototype, not a production estimator. A paper should
-use a joint Stan or TMB implementation with regularizing priors or appropriate
-constraints, diagnostics, uncertainty propagation, and simulation-based
-calibration. Regressing $|\hat r_D|$ on an estimated $\hat r_M$ in two stages may
+This is a mathematical prototype, not a production estimator. The likelihood
+is closed-form, so ordinary maximum likelihood is enough (see the
+observed-predictor section). Heavy-tailed residuals make the model-based
+standard error of $\lambda$ much too small. Sandwich standard errors only partly
+fix this, and profile likelihood intervals are too narrow as well. A
+nonparametric bootstrap over dyads avoids the Gaussian assumption. Regressing $|\hat r_D|$ on an estimated $\hat r_M$ in two stages may
 be a useful plot, but it understates uncertainty and should not be the primary
 inferential method.
 
@@ -674,8 +709,20 @@ The central paper claim would be:
 - The first paper should focus on continuous approximately Gaussian outcomes.
   Bounded scales can produce mechanical mean–variance relationships through
   floor or ceiling effects.
-- One signed difference per dyad makes scale effects data-hungry. Simulation is
-  needed to establish useful sample sizes and the value of regularization.
+- One signed difference per dyad makes scale effects data-hungry. The standard
+  error of $\lambda$ is about $\sqrt{2/N}$ for $N$ dyads, so 80% power needs about
+  250 dyads at $\lambda=0.25$ and about 60 at $\lambda=0.5$.
+- The residual-driven $\lambda$ is a third-moment quantity. Under the model,
+  $\lambda=E(r_Mr_D^2)/\{\sigma_ME(r_D^2)\}$ exactly, and in member coordinates
+  $E(r_Mr_D^2)=\{E(e_1^3)-E(e_1^2e_2)\}/4$, the skewness minus a co-skewness
+  of the partner residuals. Skew in individual residuals produces it without any dyadic
+  process. One partner's large shock raises both the dyad mean and the gap.
+- $\lambda$ is not invariant to monotone transformations of $Y$. In simulations,
+  an outcome skewness of about 0.4 gave $\lambda\approx0.25$, and 18% of answers
+  at the top of a 1–7 scale gave $\lambda\approx-0.2$, both without any scale
+  process. A concave rescaling removed or flipped a true $\lambda=0.5$. The
+  observed-predictor version is more robust: its artefact grows with how
+  strongly $z_X$ predicts the outcome mean and vanishes when it does not.
 - "Mean predicts variability" is an association, not necessarily a causal
   process: the residual mean and residual difference come from the same
   cross-sectional outcomes.
@@ -701,6 +748,60 @@ The central paper claim would be:
   agreement. The proposed contribution would connect that geometric pattern to
   exchangeability, DIM/DSM constraints, and APIM back-transformations:
   [Bland and Altman (1986)](https://pubmed.ncbi.nlm.nih.gov/2868172/).
+- Twin research has tested the same pattern for decades. Jinks and Fulker
+  (1970) regressed the absolute difference of identical twins, who are
+  exchangeable pairs, on the pair sum to detect gene–environment interaction:
+  [doi:10.1037/h0029135](https://doi.org/10.1037/h0029135). van der Sluis et al.
+  (2006) let the within-pair variance of identical twins depend on their shared
+  latent level:
+  [doi:10.1375/twin.9.3.377](https://doi.org/10.1375/twin.9.3.377). Molenaar et
+  al. (2012) extended this to fraternal twins:
+  [doi:10.1007/s10519-011-9522-x](https://doi.org/10.1007/s10519-011-9522-x).
+  Schwabe and van den Berg (2014) show that ceiling and floor effects in sum
+  scores create such effects:
+  [doi:10.1007/s10519-014-9649-7](https://doi.org/10.1007/s10519-014-9649-7).
+- Bland and Altman (1999) regress the differences, and then the absolute
+  residuals, on the pair average to get limits of agreement that change with
+  the level:
+  [doi:10.1177/096228029900800204](https://doi.org/10.1177/096228029900800204).
+- Mixed-effects location–scale models relate a cluster's location to its
+  within-cluster variance (Hedeker, Mermelstein, & Demirtas, 2008,
+  [doi:10.1111/j.1541-0420.2007.00924.x](https://doi.org/10.1111/j.1541-0420.2007.00924.x);
+  Williams, Mulder, Rouder, & Rast, 2021,
+  [doi:10.1037/met0000270](https://doi.org/10.1037/met0000270)).
+- Wilson and Novak (2022) predicted within-couple variance from couple-level
+  variables in 234 couples with a heterogeneous-variance multilevel model:
+  [doi:10.1093/abm/kaab099](https://doi.org/10.1093/abm/kaab099).
+- Dyadic response surface analysis covers the nonlinear terms (Schönbrodt,
+  Humberg, & Nestler, 2018):
+  [doi:10.1002/per.2169](https://doi.org/10.1002/per.2169).
 
-A systematic literature review would still be needed before making a strong
-novelty claim.
+## Assessment (6 December 2026)
+
+A review with derivations, simulations and a literature search concluded that
+this is not a standalone methods paper. Most sources were checked at the
+abstract level only.
+
+- **Not specific to exchangeable dyads.** The exchangeability constraints remove
+  only what exchangeability forbids. The constant conditional variance comes
+  from the Gaussian constant-covariance assumption, which the distinguishable
+  APIM and DSM share. Freeing the cross-paths and the covariance only adds
+  signed, linear dependence.
+- **Little gain for the usual estimands.** Omitting the scale model does not
+  bias the mean slopes, and their standard errors stay valid except when $D_X^2$
+  is related to $M_X$ (for example, skewed predictors) in the observed-predictor
+  version. Adding the scale model shrinks the standard errors by only about 4%
+  at $\lambda=0.3$. The clear gain is prediction intervals that change with the
+  dyad mean.
+- **The residual-driven $\lambda$ is fragile.** It is a scaled third moment of the
+  member residuals, so skew, ceilings and the measurement scale produce it (see the
+  cautions).
+- **The pattern is old.** Twin research, method-comparison statistics and
+  location–scale models cover each element (see the closest existing ideas).
+
+What remains is a framing point. Exchangeability constrains only the signed
+moments, and a constant variance is a separate assumption. This fits in one
+paragraph of a broader DIM or APIM paper, or in a dyadMLM vignette. The
+observed-predictor version could support an applied paper if a theory-driven
+question motivates it, such as whether partners converge or drift apart with
+the level of a predictor.
