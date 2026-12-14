@@ -1,12 +1,10 @@
 # dyadMLM (development version)
 
 * `recover_exchangeable_covariance()` now recognizes a shared block that adds
-  up the two role indicators of a distinguishable composition, such as
+  up the role indicators of a distinguishable composition, such as
   `I(.is_female_x_male_female + .is_female_x_male_male)`. The composition can
-  then be fitted as exchangeable on the same prepared data as the
-  distinguishable model, so `compare_nested_models()` can test whether it is
-  distinguishable. `shared_indicator` in `block_pairings` also accepts sums
-  inside `I()`.
+  then be fitted as exchangeable on the same prepared data, and
+  `compare_nested_models()` can test whether it is distinguishable.
 
 # dyadMLM 0.3.1
 

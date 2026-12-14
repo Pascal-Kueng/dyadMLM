@@ -30,7 +30,7 @@ selects a block and optional when \code{difference_block = NULL};
 \item \code{shared_indicator}: needed only for blocks of one composition in
 mixed-dyad models. Name the column that is 1 on the rows of this
 composition and 0 elsewhere, such as \code{".is_female_x_female"}, or a sum
-of columns, such as
+of columns as R prints it, such as
 \code{"I(.is_female_x_male_female + .is_female_x_male_male)"}. It defaults to
 \code{"1"}, meaning that every fitted row belongs to the pair and an ordinary
 intercept is the shared intercept coordinate.
@@ -79,17 +79,15 @@ only:
 print(result)
 }\if{html}{\out{</div>}}
 
-To test whether a composition is distinguishable, also fit it as
-exchangeable on the same prepared data and compare the two models with
-\code{\link[=compare_nested_models]{compare_nested_models()}}. In the exchangeable model, the shared block adds
-up the composition's two role indicators and the difference block uses its
-member contrast (from \code{include_arbitrary_member_contrast = TRUE}):
+To fit a distinguishable composition as exchangeable, for example to test
+whether it is distinguishable with \code{\link[=compare_nested_models]{compare_nested_models()}}, add up its role
+indicators in the shared block and use its member contrast (from
+\code{include_arbitrary_member_contrast = TRUE}) in the difference block.
+Automatic matching recognizes these blocks:
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{us(0 + I(.is_female_x_male_female + .is_female_x_male_male) | coupleID) +
   us(0 + .member_contrast_female_x_male_arbitrary | coupleID)
 }\if{html}{\out{</div>}}
-
-Automatic matching recognizes these blocks.
 
 Supply \code{block_pairings} when automatic matching is ambiguous or when a
 model uses custom indicators or deliberately omitted blocks or terms.
