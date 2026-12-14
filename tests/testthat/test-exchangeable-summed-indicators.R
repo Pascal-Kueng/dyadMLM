@@ -32,6 +32,16 @@ summed_test_fit <- function(shared_term, data) {
   ))
 }
 
+# A random-effect block as the matching functions receive it from a model.
+summed_test_block <- function(..., group = "coupleID") {
+  coefficients <- c(...)
+  return(list(
+    group = group,
+    term = paste(coefficients, collapse = " + "),
+    coefficients = coefficients
+  ))
+}
+
 test_that("a sum of role indicators is matched like a composition indicator", {
   skip_if_not_installed("glmmTMB")
   data <- summed_test_data()
@@ -78,50 +88,30 @@ test_that("a sum of role indicators is matched like a composition indicator", {
 })
 
 test_that("other I() terms are not read as indicators", {
+  sum_term <- "I(.is_female_x_male_female + .is_female_x_male_male)"
+  contrast <- ".member_contrast_female_x_male_arbitrary"
   blocks <- list(
-    list(
-      group = "coupleID",
-      term = "us(0 + I(.is_female_x_male_female + .is_female_x_male_male) + I(.is_female_x_male_female + .is_female_x_male_male):I(time^2) | coupleID)",
-      coefficients = c(
-        "I(.is_female_x_male_female + .is_female_x_male_male)",
-        "I(.is_female_x_male_female + .is_female_x_male_male):I(time^2)"
-      )
-    ),
-    list(
-      group = "coupleID",
-      term = "us(0 + .member_contrast_female_x_male_arbitrary + .member_contrast_female_x_male_arbitrary:I(time^2) | coupleID)",
-      coefficients = c(
-        ".member_contrast_female_x_male_arbitrary",
-        ".member_contrast_female_x_male_arbitrary:I(time^2)"
-      )
-    ),
-    list(
-      group = "personID",
-      term = "us(1 + I(time^2) | personID)",
-      coefficients = c("(Intercept)", "I(time^2)")
-    )
+    summed_test_block(sum_term, paste0(sum_term, ":I(time^2)")),
+    summed_test_block(contrast, paste0(contrast, ":I(time^2)")),
+    summed_test_block("(Intercept)", "I(time^2)", group = "personID")
   )
 
   pair <- match_exchangeable_residual_blocks(blocks)[[1L]]
   expect_equal(pair$shared_block_index, 1L)
   expect_equal(pair$difference_block_index, 2L)
   expect_equal(pair$underlying_terms, c("(Intercept)", "I(time^2)"))
-
 })
 
 test_that("a composition uses only the sum of its own role indicators", {
   # The role labels "male" and "male_partner" start the same way.
-  block <- function(coefficient) {
-    list(group = "coupleID", term = coefficient, coefficients = coefficient)
-  }
   blocks <- list(
-    block(paste(
+    summed_test_block(paste(
       "I(.is_female_x_male_partner_female +",
       ".is_female_x_male_partner_male_partner)"
     )),
-    block(".member_contrast_female_x_male_partner_arbitrary"),
-    block("I(.is_female_x_male_female + .is_female_x_male_male)"),
-    block(".member_contrast_female_x_male_arbitrary")
+    summed_test_block(".member_contrast_female_x_male_partner_arbitrary"),
+    summed_test_block("I(.is_female_x_male_female + .is_female_x_male_male)"),
+    summed_test_block(".member_contrast_female_x_male_arbitrary")
   )
 
   pairs <- match_exchangeable_residual_blocks(blocks)
@@ -129,6 +119,50 @@ test_that("a composition uses only the sum of its own role indicators", {
   # Each difference block pairs with the shared block right before it.
   for (pair in pairs) {
     expect_equal(pair$shared_block_index, pair$difference_block_index - 1L)
+  }
+})
+
+test_that("a sum gets the same block checks as an indicator column", {
+  sum_term <- "I(.is_female_x_male_female + .is_female_x_male_male)"
+  reversed_sum <- "I(.is_female_x_male_male + .is_female_x_male_female)"
+  contrast <- ".member_contrast_female_x_male_arbitrary"
+
+  # Blocks that use more than one shared indicator are ambiguous.
+  other_shared_terms <- c(
+    reversed_sum,
+    ".is_female_x_male",
+    "I(.is_female_x_male * time)"
+  )
+  for (other_shared_term in other_shared_terms) {
+    expect_error(
+      match_exchangeable_residual_blocks(list(
+        summed_test_block(sum_term),
+        summed_test_block(other_shared_term),
+        summed_test_block(contrast)
+      )),
+      "more than one shared indicator"
+    )
+  }
+
+  # A fitted shared block cannot be declared as omitted, also when the sum
+  # sits inside another term.
+  pairing <- list(
+    shared_block = NULL,
+    difference_block = contrast,
+    difference_indicator = contrast,
+    shared_indicator = sum_term
+  )
+  for (shared_terms in list(
+    c(sum_term, "time"),
+    paste0("I(", sum_term, " * time)")
+  )) {
+    expect_error(
+      match_supplied_exchangeable_residual_blocks(
+        list(summed_test_block(shared_terms), summed_test_block(contrast)),
+        pairing
+      ),
+      "but a compatible fitted block exists"
+    )
   }
 })
 
@@ -152,26 +186,18 @@ test_that("a sum of role indicators is matched in brms", {
   )
 
   # Shared variance 1 and difference variance 0.5 in both draws.
-  covariance_names <- unname(brms_model$ranef$coef)
   sd_draws <- matrix(
     c(1, 1, sqrt(0.5), sqrt(0.5)),
     nrow = 2,
-    dimnames = list(NULL, covariance_names)
+    dimnames = list(NULL, unname(brms_model$ranef$coef))
   )
-  covariance_draws <- array(
-    0,
-    dim = c(2, 2, 2),
-    dimnames = list(NULL, covariance_names, covariance_names)
-  )
-  covariance_draws[, 1, 1] <- 1
-  covariance_draws[, 2, 2] <- 0.5
 
   # Two rows per couple make this block residual-level, which is expected here.
   expect_warning(
     result <- testthat::with_mocked_bindings(
       recover_exchangeable_covariance(brms_model),
       VarCorr = function(...) {
-        list(coupleID = list(sd = sd_draws, cov = covariance_draws))
+        list(coupleID = list(sd = sd_draws))
       },
       .package = "brms"
     ),

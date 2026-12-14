@@ -628,7 +628,12 @@ parse_exchangeable_coefficient <- function(coefficient) {
 block_contains_indicator <- function(block, indicator) {
   for (coefficient in block$coefficients) {
     parsed_coefficient <- parse_exchangeable_coefficient(coefficient)
-    if (indicator %in% parsed_coefficient$variables) {
+    # A sum such as I(a + b) is not a variable, so search for its text.
+    is_sum <- startsWith(indicator, "I(")
+    if (
+      indicator %in% parsed_coefficient$variables ||
+        (is_sum && grepl(indicator, coefficient, fixed = TRUE))
+    ) {
       return(TRUE)
     }
   }
@@ -666,21 +671,18 @@ split_exchangeable_interaction <- function(coefficient) {
   return(flatten_interaction_parts(parsed_expression))
 }
 
-# A distinguishable composition, such as female_x_male, has no composition
+# The shared indicator of one composition, as written in the blocks. A
+# distinguishable composition, such as female_x_male, has no composition
 # indicator. Fitted as exchangeable, its shared block adds up its two role
 # indicators instead, such as
-# I(.is_female_x_male_female + .is_female_x_male_male). Returns this sum as
-# written in the model, or NULL.
-find_sum_of_role_indicators <- function(
-  blocks,
-  composition,
-  composition_indicator
-) {
+# I(.is_female_x_male_female + .is_female_x_male_male). Returns that sum if the
+# blocks use it, and the composition indicator otherwise.
+find_shared_indicator <- function(blocks, composition, composition_indicator) {
   # 1. The two role indicators. prepare_dyad_data() checks role labels so that
   # a composition such as "female_x_male" splits into its roles at "_x_".
   roles <- strsplit(composition, dyad_composition_sep, fixed = TRUE)[[1L]]
   if (length(roles) != 2L) {
-    return(NULL)
+    return(composition_indicator)
   }
   role_indicators <- paste0(
     composition_indicator,
@@ -688,25 +690,42 @@ find_sum_of_role_indicators <- function(
     roles
   )
 
-  # 2. Their sum, in either order.
-  sums <- c(
+  # 2. The possible shared indicators: the composition indicator and the sum
+  # of the role indicators, in either order.
+  candidates <- c(
+    composition_indicator,
     paste0("I(", role_indicators[[1L]], " + ", role_indicators[[2L]], ")"),
     paste0("I(", role_indicators[[2L]], " + ", role_indicators[[1L]], ")")
   )
 
-  # 3. All terms of all blocks, with interactions split at ":".
+  # 3. All terms of all blocks, with interactions split at ":" and products
+  # such as I(a * time) split at "*".
   block_terms <- blocks |>
     lapply(function(block) block$coefficients) |>
     unlist() |>
-    lapply(split_exchangeable_interaction) |>
+    lapply(function(coefficient) {
+      c(
+        split_exchangeable_interaction(coefficient),
+        parse_exchangeable_coefficient(coefficient)$literal_product
+      )
+    }) |>
     unlist()
 
-  # 4. The sum that the blocks use.
-  used_sums <- intersect(sums, block_terms)
-  if (length(used_sums) == 0L) {
-    return(NULL)
+  # 4. The candidate that the blocks use. More than one is ambiguous.
+  used <- intersect(candidates, block_terms)
+  if (length(used) > 1L) {
+    stop(
+      "The random-effect blocks use more than one shared indicator for the ",
+      "composition `", composition, "`: ",
+      paste0("`", used, "`", collapse = ", "),
+      ". Use one of them, written the same way in every term.",
+      call. = FALSE
+    )
   }
-  return(used_sums[[1L]])
+  if (length(used) == 0L) {
+    return(composition_indicator)
+  }
+  return(used)
 }
 
 # Remove the shared/difference indicator so both blocks use common term names.
@@ -1375,14 +1394,11 @@ match_exchangeable_residual_blocks <- function(
         qualified_composition_indicator_pattern,
         fixed = TRUE
       )
-      sum_of_role_indicators <- find_sum_of_role_indicators(
+      shared_indicator <- find_shared_indicator(
         blocks,
         composition_suffix,
         shared_indicator
       )
-      if (!is.null(sum_of_role_indicators)) {
-        shared_indicator <- sum_of_role_indicators
-      }
     }
 
     indicator_pairs <- match_blocks_for_exchangeable_indicator(
