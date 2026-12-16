@@ -27,13 +27,16 @@ was omitted;
 \item \code{difference_indicator}: the exact name of the difference-indicator
 column used in \code{difference_block}. It is required when \code{difference_block}
 selects a block and optional when \code{difference_block = NULL};
-\item \code{shared_indicator}: needed only for blocks of one composition in
-mixed-dyad models. Name the column that is 1 on the rows of this
-composition and 0 elsewhere, such as \code{".is_female_x_female"}, or a sum
-of columns as R prints it, such as
-\code{"I(.is_female_x_male_female + .is_female_x_male_male)"}. It defaults to
-\code{"1"}, meaning that every fitted row belongs to the pair and an ordinary
-intercept is the shared intercept coordinate.
+\item \code{shared_indicator}: needed when the shared block uses an indicator
+column instead of an intercept, as mixed-dyad models do for each
+composition. For \code{us(0 + .is_female_x_female | coupleID)}, it is
+\code{".is_female_x_female"}. This column is 1 on the rows of the
+composition and 0 elsewhere. If the shared block adds up indicator
+columns, give the sum with the columns in the order of the model
+formula and spaces around \code{+}, such as
+\code{"I(.is_female_x_male_female + .is_female_x_male_male)"}. The default
+\code{"1"} is for a shared block with an ordinary intercept, such as
+\code{us(1 | coupleID)}.
 }}
 
 \item{posterior}{For \code{brms} models, return posterior \code{"mean"} matrices
