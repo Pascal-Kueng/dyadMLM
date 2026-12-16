@@ -532,27 +532,19 @@ test_that("automatic matching is conservative about missing and ambiguous blocks
     fixed = TRUE
   )
 
-  incomplete <- list(
-    rescov_test_block(
-      "coupleID",
-      c("(Intercept)", "time", "support"),
-      "shared"
-    ),
-    rescov_test_block(
-      "coupleID",
-      c(marker, paste0(marker, ":time")),
-      "difference"
-    )
+  no_common_term <- list(
+    rescov_test_block("coupleID", "support", "shared"),
+    rescov_test_block("coupleID", marker, "difference")
   )
   expect_error(
-    match_exchangeable_residual_blocks(incomplete),
+    match_exchangeable_residual_blocks(no_common_term),
     "Supply `block_pairings` explicitly to select the intended blocks",
     fixed = TRUE
   )
 
   ambiguous <- list(
     rescov_test_block("coupleID", "(Intercept)", "shared one"),
-    rescov_test_block("coupleID", "(Intercept)", "shared two"),
+    rescov_test_block("coupleID", c("(Intercept)", "time"), "shared two"),
     rescov_test_block("coupleID", marker, "difference")
   )
   expect_error(
@@ -581,6 +573,51 @@ test_that("automatic matching is conservative about missing and ambiguous blocks
   )
 })
 
+test_that("automatic matching accepts terms found in only one block", {
+  marker <- ".member_contrast_assumed_exchangeable_arbitrary"
+  blocks <- list(
+    rescov_test_block("coupleID", c("(Intercept)", "time", "support"), "shared"),
+    rescov_test_block(
+      "coupleID",
+      c(marker, paste0(marker, ":time"), paste0(marker, ":stress")),
+      "difference"
+    )
+  )
+
+  expect_warning(
+    automatic <- match_exchangeable_residual_blocks(blocks),
+    paste(
+      "Only in the shared block: `support`.",
+      "Both members get the same random effect for these terms.",
+      "Only in the difference block: `stress`.",
+      "The two members get opposite random effects for these terms."
+    ),
+    fixed = TRUE
+  )
+
+  # The same pair as with `block_pairings`, which reports the terms in a message.
+  expect_message(
+    supplied <- match_supplied_exchangeable_residual_blocks(
+      blocks,
+      list(
+        shared_block = "shared",
+        difference_block = "difference",
+        difference_indicator = marker
+      )
+    ),
+    "Only in the shared block: `support`",
+    fixed = TRUE
+  )
+  fields <- c(
+    "shared_block_index",
+    "difference_block_index",
+    "underlying_terms",
+    "shared_term_indices",
+    "difference_term_indices"
+  )
+  expect_equal(automatic[[1L]][fields], supplied[[1L]][fields])
+})
+
 test_that("supplied exact pairs align partial and custom-named blocks", {
   shared_covariance <- rescov_test_covariance(1:3)
   difference_covariance <- rescov_test_covariance(4:6)
@@ -600,15 +637,19 @@ test_that("supplied exact pairs align partial and custom-named blocks", {
     )
   )
 
-  pair <- match_supplied_exchangeable_residual_blocks(
-    blocks,
-    list(
-      shared_block = "(1 + support + time | coupleID)",
-      difference_block =
-        "(0 + IDIFF + I(support * IDIFF) + IDIFF:stress || coupleID)",
-      difference_indicator = "IDIFF"
-    )
-  )[[1L]]
+  expect_message(
+    pair <- match_supplied_exchangeable_residual_blocks(
+      blocks,
+      list(
+        shared_block = "(1 + support + time | coupleID)",
+        difference_block =
+          "(0 + IDIFF + I(support * IDIFF) + IDIFF:stress || coupleID)",
+        difference_indicator = "IDIFF"
+      )
+    )[[1L]],
+    "Only in the shared block: `time`",
+    fixed = TRUE
+  )
   expect_equal(
     pair$underlying_terms,
     c("time", "(Intercept)", "support", "stress")

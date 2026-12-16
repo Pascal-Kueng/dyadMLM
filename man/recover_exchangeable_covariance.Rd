@@ -68,17 +68,19 @@ derivation, and interpretation, see the
 \details{
 Automatic matching recognizes the compact \code{.member_contrast_arbitrary} and
 composition-qualified \verb{.member_contrast_*_arbitrary} names. It first looks
-for the corresponding \verb{.is_*} shared block. It requires
-the two blocks to use the same grouping factor and the same underlying
-terms. Most models fitted with \code{dyadMLM}-generated columns therefore need
-only:
+for the corresponding \verb{.is_*} shared block. The two blocks must use the
+same grouping factor and have at least one term in common. If a term is in
+only one of them, a warning names it. Most models fitted with
+\code{dyadMLM}-generated columns therefore need only:
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{result <- dyadMLM::recover_exchangeable_covariance(model)
 print(result)
 }\if{html}{\out{</div>}}
 
 Supply \code{block_pairings} when automatic matching is ambiguous or when a
-model uses custom indicators or deliberately omitted blocks or terms.
+model uses custom indicators or leaves out a whole block. You can also use
+it to confirm that you left a term out of one block on purpose. You then get
+a message instead of a warning.
 To specify one pair with a custom difference indicator:
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{result <- dyadMLM::recover_exchangeable_covariance(

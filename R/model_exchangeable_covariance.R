@@ -37,10 +37,10 @@
 #' @details
 #' Automatic matching recognizes the compact `.member_contrast_arbitrary` and
 #' composition-qualified `.member_contrast_*_arbitrary` names. It first looks
-#' for the corresponding `.is_*` shared block. It requires
-#' the two blocks to use the same grouping factor and the same underlying
-#' terms. Most models fitted with `dyadMLM`-generated columns therefore need
-#' only:
+#' for the corresponding `.is_*` shared block. The two blocks must use the
+#' same grouping factor and have at least one term in common. If a term is in
+#' only one of them, a warning names it. Most models fitted with
+#' `dyadMLM`-generated columns therefore need only:
 #'
 #' ```r
 #' result <- dyadMLM::recover_exchangeable_covariance(model)
@@ -48,7 +48,9 @@
 #' ```
 #'
 #' Supply `block_pairings` when automatic matching is ambiguous or when a
-#' model uses custom indicators or deliberately omitted blocks or terms.
+#' model uses custom indicators or leaves out a whole block. You can also use
+#' it to confirm that you left a term out of one block on purpose. You then get
+#' a message instead of a warning.
 #' To specify one pair with a custom difference indicator:
 #'
 #' ```r
@@ -1101,6 +1103,40 @@ build_exchangeable_pair <- function(
   ))
 }
 
+# Describe the terms that are in only one of the two fitted blocks of a pair,
+# or return NULL. Such terms are treated as left out of the other block.
+describe_one_sided_terms <- function(blocks, pair) {
+  if (is.na(pair$shared_block_index) || is.na(pair$difference_block_index)) {
+    return(NULL)
+  }
+  shared_only <- pair$underlying_terms[is.na(pair$difference_term_indices)]
+  difference_only <- pair$underlying_terms[is.na(pair$shared_term_indices)]
+  if (length(shared_only) == 0L && length(difference_only) == 0L) {
+    return(NULL)
+  }
+
+  text <- paste0(
+    "The shared block `", blocks[[pair$shared_block_index]]$term,
+    "` and the difference block `", blocks[[pair$difference_block_index]]$term,
+    "` have different terms."
+  )
+  if (length(shared_only) > 0L) {
+    text <- paste0(
+      text, " Only in the shared block: ",
+      paste0("`", shared_only, "`", collapse = ", "),
+      ". Both members get the same random effect for these terms."
+    )
+  }
+  if (length(difference_only) > 0L) {
+    text <- paste0(
+      text, " Only in the difference block: ",
+      paste0("`", difference_only, "`", collapse = ", "),
+      ". The two members get opposite random effects for these terms."
+    )
+  }
+  return(text)
+}
+
 find_exchangeable_shared_candidates <- function(
   blocks,
   difference_block_index,
@@ -1124,9 +1160,10 @@ find_exchangeable_shared_candidates <- function(
       blocks[[i]]$coefficients,
       shared_indicator
     )
+    # The terms may differ, but at least one must be in both blocks.
     if (
       !is.null(shared_terms) &&
-        setequal(shared_terms, difference_terms)
+        any(shared_terms %in% difference_terms)
     ) {
       shared_candidate_indices <- c(shared_candidate_indices, i)
     }
@@ -1135,7 +1172,7 @@ find_exchangeable_shared_candidates <- function(
 }
 
 # Match every block containing one generated difference indicator to exactly
-# one shared block with the same group and underlying terms.
+# one shared block with the same group and at least one term in common.
 match_blocks_for_exchangeable_indicator <- function(
   blocks,
   idiff,
@@ -1205,8 +1242,8 @@ match_blocks_for_exchangeable_indicator <- function(
       )
     }
 
-    # 3. Automatic matching is deliberately strict: exactly one shared block
-    # must fit. Partial or ambiguous structures require explicit `block_pairings`.
+    # 3. Exactly one shared block must fit. Ambiguous structures require
+    # explicit `block_pairings`.
     if (length(shared_candidate_indices) != 1L) {
       problem <- if (length(shared_candidate_indices) == 0L) {
         "No"
@@ -1216,9 +1253,8 @@ match_blocks_for_exchangeable_indicator <- function(
       stop(
         problem, " shared block matched difference block `",
         blocks[[difference_block_index]]$term,
-        "`. Matching requires the same group and underlying terms.",
-        " Supply `block_pairings` explicitly to select the intended blocks or to match ",
-        "partial term sets.",
+        "`. Matching requires the same group and at least one term in common.",
+        " Supply `block_pairings` explicitly to select the intended blocks.",
         inventory,
         call. = FALSE
       )
@@ -1239,6 +1275,16 @@ match_blocks_for_exchangeable_indicator <- function(
       group_ids = group_ids[[group]],
       group_name = if (is.null(group_ids)) NULL else group
     )
+    one_sided_terms <- describe_one_sided_terms(blocks, pair)
+    if (!is.null(one_sided_terms)) {
+      warning(
+        one_sided_terms,
+        " If you left these terms out on purpose, you can confirm this in ",
+        "`block_pairings`. List every pair you want returned there. ",
+        "Otherwise, check the model formula.",
+        call. = FALSE
+      )
+    }
     matched_pairs[[length(matched_pairs) + 1L]] <- pair
   }
   return(matched_pairs)
@@ -1264,7 +1310,7 @@ match_exchangeable_residual_blocks <- function(
       "No supported `.member_contrast_arbitrary` ",
       "or `.member_contrast_*_arbitrary` difference block was found.",
       " Supply `block_pairings` explicitly if the model uses custom ",
-      "difference-indicator names or unequal shared and difference term sets.",
+      "difference-indicator names.",
       format_exchangeable_block_inventory(blocks),
       call. = FALSE
     )
@@ -1898,6 +1944,12 @@ match_one_supplied_exchangeable_pair <- function(
         call. = FALSE
       )
     }
+  }
+
+  # 5. Report terms found in only one block, for example a misspelled term.
+  one_sided_terms <- describe_one_sided_terms(blocks, matched_pair)
+  if (!is.null(one_sided_terms)) {
+    message(pair_label, ": ", one_sided_terms)
   }
   return(matched_pair)
 }
