@@ -265,7 +265,7 @@ test_that("literal idiff products match in glmmTMB and brms", {
     automatic <- match_blocks_for_exchangeable_indicator(
       model_blocks$blocks,
       idiff = "idiff",
-      shared_indicator = "1"
+      shared_indicators = "1"
     )[[1L]]
     supplied <- match_supplied_exchangeable_residual_blocks(
       model_blocks$blocks,
@@ -520,7 +520,7 @@ test_that("automatic matching is conservative about missing and ambiguous blocks
       ".member_contrast_friends_arbitrary",
       ".member_contrast_coworkers_arbitrary"
     )),
-    "more than one generated difference indicator",
+    "Automatic matching cannot read the member contrasts",
     fixed = TRUE
   )
 

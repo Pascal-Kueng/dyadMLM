@@ -45,8 +45,7 @@ summed_test_block <- function(..., group = "coupleID") {
 test_that("a sum of role indicators is matched like a composition indicator", {
   skip_if_not_installed("glmmTMB")
   data <- summed_test_data()
-  # The role indicators are added up in the reverse order on purpose.
-  sum_term <- "I(.is_female_x_male_male + .is_female_x_male_female)"
+  sum_term <- "I(.is_female_x_male_female + .is_female_x_male_male)"
   column_model <- summed_test_fit(".is_female_x_male", data)
   summed_model <- summed_test_fit(sum_term, data)
 
@@ -122,36 +121,181 @@ test_that("a composition uses only the sum of its own role indicators", {
   }
 })
 
-test_that("a sum gets the same block checks as an indicator column", {
-  sum_term <- "I(.is_female_x_male_female + .is_female_x_male_male)"
-  reversed_sum <- "I(.is_female_x_male_male + .is_female_x_male_female)"
-  contrast <- ".member_contrast_female_x_male_arbitrary"
+test_that("pooled compositions are matched automatically", {
+  skip_if_not_installed("glmmTMB")
+  data <- summed_test_data()
+  data$.is_same_sex <- data$.is_female_x_female + data$.is_male_x_male
+  data$.member_contrast_same_sex_arbitrary <-
+    data$.member_contrast_female_x_female_arbitrary +
+    data$.member_contrast_male_x_male_arbitrary
+  pooled_test_fit <- function(shared_term, difference_term) {
+    formula <- stats::as.formula(paste(
+      "closeness ~ 0 + .is_female_x_female + .is_male_x_male +",
+      ".is_female_x_male_female + .is_female_x_male_male +",
+      "us(0 +", shared_term, "| coupleID) +",
+      "us(0 +", difference_term, "| coupleID) +",
+      "us(0 + I(.is_female_x_male_female + .is_female_x_male_male) | coupleID) +",
+      "us(0 + .member_contrast_female_x_male_arbitrary | coupleID)"
+    ))
+    return(glmmTMB::glmmTMB(formula, dispformula = ~0, data = data))
+  }
 
-  # Blocks that use more than one shared indicator are ambiguous.
-  other_shared_terms <- c(
-    reversed_sum,
-    ".is_female_x_male",
-    "I(.is_female_x_male * time)"
+  # The same pool, once as sums and once as columns made by hand.
+  pooled_model <- pooled_test_fit(
+    "I(.is_female_x_female + .is_male_x_male)",
+    paste(
+      "I(.member_contrast_female_x_female_arbitrary +",
+      ".member_contrast_male_x_male_arbitrary)"
+    )
   )
-  for (other_shared_term in other_shared_terms) {
+  column_model <- pooled_test_fit(
+    ".is_same_sex",
+    ".member_contrast_same_sex_arbitrary"
+  )
+
+  pooled_result <- expect_no_warning(
+    recover_exchangeable_covariance(pooled_model)
+  )
+  expect_equal(
+    lapply(pooled_result, `[[`, "varcov"),
+    lapply(recover_exchangeable_covariance(column_model), `[[`, "varcov"),
+    tolerance = 1e-6
+  )
+})
+
+test_that("the shared indicator is found by its name", {
+  ff <- ".is_female_x_female"
+  mm <- ".is_male_x_male"
+  contrast_ff <- ".member_contrast_female_x_female_arbitrary"
+  contrast_mm <- ".member_contrast_male_x_male_arbitrary"
+  contrast_fm <- ".member_contrast_female_x_male_arbitrary"
+  pair_indices <- function(blocks) {
+    return(lapply(match_exchangeable_residual_blocks(blocks), function(pair) {
+      c(pair$shared_block_index, pair$difference_block_index)
+    }))
+  }
+
+  # A pool with a distinguishable composition adds up its role indicators.
+  expect_equal(
+    pair_indices(list(
+      summed_test_block(paste(
+        "I(.is_female_x_female + .is_female_x_male_female +",
+        ".is_female_x_male_male)"
+      )),
+      summed_test_block(paste0("I(", contrast_ff, " + ", contrast_fm, ")"))
+    )),
+    list(c(1L, 2L))
+  )
+
+  # Separate pairs at one level and a pool at another level.
+  expect_equal(
+    pair_indices(list(
+      summed_test_block(ff),
+      summed_test_block(contrast_ff),
+      summed_test_block(mm),
+      summed_test_block(contrast_mm),
+      summed_test_block(paste0("I(", ff, " + ", mm, ")"), group = "day"),
+      summed_test_block(
+        paste0("I(", contrast_ff, " + ", contrast_mm, ")"),
+        group = "day"
+      )
+    )),
+    list(c(1L, 2L), c(3L, 4L), c(5L, 6L))
+  )
+
+  # A composition indicator made by hand is tried before the role sum, also
+  # next to a block of role-specific slopes.
+  expect_equal(
+    pair_indices(list(
+      summed_test_block(".is_female_x_male"),
+      summed_test_block(contrast_fm),
+      summed_test_block(
+        ".is_female_x_male_female:time",
+        ".is_female_x_male_male:time"
+      ),
+      summed_test_block("I(.is_female_x_male_female + .is_female_x_male_male)")
+    )),
+    list(c(1L, 2L))
+  )
+})
+
+test_that("other forms of sums and contrasts stop with an error", {
+  ff <- ".is_female_x_female"
+  mm <- ".is_male_x_male"
+  contrast_ff <- ".member_contrast_female_x_female_arbitrary"
+  contrast_mm <- ".member_contrast_male_x_male_arbitrary"
+  pooled_shared <- paste0("I(", ff, " + ", mm, ")")
+
+  # Only a sum of contrasts can pool compositions.
+  for (difference_term in c(
+    paste0("I(", contrast_ff, " - ", contrast_mm, ")"),
+    paste0("I(", contrast_ff, " + abs(", contrast_mm, "))")
+  )) {
     expect_error(
       match_exchangeable_residual_blocks(list(
-        summed_test_block(sum_term),
-        summed_test_block(other_shared_term),
-        summed_test_block(contrast)
+        summed_test_block(pooled_shared),
+        summed_test_block(difference_term)
       )),
-      "more than one shared indicator"
+      "cannot read"
     )
   }
 
-  # A fitted shared block cannot be declared as omitted, also when the sum
-  # sits inside another term.
+  # A shared sum in another order is not found, and the error names the
+  # expected sum.
+  expect_error(
+    match_exchangeable_residual_blocks(list(
+      summed_test_block(paste0("I(", mm, " + ", ff, ")")),
+      summed_test_block(paste0("I(", contrast_ff, " + ", contrast_mm, ")"))
+    )),
+    paste0("uses `", pooled_shared, "`"),
+    fixed = TRUE
+  )
+  expect_error(
+    match_exchangeable_residual_blocks(list(
+      summed_test_block("I(.is_female_x_male_male + .is_female_x_male_female)"),
+      summed_test_block(".member_contrast_female_x_male_arbitrary")
+    )),
+    "`I(.is_female_x_male_female + .is_female_x_male_male)`",
+    fixed = TRUE
+  )
+})
+
+test_that("a pooled contrast passes the coding check like a generated one", {
+  # Two couples of different compositions, observed on two days.
+  frame <- data.frame(
+    .member_contrast_female_x_female_arbitrary = c(-1, 1, -1, 1, 0, 0, 0, 0),
+    .member_contrast_male_x_male_arbitrary = c(0, 0, 0, 0, -1, 1, -1, 1),
+    check.names = FALSE
+  )
+  contrast_sum <- paste(
+    "I(.member_contrast_female_x_female_arbitrary +",
+    ".member_contrast_male_x_male_arbitrary)"
+  )
+  frame[[contrast_sum]] <- rowSums(frame)
+  frame[["I(.is_female_x_female + .is_male_x_male)"]] <- 1
+
+  # A custom indicator would warn that stable member positions could not be
+  # verified across the repeated rows.
+  expect_no_warning(validate_exchangeable_coding(
+    frame,
+    contrast_sum,
+    "I(.is_female_x_female + .is_male_x_male)",
+    group_ids = rep(1:2, each = 4L),
+    group_name = "coupleID"
+  ))
+})
+
+test_that("a fitted summed shared block cannot be declared as omitted", {
+  sum_term <- "I(.is_female_x_male_female + .is_female_x_male_male)"
+  contrast <- ".member_contrast_female_x_male_arbitrary"
   pairing <- list(
     shared_block = NULL,
     difference_block = contrast,
     difference_indicator = contrast,
     shared_indicator = sum_term
   )
+
+  # Also when the sum sits inside another term.
   for (shared_terms in list(
     c(sum_term, "time"),
     paste0("I(", sum_term, " * time)")
@@ -179,7 +323,7 @@ test_that("a sum of role indicators is matched in brms", {
 
   brms_model <- brms::brm(
     outcome ~ 1 +
-      (0 + I(.is_female_x_male_male + .is_female_x_male_female) | coupleID) +
+      (0 + I(.is_female_x_male_female + .is_female_x_male_male) | coupleID) +
       (0 + .member_contrast_female_x_male_arbitrary | coupleID),
     data = data,
     empty = TRUE

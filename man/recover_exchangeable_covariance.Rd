@@ -85,11 +85,19 @@ print(result)
 To fit a distinguishable composition as exchangeable, for example to test
 whether it is distinguishable with \code{\link[=compare_nested_models]{compare_nested_models()}}, add up its role
 indicators in the shared block and use its member contrast (from
-\code{include_arbitrary_member_contrast = TRUE}) in the difference block.
-Automatic matching recognizes these blocks:
+\code{include_arbitrary_member_contrast = TRUE}) in the difference block. To pool
+compositions, add up their member contrasts in the difference block and
+their indicators in the shared block. Automatic matching recognizes these
+blocks when the shared sum follows the order of the contrasts, with the two
+role indicators in the order of the composition label. For another order,
+the error names the expected sum:
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{us(0 + I(.is_female_x_male_female + .is_female_x_male_male) | coupleID) +
   us(0 + .member_contrast_female_x_male_arbitrary | coupleID)
+
+us(0 + I(.is_female_x_female + .is_male_x_male) | coupleID) +
+  us(0 + I(.member_contrast_female_x_female_arbitrary +
+           .member_contrast_male_x_male_arbitrary) | coupleID)
 }\if{html}{\out{</div>}}
 
 Supply \code{block_pairings} when automatic matching is ambiguous or when a
