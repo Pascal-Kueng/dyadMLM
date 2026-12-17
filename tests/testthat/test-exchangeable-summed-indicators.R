@@ -82,7 +82,8 @@ test_that("a sum of role indicators is matched like a composition indicator", {
   pairing$difference_indicator <- ".member_contrast_male_x_male_arbitrary"
   expect_error(
     recover_exchangeable_covariance(summed_model, block_pairings = pairing),
-    "incompatible coding"
+    "incompatible coding",
+    fixed = TRUE
   )
 })
 
@@ -170,9 +171,14 @@ test_that("the shared indicator is found by its name", {
   contrast_mm <- ".member_contrast_male_x_male_arbitrary"
   contrast_fm <- ".member_contrast_female_x_male_arbitrary"
   pair_indices <- function(blocks) {
-    return(lapply(match_exchangeable_residual_blocks(blocks), function(pair) {
-      c(pair$shared_block_index, pair$difference_block_index)
-    }))
+    indices <- list()
+    for (pair in match_exchangeable_residual_blocks(blocks)) {
+      indices[[length(indices) + 1L]] <- c(
+        pair$shared_block_index,
+        pair$difference_block_index
+      )
+    }
+    return(indices)
   }
 
   # A pool with a distinguishable composition adds up its role indicators.
@@ -236,7 +242,16 @@ test_that("other forms of sums and contrasts stop with an error", {
         summed_test_block(pooled_shared),
         summed_test_block(difference_term)
       )),
-      "cannot read"
+      "cannot read the member contrasts",
+      fixed = TRUE
+    )
+    expect_error(
+      match_exchangeable_residual_blocks(list(
+        summed_test_block(pooled_shared),
+        summed_test_block(difference_term)
+      )),
+      paste0("in block `", difference_term, "`"),
+      fixed = TRUE
     )
   }
 
@@ -305,9 +320,50 @@ test_that("a fitted summed shared block cannot be declared as omitted", {
         list(summed_test_block(shared_terms), summed_test_block(contrast)),
         pairing
       ),
-      "but a compatible fitted block exists"
+      "but a compatible fitted block exists",
+      fixed = TRUE
     )
   }
+})
+
+test_that("an intercept is not accepted as a difference indicator", {
+  pairing <- list(
+    shared_block = NULL,
+    difference_block = "(Intercept)",
+    difference_indicator = "(Intercept)"
+  )
+  expect_error(
+    match_supplied_exchangeable_residual_blocks(
+      list(summed_test_block("(Intercept)")),
+      pairing
+    ),
+    "Difference indicator `(Intercept)` must identify every coefficient",
+    fixed = TRUE
+  )
+})
+
+test_that("a pooled sum with slopes pairs with an ordinary intercept block", {
+  pooled <- paste0(
+    "I(.member_contrast_female_x_female_arbitrary + ",
+    ".member_contrast_male_x_male_arbitrary)"
+  )
+  pairs <- match_exchangeable_residual_blocks(list(
+    summed_test_block("(Intercept)", "time"),
+    summed_test_block(pooled, paste0(pooled, ":time"))
+  ))
+  expect_length(pairs, 1L)
+  expect_equal(pairs[[1L]]$shared_block_index, 1L)
+  expect_equal(pairs[[1L]]$difference_block_index, 2L)
+
+  # Without a matching block, the error also names the intercept form.
+  expect_error(
+    match_exchangeable_residual_blocks(list(
+      summed_test_block("(Intercept)"),
+      summed_test_block(pooled, paste0(pooled, ":time"))
+    )),
+    "or a shared block without an indicator",
+    fixed = TRUE
+  )
 })
 
 test_that("a sum of role indicators is matched in brms", {
@@ -345,7 +401,8 @@ test_that("a sum of role indicators is matched in brms", {
       },
       .package = "brms"
     ),
-    "residual-level"
+    "residual-level",
+    fixed = TRUE
   )
   expect_equal(unname(result[[1L]]$varcov), matrix(c(1.5, 0.5, 0.5, 1.5), 2))
 })

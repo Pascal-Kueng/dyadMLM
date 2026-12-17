@@ -769,10 +769,7 @@ is_member_contrast_sum <- function(part) {
   if (!startsWith(part, "I(")) {
     return(is_generated_exchangeable_difference_indicator(part))
   }
-  variables <- tryCatch(
-    all.vars(str2lang(part)),
-    error = function(e) character()
-  )
+  variables <- parse_exchangeable_coefficient(part)$variables
   if (
     length(variables) == 0L ||
       !all(is_generated_exchangeable_difference_indicator(variables))
@@ -813,10 +810,18 @@ exchangeable_underlying_terms <- function(coefficients, indicator = "1") {
         term_parts <- literal_product
       } else {
         # support:idiff:time becomes c("support", "idiff", "time"). A sum
-        # such as I(a + b) stays one part, so it can be the indicator. Uses of
-        # the indicator inside any other expression are not interpreted.
+        # such as I(a + b) stays one part, so it can be the indicator. Any
+        # other indicator must be a variable, so `(Intercept)` can't be one.
+        # Uses of the indicator inside any other expression are not
+        # interpreted.
         term_parts <- split_exchangeable_interaction(coefficient)
-        if (is.null(term_parts) || sum(term_parts == indicator) != 1L) {
+        is_sum_or_variable <- startsWith(indicator, "I(") ||
+          indicator %in% parsed_coefficient$variables
+        if (
+          is.null(term_parts) ||
+            !is_sum_or_variable ||
+            sum(term_parts == indicator) != 1L
+        ) {
           return(NULL)
         }
       }
