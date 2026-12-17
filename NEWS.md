@@ -1,5 +1,10 @@
 # dyadMLM (development version)
 
+* `simulate_dyad_responses()` and the predictive checks now support ungrouped
+  0/1, logical, and two-level-factor `binomial()` outcomes. `check_dyad_outcomes()`
+  displays binary response proportions as bars; grouped counts and weighted
+  proportions remain unsupported ([#78](https://github.com/Pascal-Kueng/dyadMLM/issues/78)).
+
 # dyadMLM 0.3.1
 
 * `recover_exchangeable_covariance()` now warns when a `glmmTMB` model also has

@@ -406,6 +406,41 @@ test_that("ordinal checks use category scores in the declared order", {
 })
 
 
+test_that("ungrouped binomial responses are normalised to 0/1", {
+  skip_if_not_installed("glmmTMB")
+  withr::local_seed(8150)
+  fitting_data <- data.frame(
+    predictor = stats::rnorm(80),
+    outcome = stats::rbinom(80, size = 1L, prob = 0.6)
+  )
+  responses <- list(
+    numeric = fitting_data$outcome,
+    logical = as.logical(fitting_data$outcome),
+    factor = factor(fitting_data$outcome, levels = c(0, 1), labels = c("no", "yes"))
+  )
+  for (response in responses) {
+    fitting_data$outcome <- response
+    model <- glmmTMB::glmmTMB(
+      outcome ~ predictor, data = fitting_data, family = stats::binomial()
+    )
+    simulations <- simulate_dyad_responses(model, nsim = 3, seed = 8151)
+    expected_observed <- if (is.factor(response)) as.numeric(response) - 1 else as.numeric(response)
+    expect_identical(simulations$observed_response, expected_observed)
+    expect_identical(dim(simulations$simulated_responses), c(3L, 80L))
+    expect_true(all(simulations$simulated_responses %in% c(0, 1)))
+    expect_identical(attr(simulations, "dyadMLM")$family, "binomial")
+  }
+
+  invalid_model <- model
+  invalid_model$frame[[1L]] <- rep(2, nrow(fitting_data))
+  expect_error(
+    simulate_dyad_responses(invalid_model, nsim = 1),
+    "Binomial responses must be numeric 0/1, logical, or a two-level factor",
+    fixed = TRUE
+  )
+})
+
+
 test_that("unsupported predictive-check inputs fail clearly", {
   skip_if_not_installed("glmmTMB")
   model <- predictive_check_test_model()

@@ -70,12 +70,17 @@ check_dyad_outcomes <- function(simulations, dyad = NULL, role = NULL, member = 
                      t(simulations$simulated_responses))
   centred <- sweep(responses, 1, simulations$predicted_response, "-")
   family <- attr(simulations, "dyadMLM")$family
-  # Other families only count zeros their simulations produce; otherwise an
-  # observed 0 on a rating scale would always look like excess zeros.
-  zero_columns <- if (grepl("pois|nbinom|bell|tweedie", family)) TRUE else -1
-  # Ordinal scores are category positions 1, ..., K.
-  category_labels <- if (identical(family, "ordinal"))
+  binary <- identical(family, "binomial")
+  # Count families count zeros in observed and simulated data. Other families
+  # consider simulated zeros only; binary outcomes already show a 0/1 bar chart.
+  zero_columns <- if (binary) 0 else if (grepl("pois|nbinom|bell|tweedie", family)) TRUE else -1
+  # Ordinal scores are category positions 1, ..., K. Binary responses use bars for 0 and 1.
+  category_labels <- if (identical(family, "ordinal")) {
     if (is.factor(frame[[1]])) levels(frame[[1]]) else seq_len(max(responses))
+  } else if (binary) {
+    c("0", "1")
+  }
+  category_offset <- if (binary) 1 else 0
   compositions <- lapply(compositions, function(composition) {
     composition_rows <- unlist(composition$rows, use.names = FALSE)
     include_zeros <- any(responses[composition_rows, zero_columns] == 0)
@@ -99,7 +104,8 @@ check_dyad_outcomes <- function(simulations, dyad = NULL, role = NULL, member = 
         if (!length(rows)) return(NULL)
         values <- responses[rows, , drop = FALSE]
         if (!is.null(category_labels)) {
-          frequencies <- apply(values, 2, tabulate, nbins = length(category_labels)) / nrow(values)
+          frequencies <- apply(values + category_offset, 2, tabulate,
+                               nbins = length(category_labels)) / nrow(values)
           bounds <- apply(frequencies[, -1, drop = FALSE], 1, simulated_rank_limits)
           bounds[] <- pmax(0, pmin(1, bounds))
           list(observed = frequencies[, 1],

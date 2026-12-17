@@ -15,6 +15,7 @@ generalized_check_test_data <- function(family) {
   data$outcome <- switch(
     family$family,
     gaussian = stats::rnorm(n, mean = mu, sd = 0.3),
+    binomial = stats::rbinom(n, size = 1L, prob = mu),
     poisson = , compois = , genpois = stats::rpois(n, mu),
     # Zero-truncated Poisson draws suit every truncated count family.
     truncated_nbinom1 = , truncated_nbinom2 = , truncated_compois = ,
@@ -45,6 +46,7 @@ test_that("supported scalar families and alternative links share the response-ch
   skip_if_not_installed("glmmTMB")
   families <- list(
     stats::gaussian(link = "log"),
+    stats::binomial(),
     stats::poisson(link = "log"),
     stats::poisson(link = "sqrt"),
     glmmTMB::nbinom1(link = "log"),
@@ -79,10 +81,13 @@ test_that("supported scalar families and alternative links share the response-ch
     ))
     expect_identical(dim(simulations$simulated_responses), c(20L, 120L))
     expect_identical(simulations$predicted_response, center)
-    expect_identical(
-      simulations$simulated_responses,
-      t(as.matrix(stats::simulate(model, nsim = 20, seed = 459)))
-    )
+    native <- stats::simulate(model, nsim = 20, seed = 459)
+    if (family$family == "binomial") {
+      native[] <- lapply(native, function(draw) {
+        if (is.matrix(draw)) draw[, 1L] else as.numeric(draw)
+      })
+    }
+    expect_identical(simulations$simulated_responses, t(as.matrix(native)))
 
     # Formula and raw/centred behavior are covered by the deterministic pair tests.
     result <- check_partner_dependence(
@@ -106,6 +111,21 @@ test_that("supported scalar families and alternative links share the response-ch
       expect_true(all(is.finite(statistics)))
     }
   }
+})
+
+
+test_that("binomial simulations work with the residual check", {
+  skip_if_not_installed("glmmTMB")
+  data <- generalized_check_test_data(stats::binomial())
+  model <- glmmTMB::glmmTMB(
+    outcome ~ predictor + role + (1 | dyad), data = data, family = stats::binomial()
+  )
+  simulations <- simulate_dyad_responses(model, nsim = 200, seed = 460)
+
+  expect_s3_class(
+    check_dyad_residuals(simulations, dyad = "dyad", role = "role", plot = FALSE),
+    "dyadMLM_residual_check"
+  )
 })
 
 
@@ -218,7 +238,7 @@ test_that("grouped binomial responses are not supported", {
   )
   expect_error(
     simulate_dyad_responses(model, nsim = 2),
-    "Unsupported family. See the supported models in ?simulate_dyad_responses.",
+    "Grouped binomial responses are not supported",
     fixed = TRUE
   )
 })
