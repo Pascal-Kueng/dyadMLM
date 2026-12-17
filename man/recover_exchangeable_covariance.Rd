@@ -90,7 +90,7 @@ compositions, add up their member contrasts in the difference block and
 their indicators in the shared block. Automatic matching recognizes these
 blocks when the shared sum follows the order of the contrasts, with the two
 role indicators in the order of the composition label. For another order,
-the error names the expected sum:
+the error names the expected sum. These blocks match automatically:
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{us(0 + I(.is_female_x_male_female + .is_female_x_male_male) | coupleID) +
   us(0 + .member_contrast_female_x_male_arbitrary | coupleID)

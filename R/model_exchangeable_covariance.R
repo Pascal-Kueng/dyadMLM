@@ -60,7 +60,7 @@
 #' their indicators in the shared block. Automatic matching recognizes these
 #' blocks when the shared sum follows the order of the contrasts, with the two
 #' role indicators in the order of the composition label. For another order,
-#' the error names the expected sum:
+#' the error names the expected sum. These blocks match automatically:
 #'
 #' ```r
 #' us(0 + I(.is_female_x_male_female + .is_female_x_male_male) | coupleID) +
@@ -637,10 +637,10 @@ parse_exchangeable_coefficient <- function(coefficient) {
 
 # Check whether an indicator occurs anywhere in a random-effect block.
 block_contains_indicator <- function(block, indicator) {
+  # A sum such as I(a + b) is not a variable, so search for its text.
+  is_sum <- startsWith(indicator, "I(")
   for (coefficient in block$coefficients) {
     parsed_coefficient <- parse_exchangeable_coefficient(coefficient)
-    # A sum such as I(a + b) is not a variable, so search for its text.
-    is_sum <- startsWith(indicator, "I(")
     if (
       indicator %in% parsed_coefficient$variables ||
         (is_sum && grepl(indicator, coefficient, fixed = TRUE))
@@ -682,23 +682,27 @@ split_exchangeable_interaction <- function(coefficient) {
   return(flatten_interaction_parts(parsed_expression))
 }
 
-# The shared indicators to try for a difference indicator, in this order:
-# 1. Its composition indicators, such as .is_female_x_male.
-# 2. The same, with each distinguishable composition replaced by its two role
-#    indicators in label order, such as
-#    I(.is_female_x_male_female + .is_female_x_male_male).
-# A pooled difference indicator, such as I(c1 + c2), gives one entry per
-# contrast, in the same order.
-shared_indicators_to_try <- function(
+# Find the shared indicators to try for a difference indicator, in order.
+# prepare_dyad_data() makes a composition indicator, such as .is_female_x_male,
+# only for an exchangeable composition. A distinguishable composition has only
+# its two role indicators, so its shared block adds them up, in the order of
+# the composition label. Matching compares names, so a pooled difference
+# indicator such as I(c1 + c2) gives sums in the order of its contrasts.
+find_shared_indicators_to_try <- function(
   difference_indicator,
   contrast_prefix,
   indicator_pattern
 ) {
-  contrasts <- if (startsWith(difference_indicator, "I(")) {
-    all.vars(str2lang(difference_indicator))
-  } else {
-    difference_indicator
+  # 1. Split a pooled indicator, such as I(c1 + c2), into its contrasts.
+  # find_exchangeable_difference_indicator() returns only this exact form.
+  contrasts <- difference_indicator
+  if (startsWith(difference_indicator, "I(")) {
+    contrasts <- sub("^I\\((.*)\\)$", "\\1", difference_indicator)
+    contrasts <- strsplit(contrasts, " + ", fixed = TRUE)[[1L]]
   }
+
+  # 2. Find the composition indicator of each contrast, and the two role
+  # indicators of a distinguishable composition.
   composition_indicators <- character()
   role_indicators <- character()
   for (contrast in contrasts) {
@@ -725,21 +729,30 @@ shared_indicators_to_try <- function(
       role_indicators <- c(role_indicators, composition_indicator)
     }
   }
+
+  # 3. Try the composition indicators first. They were the only shared
+  # indicators before sums were supported, so models that use them keep their
+  # pairing. Without a distinguishable composition, both sums are the same, so
+  # keep it once.
   return(unique(c(
     format_indicator_sum(composition_indicators),
     format_indicator_sum(role_indicators)
   )))
 }
 
-# The parts of all terms: the pieces of an interaction, such as I(c1 + c2) and
-# time in I(c1 + c2):time, and the two factors of I(a * b).
-exchangeable_term_parts <- function(coefficients) {
-  return(unlist(lapply(coefficients, function(coefficient) {
-    c(
+# Split every coefficient into its parts: the pieces of an interaction, such as
+# I(c1 + c2) and time in I(c1 + c2):time, and the two factors of I(a * b). A
+# sum stays one part, so matching can find a pooled indicator by its name.
+split_exchangeable_terms <- function(coefficients) {
+  parts <- character()
+  for (coefficient in coefficients) {
+    parts <- c(
+      parts,
       split_exchangeable_interaction(coefficient),
       parse_exchangeable_coefficient(coefficient)$literal_product
     )
-  })))
+  }
+  return(parts)
 }
 
 # One column stays as it is. Several become a sum as R prints it, I(a + b).
@@ -876,11 +889,17 @@ is_generated_exchangeable_difference_indicator <- function(column_names) {
     )
 }
 
-find_exchangeable_difference_indicator <- function(coefficients) {
-  # 1. The generated member contrasts that the block uses anywhere.
-  variables <- unlist(lapply(coefficients, function(coefficient) {
-    parse_exchangeable_coefficient(coefficient)$variables
-  }))
+# Find the member contrast, or the sum of contrasts, that marks a difference
+# block. NA when the block uses no generated member contrast.
+find_exchangeable_difference_indicator <- function(block) {
+  # 1. Find the generated member contrasts that the block uses anywhere.
+  variables <- character()
+  for (coefficient in block$coefficients) {
+    variables <- c(
+      variables,
+      parse_exchangeable_coefficient(coefficient)$variables
+    )
+  }
   contrasts <- unique(
     variables[is_generated_exchangeable_difference_indicator(variables)]
   )
@@ -888,15 +907,18 @@ find_exchangeable_difference_indicator <- function(coefficients) {
     return(NA_character_)
   }
 
-  # 2. The indicator is the one term part that is a contrast or a sum of
-  # contrasts.
-  parts <- exchangeable_term_parts(coefficients)
-  indicators <- unique(parts[vapply(parts, is_member_contrast_sum, logical(1L))])
+  # 2. Find the one term part that is a contrast or a sum of contrasts.
+  indicators <- character()
+  for (part in unique(split_exchangeable_terms(block$coefficients))) {
+    if (is_member_contrast_sum(part)) {
+      indicators <- c(indicators, part)
+    }
+  }
   if (length(indicators) != 1L) {
     stop(
       "Automatic matching cannot read the member contrasts `",
       paste(contrasts, collapse = "`, `"),
-      "` in this difference block. Use one contrast per block, or add up ",
+      "` in block `", block$term, "`. Use one contrast per block, or add up ",
       "contrasts in one `I()` term to pool compositions. Write slopes as `",
       format_indicator_sum(contrasts), ":term`.",
       call. = FALSE
@@ -1263,7 +1285,7 @@ match_blocks_for_exchangeable_indicator <- function(
 
   # 1. Find all valid difference blocks using this indicator.
   for (i in seq_along(blocks)) {
-    if (!idiff %in% exchangeable_term_parts(blocks[[i]]$coefficients)) {
+    if (!idiff %in% split_exchangeable_terms(blocks[[i]]$coefficients)) {
       next
     }
     if (is.null(exchangeable_underlying_terms(
@@ -1291,7 +1313,8 @@ match_blocks_for_exchangeable_indicator <- function(
   }
 
   # 2. For each difference block, try the shared indicators in order and keep
-  # the first one that has a matching shared block.
+  # the first one that has a matching shared block. After the loop,
+  # `selected_shared_indicator` holds that indicator.
   matched_pairs <- list()
   for (difference_block_index in difference_block_indices) {
     difference_terms <- exchangeable_underlying_terms(
@@ -1371,7 +1394,7 @@ match_exchangeable_residual_blocks <- function(
   difference_indicators <- rep(NA_character_, length(blocks))
   for (i in seq_along(blocks)) {
     difference_indicators[[i]] <- find_exchangeable_difference_indicator(
-      blocks[[i]]$coefficients
+      blocks[[i]]
     )
   }
   difference_indicators <- unique(
@@ -1427,7 +1450,7 @@ match_exchangeable_residual_blocks <- function(
         fixed = TRUE
       )
     } else {
-      shared_indicators <- shared_indicators_to_try(
+      shared_indicators <- find_shared_indicators_to_try(
         idiff,
         qualified_member_contrast_prefix,
         qualified_composition_indicator_pattern

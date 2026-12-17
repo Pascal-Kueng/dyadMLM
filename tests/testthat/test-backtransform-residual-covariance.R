@@ -516,9 +516,13 @@ test_that("automatic matching is conservative about missing and ambiguous blocks
   )
 
   expect_error(
-    find_exchangeable_difference_indicator(c(
-      ".member_contrast_friends_arbitrary",
-      ".member_contrast_coworkers_arbitrary"
+    find_exchangeable_difference_indicator(rescov_test_block(
+      "coupleID",
+      c(
+        ".member_contrast_friends_arbitrary",
+        ".member_contrast_coworkers_arbitrary"
+      ),
+      "difference"
     )),
     "Automatic matching cannot read the member contrasts",
     fixed = TRUE
