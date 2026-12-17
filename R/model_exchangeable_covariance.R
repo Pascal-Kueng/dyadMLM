@@ -23,8 +23,10 @@
 #'     term or an equivalent selector, or `NULL` if the entire difference block
 #'     was omitted;
 #'   - `difference_indicator`: the exact name of the difference-indicator
-#'     column used in `difference_block`. It is required when `difference_block`
-#'     selects a block and optional when `difference_block = NULL`;
+#'     column used in `difference_block`, or the sum as R prints it, such as
+#'     `I(c1 + c2)`, when the block adds up member contrasts. It is required
+#'     when `difference_block` selects a block and optional when
+#'     `difference_block = NULL`;
 #'   - `shared_indicator`: needed when the shared block uses an indicator
 #'     column instead of an intercept, as mixed-dyad models do for each
 #'     composition. For `us(0 + .is_female_x_female | coupleID)`, it is
@@ -123,7 +125,8 @@
 #' `(1 + time | group)` and `us(1 + time | group)`, or
 #' `(0 + x || group)` and `diag(0 + x | group)`. A custom difference-indicator
 #' name is supplied literally. Difference slopes may be written in either
-#' interaction order or as a simple product inside `I()`.
+#' interaction order or as a simple product inside `I()`. For a sum, write
+#' slopes as `I(c1 + c2):time`.
 #'
 #' When a difference block is supplied and the fitted model frame retains the
 #' indicator columns, `difference_indicator` must assign `-1` and `+1` to the

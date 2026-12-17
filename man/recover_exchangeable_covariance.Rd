@@ -25,8 +25,10 @@ Details), or \code{NULL} if the entire shared block was omitted when fitting;
 term or an equivalent selector, or \code{NULL} if the entire difference block
 was omitted;
 \item \code{difference_indicator}: the exact name of the difference-indicator
-column used in \code{difference_block}. It is required when \code{difference_block}
-selects a block and optional when \code{difference_block = NULL};
+column used in \code{difference_block}, or the sum as R prints it, such as
+\code{I(c1 + c2)}, when the block adds up member contrasts. It is required
+when \code{difference_block} selects a block and optional when
+\code{difference_block = NULL};
 \item \code{shared_indicator}: needed when the shared block uses an indicator
 column instead of an intercept, as mixed-dyad models do for each
 composition. For \code{us(0 + .is_female_x_female | coupleID)}, it is
@@ -150,7 +152,8 @@ Equivalent backend syntax is also recognized, such as
 \code{(1 + time | group)} and \code{us(1 + time | group)}, or
 \code{(0 + x || group)} and \code{diag(0 + x | group)}. A custom difference-indicator
 name is supplied literally. Difference slopes may be written in either
-interaction order or as a simple product inside \code{I()}.
+interaction order or as a simple product inside \code{I()}. For a sum, write
+slopes as \code{I(c1 + c2):time}.
 
 When a difference block is supplied and the fitted model frame retains the
 indicator columns, \code{difference_indicator} must assign \code{-1} and \code{+1} to the
