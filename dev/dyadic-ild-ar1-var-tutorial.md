@@ -269,6 +269,99 @@ does not prove that the two temporal processes really differ.
 Because $W$ is independent of the AR states, this is a latent-AR-plus-nugget
 model. It is neither a single Kronecker covariance nor a full dyadic VAR.
 
+### Adding persistence that the partners share
+
+Role-specific AR processes keep the partners' persistent parts unrelated. A
+third AR term that both partners load on adds persistence they share. Add it
+to `fit_d_full`:
+
+```r
+    # Persistent process shared by the couple
+    ar1(0 + day_f | coupleID) +
+```
+
+This is like a common fate model over time: one couple process plus one
+process per partner. Let $J_2$ be the $2\times2$ matrix of ones. Conditional
+on the stable effects, the model implies
+
+$$
+\Gamma_h=
+\begin{pmatrix}v_F\rho_F^h&0\\0&v_M\rho_M^h\end{pmatrix}
++v_S\rho_S^hJ_2+I(h=0)W.
+$$
+
+Each role keeps its own variance and inertia, and the partners' persistent
+parts now correlate. Role-specific AR processes are the special case $v_S=0$.
+The shared term adds two covariance parameters, so the model has 12.
+
+The shared term's covariance between partners, $v_S\rho_S^h$, cannot be
+negative. If the partners' persistent parts tend to move apart, use a
+member-contrast term instead, `ar1(0 + diff:day_f | coupleID)`. It adds
+$v_C\rho_C^hK_2$, with $K_2$ as in Section 5. The sign of `diff` does not
+matter, so the arbitrary contrast from Section 2 also works for
+distinguishable dyads.
+
+With both couple-level terms, the AR part of the model is
+
+```r
+    ar1(0 + day_f        | coupleID) +
+    ar1(0 + diff:day_f   | coupleID) +
+    ar1(0 + female:day_f | coupleID) +
+    ar1(0 + male:day_f   | coupleID) +
+```
+
+and the model implies
+
+$$
+\Gamma_h=
+v_S\rho_S^hJ_2+v_C\rho_C^hK_2+
+\begin{pmatrix}v_F\rho_F^h&0\\0&v_M\rho_M^h\end{pmatrix}
++I(h=0)W.
+$$
+
+The covariance between partners, $v_S\rho_S^h-v_C\rho_C^h$, can then be
+positive or negative and fade at two rates. This model contains the
+shared-term model ($v_C=0$), role-specific AR processes ($v_S=v_C=0$), and the
+two AR modes of Section 5 ($v_F=v_M=0$). It has 14 covariance parameters.
+
+Two limits apply to all of these models:
+
+- The cross-lag covariances are symmetric:
+  $\operatorname{Cov}(F_t,M_{t-h})=\operatorname{Cov}(M_t,F_{t-h})$. Every
+  `ar1()` term with fixed loadings has this property, so no sum of them can
+  show directional carryover. For directional carryover, use a VAR in the
+  mean (Section 8).
+- The four loading patterns overlap, because $J_2+K_2=2I_2$, which is the
+  female and male terms together. If all four $\rho$ are equal, the four
+  variances cannot be told apart. If the $\rho$ are only close, variance moves
+  between the terms without a warning.
+
+Two simulated datasets (150 dyads, 14 days, no $B$ or $W$) were fitted with
+the four AR terms. The table gives $v$ / $\rho$ for each term:
+
+| | Shared | Contrast | Female | Male |
+|---|---|---|---|---|
+| Separated $\rho$, true | 0.4 / 0.9 | 0.2 / 0.5 | 0.5 / 0.1 | 0.3 / 0.7 |
+| Separated $\rho$, estimated | 0.39 / 0.87 | 0.20 / 0.55 | 0.50 / 0.12 | 0.24 / 0.68 |
+| Close $\rho$, true | 0.4 / 0.7 | 0.2 / 0.5 | 0.5 / 0.4 | 0.3 / 0.6 |
+| Close $\rho$, estimated | 0.53 / 0.64 | 0.34 / 0.50 | 0.27 / 0.26 | 0.00 / 0.27 |
+
+Both Hessians were positive definite. With close $\rho$, each partner's total
+variance was still near the truth (1.14 for 1.1 and 0.87 for 0.9), but its
+split between the terms was not.
+
+A third dataset, generated from the shared-term model and also without $B$ or
+$W$, was fitted with that model. It recovered all six AR values (for example
+$v_S=0.41$ and $\rho_S=0.80$ for 0.4 and 0.8), and its log-likelihood was 189
+higher than with role-specific AR processes alone. In one more dataset with
+$B$ and $W$, the full shared-term model also had a positive definite Hessian
+and estimates near the true values.
+
+Start with one couple-level term, shared or contrast. Use all four only with
+many occasions, and interpret the split between terms only when the estimated
+$\rho$ differ clearly. These datasets show that the models can be fitted. They
+do not show how well the parameters are recovered in general.
+
 ## 5. Exchangeable starting model: mean and difference AR processes plus same-day noise
 
 For exchangeable dyads, arbitrary labels must not affect the likelihood. A
@@ -715,6 +808,8 @@ For comparison, the main dynamic/covariance parameter counts are:
 | Dyad/model family | Dynamic or residual block | Stable $B$ | Total |
 |---|---:|---:|---:|
 | Distinguishable role AR + $W$ | 4 AR + 3 $W$ = 7 | 3 | 10 |
+| Distinguishable role AR + shared AR + $W$ | 6 AR + 3 $W$ = 9 | 3 | 12 |
+| Distinguishable role AR + shared and contrast AR + $W$ | 8 AR + 3 $W$ = 11 | 3 | 14 |
 | Distinguishable full VAR in the mean | 4 $A$ + 3 $Q$ = 7 | 3 | 10 |
 | Distinguishable Kronecker AR1@UN benchmark | 1 $\rho$ + 3 $\Sigma_2$ = 4 | 3 | 7 |
 | Exchangeable two-mode AR + $W$ | 4 AR + 2 $W$ = 6 | 2 | 8 |
@@ -831,7 +926,8 @@ For distinguishable dyads, two further datasets had persistence that the
 partners shared. `kron(us(0 + role) %x% ar1(0 + day_f) | coupleID)` plus a
 same-day `us` block then had a log-likelihood 9 and 15 higher than role-specific
 AR processes plus the same block, with 12 parameters each.
-Role-specific AR processes cannot represent shared persistence.
+Role-specific AR processes cannot represent shared persistence. The shared
+term in Section 4 adds it with released `glmmTMB`.
 
 These datasets show that the models agree. They do not show how well the
 parameters are recovered.
