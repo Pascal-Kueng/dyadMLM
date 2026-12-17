@@ -971,9 +971,10 @@ Without the member-contrast slope, the two members have identical actor random
 slopes at the stable dyad level. We tell the back-transformation which fitted
 blocks represent this constraint.
 
-Since we omitted terms, automatic matching is no longer possible and we
-need to tell `dyadMLM::recover_exchangeable_covariance()` what blocks
-belong together.
+Without `block_pairings`, `dyadMLM::recover_exchangeable_covariance()` would
+pair the same blocks but warn that the actor slope is only in the shared block.
+Naming the blocks in `block_pairings` confirms that we left it out on purpose.
+We then get a message instead of a warning.
 
 ```{r backtransform-ild-no-contrast-slope, eval = has_glmmTMB}
 no_contrast_slope_covariance <- dyadMLM::recover_exchangeable_covariance(

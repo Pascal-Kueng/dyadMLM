@@ -1,5 +1,12 @@
 # dyadMLM (development version)
 
+* `recover_exchangeable_covariance()` now pairs blocks automatically when
+  they share some but not all terms, such as a shared time slope without a
+  difference time slope. Before, this stopped with an error. A warning names
+  the terms found in only one block. With `block_pairings`, a message names
+  them instead
+  ([#176](https://github.com/Pascal-Kueng/dyadMLM/issues/176)).
+
 # dyadMLM 0.3.1
 
 * `recover_exchangeable_covariance()` now warns when a `glmmTMB` model also has
