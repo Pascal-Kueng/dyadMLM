@@ -54,7 +54,6 @@
 #'     # by default. This example focuses on `female-male` dyads, so we restrict the
 #'     # analysis here.
 #'     keep_compositions = "female-male",
-#'     include_arbitrary_member_contrast = TRUE,
 #'     seed = 123
 #'   )
 #'   full_data <- restricted_data

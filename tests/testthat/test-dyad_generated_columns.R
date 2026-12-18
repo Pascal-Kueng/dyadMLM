@@ -59,7 +59,7 @@ test_that("dyad_generated_columns records every created composition column", {
   expect_equal(stored, result[names(stored)])
   expect_setequal(stored$column, setdiff(names(prepared), names(data)))
   expect_true(all(result$model_family == "composition"))
-  expect_false(any(grepl("member_contrast", result$column, fixed = TRUE)))
+  expect_true(".member_contrast_arbitrary" %in% result$column)
 })
 
 test_that("dyad_generated_columns records exchangeable member contrasts", {

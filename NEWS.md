@@ -1,5 +1,14 @@
 # dyadMLM (development version)
 
+* `prepare_dyad_data()` now adds `.member_contrast_*` columns for
+  distinguishable compositions by default
+  (`include_arbitrary_member_contrast = TRUE`). The prepared data can then fit
+  both models of the distinguishability test in `compare_nested_models()`
+  without preparing the data again. Set it to `FALSE` for the previous
+  behavior. Because the contrast signs are random, data with only
+  distinguishable compositions now depend on `seed` too
+  ([#235](https://github.com/Pascal-Kueng/dyadMLM/issues/235)).
+
 # dyadMLM 0.3.1
 
 * `recover_exchangeable_covariance()` now warns when a `glmmTMB` model also has

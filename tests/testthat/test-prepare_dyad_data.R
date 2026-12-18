@@ -3,7 +3,7 @@ test_that("prepare_dyad_data has no outcome-selection argument", {
   expect_identical(formals(prepare_dyad_data)$short_colnames, TRUE)
   expect_identical(
     formals(prepare_dyad_data)$include_arbitrary_member_contrast,
-    FALSE
+    TRUE
   )
 })
 
@@ -247,14 +247,15 @@ test_that("prepare_dyad_data can contrast members without changing distinguishab
     time = rep(1:4, 4)
   )
 
-  default <- prepare_dyad_data(
+  without <- prepare_dyad_data(
     data,
     dyad = dyad_id,
     member = person_id,
     role = role,
     time = time,
     model_types = "none",
-    seed = 123
+    seed = 123,
+    include_arbitrary_member_contrast = FALSE
   )
   result <- prepare_dyad_data(
     data,
@@ -263,22 +264,21 @@ test_that("prepare_dyad_data can contrast members without changing distinguishab
     role = role,
     time = time,
     model_types = "none",
-    seed = 123,
-    include_arbitrary_member_contrast = TRUE
+    seed = 123
   )
 
-  expect_false(".member_contrast_arbitrary" %in% names(default))
+  expect_false(".member_contrast_arbitrary" %in% names(without))
   expect_true(".member_contrast_arbitrary" %in% names(result))
   expect_equal(
     as.character(result$.composition_role),
-    as.character(default$.composition_role)
+    as.character(without$.composition_role)
   )
-  expect_equal(result$.is_female, default$.is_female)
-  expect_equal(result$.is_male, default$.is_male)
+  expect_equal(result$.is_female, without$.is_female)
+  expect_equal(result$.is_male, without$.is_male)
   expect_false(".is_exchangeable" %in% names(result))
   expect_equal(
     attr(result, "dyadMLM")$dyad_compositions,
-    attr(default, "dyadMLM")$dyad_compositions
+    attr(without, "dyadMLM")$dyad_compositions
   )
   expect_equal(
     attr(result, "dyadMLM")$dyad_compositions$dyad_type,
@@ -345,7 +345,8 @@ test_that("optional member contrasts respect generated-column collisions", {
       dyad = dyad_id,
       member = person_id,
       role = role,
-      model_types = "none"
+      model_types = "none",
+      include_arbitrary_member_contrast = FALSE
     )
   )
   expect_error(
@@ -354,8 +355,7 @@ test_that("optional member contrasts respect generated-column collisions", {
       dyad = dyad_id,
       member = person_id,
       role = role,
-      model_types = "none",
-      include_arbitrary_member_contrast = TRUE
+      model_types = "none"
     ),
     "Generated-column collision for `.member_contrast_arbitrary`",
     fixed = TRUE
