@@ -199,7 +199,7 @@ print(covariance, representation = "sdcor")
 ```
 
 Exchangeability gives both partners the same residual variance, while the
-correlation between partners is still estimated freely.
+residual correlation between partners is still estimated freely.
 
 ```{r cross-sectional-diagram-values, include = FALSE}
 diagram_values <- .extract_apim_diagram_values(model, type = "exchangeable")
