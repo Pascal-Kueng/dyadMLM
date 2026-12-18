@@ -128,7 +128,9 @@ role means) and is not ordinal, PIT is centred automatically: each dataset's
 PIT is transformed to normal scores, centred on its median across all fitted
 rows, and transformed back. Panels then show residuals relative to this
 overall location, so all panels can show less of an overall shift. Centring
-also partly offsets how fitting makes departures look smaller.
+also partly offsets how fitting makes departures look smaller. But it can
+hide overdispersion in the QQ panel, for example when overdispersed counts
+are fitted as Poisson. Mean PIT distance shows this mismatch more reliably.
 
 Global envelopes use extreme-rank-length ordering (Myllymäki et al., 2017).
 }

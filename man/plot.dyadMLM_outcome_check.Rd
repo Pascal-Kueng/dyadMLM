@@ -33,7 +33,7 @@ all defined categories, with separate 95\% ranges per category, so one red
 point outside can occur by chance. Other outcomes show the proportion at or
 below each value (ECDF) for the observations and up to 30 simulated datasets.
 These simulated curves are not an envelope, so short stretches of the
-observed curve outside them can occur by chance.
+observed curve outside them are common, even for a correct model.
 
 The remaining rows compare the response SD (standard deviation of outcome
 minus prediction), the largest absolute deviation from prediction, and, when
@@ -43,6 +43,11 @@ not isolate the model's residual variance or dispersion parameter. For
 complete cross-sectional dyads with distinct roles, these SDs match the role
 SDs of \code{\link[=check_partner_dependence]{check_partner_dependence()}} with its default
 \code{response = "model-centred"}.
+A largest absolute deviation below the left limit means the data have
+smaller extremes than the model produces, for example a bounded rating scale
+fitted as Gaussian. Summaries with many tied values, such as the number of
+zeros, flag a correct model less often than the nominal 5\%, because a red
+line on a dashed limit is not outside it.
 Ordinal summaries depend on the category scores \verb{1, 2, ..., K}. Use a tall
 plotting window to keep all rows readable.
 }
@@ -68,7 +73,9 @@ with a warning.
 A flag is a red curve or point outside its blue envelope or range, or a red
 line outside its dashed limits. Each panel alone rarely flags a correct
 model, but flags add up across panels, roles, and predictor pages, so look
-for a consistent pattern, not any single flag. The
+for a consistent pattern, not any single flag. With roles and two predictor
+pages, about one in five correct models got at least one flag in the residual
+check. The
 \href{https://pascal-kueng.github.io/dyadMLM/articles/distribution-checks.html}{simulation study}
 reports how often correct and mismatched models were flagged.
 

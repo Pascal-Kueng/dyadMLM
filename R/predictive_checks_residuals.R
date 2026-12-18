@@ -90,7 +90,9 @@
 #' PIT is transformed to normal scores, centred on its median across all fitted
 #' rows, and transformed back. Panels then show residuals relative to this
 #' overall location, so all panels can show less of an overall shift. Centring
-#' also partly offsets how fitting makes departures look smaller.
+#' also partly offsets how fitting makes departures look smaller. But it can
+#' hide overdispersion in the QQ panel, for example when overdispersed counts
+#' are fitted as Poisson. Mean PIT distance shows this mismatch more reliably.
 #'
 #' Global envelopes use extreme-rank-length ordering (Myllymäki et al., 2017).
 #'
@@ -416,6 +418,8 @@ print.dyadMLM_residual_check <- function(x, ...) {
 #' the original values at the minimum, quartiles and maximum. Grey points show
 #' the observed PIT residuals. With four or more bins, PIT quartiles are
 #' smoothed across neighboring bins, using distances on the original scale.
+#' On a skewed axis, such as predicted counts, this blends several bins where
+#' values are dense, so a misfit limited to that end is flagged less often.
 #' `quartile_lines = "qgam"` in [check_dyad_residuals()] replaces these smoothed
 #' quartiles with qgam lines. Because simulated datasets reuse the qgam tuning
 #' of the observed data, the 95% coverage of these envelopes is approximate.
@@ -446,7 +450,9 @@ print.dyadMLM_residual_check <- function(x, ...) {
 #' A flag is a red curve or point outside its blue envelope or range, or a red
 #' line outside its dashed limits. Each panel alone rarely flags a correct
 #' model, but flags add up across panels, roles, and predictor pages, so look
-#' for a consistent pattern, not any single flag. The
+#' for a consistent pattern, not any single flag. With roles and two predictor
+#' pages, about one in five correct models got at least one flag in the residual
+#' check. The
 #' [simulation study](https://pascal-kueng.github.io/dyadMLM/articles/distribution-checks.html)
 #' reports how often correct and mismatched models were flagged.
 #'
