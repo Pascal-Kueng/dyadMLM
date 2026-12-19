@@ -123,10 +123,8 @@
 #'   `.member_contrast_*` columns for distinguishable compositions. The default
 #'   `TRUE` adds them, so the same prepared data can fit both the
 #'   distinguishable model and the exchangeability-constrained model that
-#'   [compare_nested_models()] needs for a distinguishability test. It retains
-#'   distinguishable composition metadata, composition roles, and role
-#'   indicators. `FALSE` generates these columns only for exchangeable
-#'   compositions. Use `set_exchangeable_compositions` instead to reclassify
+#'   [compare_nested_models()] needs for a distinguishability test. Use
+#'   `set_exchangeable_compositions` instead to reclassify
 #'   compositions for pooling or DIM compatibility.
 #' @param add_apim_gmc_predictors Whether to add APIM GMC variants for numeric
 #'   predictors. `TRUE` retains the raw columns and adds `.{pred}_gmc` plus its

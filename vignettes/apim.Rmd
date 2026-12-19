@@ -145,8 +145,7 @@ print(apim_distinguishable_data, n=4)
 ```
 
 The member contrast `.member_contrast_arbitrary` is used later for the
-restricted model. It does not change the composition's distinguishable metadata
-or role indicators.
+restricted model.
 
 ```{r fit-cross-distinguishable-gaussian, eval = has_glmmTMB}
 apim_distinguishable_model <- glmmTMB::glmmTMB(

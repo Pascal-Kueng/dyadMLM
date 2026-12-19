@@ -4,9 +4,7 @@
   distinguishable compositions by default
   (`include_arbitrary_member_contrast = TRUE`). The prepared data can then fit
   both models of the distinguishability test in `compare_nested_models()`
-  without preparing the data again. Set it to `FALSE` for the previous
-  behavior. Because the contrast signs are random, data with only
-  distinguishable compositions now depend on `seed` too
+  without preparing the data again
   ([#235](https://github.com/Pascal-Kueng/dyadMLM/issues/235)).
 
 # dyadMLM 0.3.1

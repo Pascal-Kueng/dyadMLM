@@ -150,10 +150,8 @@ names. Other generated column names are unaffected.}
 \verb{.member_contrast_*} columns for distinguishable compositions. The default
 \code{TRUE} adds them, so the same prepared data can fit both the
 distinguishable model and the exchangeability-constrained model that
-\code{\link[=compare_nested_models]{compare_nested_models()}} needs for a distinguishability test. It retains
-distinguishable composition metadata, composition roles, and role
-indicators. \code{FALSE} generates these columns only for exchangeable
-compositions. Use \code{set_exchangeable_compositions} instead to reclassify
+\code{\link[=compare_nested_models]{compare_nested_models()}} needs for a distinguishability test. Use
+\code{set_exchangeable_compositions} instead to reclassify
 compositions for pooling or DIM compatibility.}
 
 \item{add_apim_gmc_predictors}{Whether to add APIM GMC variants for numeric
