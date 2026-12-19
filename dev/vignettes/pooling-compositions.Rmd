@@ -15,8 +15,12 @@ has_glmmTMB <- requireNamespace("glmmTMB", quietly = TRUE)
 ```
 
 This vignette fits distinguishable and exchangeable dyads in one model and
-tests which parameters they can share. It assumes you know the
-[APIM vignette](apim.html).
+tests which parameters they can share. For example, you may study how support
+relates to closeness in female-male, female-female and male-male couples. It
+assumes you know the [APIM vignette](apim.html).
+
+These models use `glmmTMB`. With members coded 1 and 2 in every dyad,
+`brms::unstr()` assumes the same residual correlation across compositions.
 
 ## One model for several compositions
 
@@ -111,12 +115,19 @@ The same terms side by side:
 
 Each person has exactly one active indicator, so the model separates into one
 APIM per composition. Covariances across compositions are not estimated,
-because each dyad belongs to only one composition.
+because each dyad belongs to only one composition. Each parameter belongs to
+one composition, so fitting the compositions together does not pull their
+estimates toward each other. Separate fits per composition, on the same
+prepared data, estimate the same parameters, apart from small numerical
+differences. Partial pooling would need a different model, such as a common
+effect plus random deviations per composition.
 
 Exchangeable compositions use the shared and difference blocks of
 @delrosarioPracticalGuideSpecifying2025. The approach adapts multiple-group
 models for dyads [@ledermannGroupCompositionMultimember2017;
-@Bolger2025Unified].
+@Bolger2025Unified]. Joint multilevel APIMs for same- and different-gender
+couples also have methodological and applied precedents
+[@westGenderSexualOrientation2008; @spahrGossipCouples2025].
 
 To pool compositions, use an indicator that is 1 in all of them. `I()` adds
 indicators up inside the formula, for example
@@ -343,6 +354,53 @@ The fixed and random parts can be pooled separately. To pool only the
 residual covariance, keep the separate fixed effects and use the summed
 indicators in the random part only, or the other way round.
 
+A non-significant test does not show that pooling is harmless. When
+compositions differ greatly in size, a pooled covariance mostly reflects the
+larger one. If the smaller composition varies more, confidence intervals for
+contrasts involving it can be too narrow. For example, take 30 dyads in one
+composition, 300 in the other, and residual SDs 1.25 times larger in the
+smaller one. If only the covariance is pooled and the partner correlations are
+equal, nominal 95% intervals for the difference between the two compositions'
+intercepts cover the true value only about 90% of the time. With few dyads in the
+smaller composition, model comparison does not reliably detect the larger SDs
+(see
+[Interval coverage when pooling is wrong](https://pascal-kueng.github.io/dyadMLM/articles/covariance-pooling.html#interval-coverage-when-pooling-is-wrong)).
+With compositions of similar size, pooling hardly affects these intervals. If
+contrasts with a small composition matter for your question, keep its own
+covariance block, or fit both models and report the larger standard error.
+
+To find which fixed effects differ, test single contrasts in the full model
+with `marginaleffects::hypotheses()`. These tests compare fixed effects only,
+so they cannot show differences in the covariance. In the hypotheses,
+`conditional_` marks coefficients of the mean model. With the grand-mean
+centered predictors, an intercept is the expected closeness when both partners
+report the average support. A positive estimate means the left side is higher.
+Setting `re.form = NA` avoids a `marginaleffects` warning about random
+effects.
+
+```{r contrasts, eval = FALSE}
+# Female-female versus male-male intercept
+marginaleffects::hypotheses(
+  full_model,
+  hypothesis = "conditional_.is_female_x_female = conditional_.is_male_x_male",
+  re.form = NA
+)
+
+# Average of the female-male intercepts versus the male-male intercept
+marginaleffects::hypotheses(
+  full_model,
+  hypothesis = "(conditional_.is_female_x_male_female + conditional_.is_female_x_male_male) / 2 = conditional_.is_male_x_male",
+  re.form = NA
+)
+
+# Men in female-male dyads versus male-male dyads
+marginaleffects::hypotheses(
+  full_model,
+  hypothesis = "conditional_.is_female_x_male_male = conditional_.is_male_x_male",
+  re.form = NA
+)
+```
+
 ## Diary data
 
 `dyads_ild` has the same three compositions, observed on 14 days. Each residual
@@ -408,6 +466,40 @@ ild_same_day_model <- glmmTMB::glmmTMB(
 
 dyadMLM::recover_exchangeable_covariance(ild_same_day_model)
 ```
+
+To add random actor slopes, include the slope in every stable block of a
+composition. For example, replace the stable blocks with:
+
+```{r ild-random-slopes, eval = FALSE}
+# Female-male dyads: role-specific random intercepts and actor slopes
+us(
+  0 +
+    .is_female_x_male_female +
+    .is_female_x_male_male +
+    .is_female_x_male_female:.provided_support_cwp_actor +
+    .is_female_x_male_male:.provided_support_cwp_actor |
+    coupleID
+) +
+
+# Female-female dyads: shared and difference block, each with the slope
+us(
+  0 +
+    .is_female_x_female +
+    .is_female_x_female:.provided_support_cwp_actor |
+    coupleID
+) +
+us(
+  0 +
+    .member_contrast_female_x_female_arbitrary +
+    .member_contrast_female_x_female_arbitrary:.provided_support_cwp_actor |
+    coupleID
+) +
+
+# Male-male dyads: repeat both female-female blocks with the male-male columns
+```
+
+This estimates a very large covariance structure, which many datasets do not
+support.
 
 ### Persistence across days
 

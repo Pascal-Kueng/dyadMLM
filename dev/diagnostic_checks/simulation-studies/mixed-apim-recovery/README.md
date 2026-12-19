@@ -1,7 +1,7 @@
 # Mixed-composition APIM parameter recovery
 
-This study checks whether the Gaussian specifications in
-[`mixed-apim.Rmd`](../../../vignettes/mixed-apim.Rmd) recover their generating fixed
+This study checks whether the Gaussian specifications in the earlier draft
+vignette [`mixed-apim.Rmd`](https://github.com/Pascal-Kueng/dyadMLM/blob/8eeadad6/dev/vignettes/mixed-apim.Rmd) recover their generating fixed
 effects and member-level covariance parameters. It uses fresh data generated for
 each specification, rather than the package's illustrative datasets.
 
