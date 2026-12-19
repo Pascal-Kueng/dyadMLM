@@ -1,5 +1,12 @@
 # dyadMLM (development version)
 
+* `prepare_dyad_data()` now adds `.member_contrast_*` columns for
+  distinguishable compositions by default
+  (`include_arbitrary_member_contrast = TRUE`). The prepared data can then fit
+  both models of the distinguishability test in `compare_nested_models()`
+  without preparing the data again
+  ([#235](https://github.com/Pascal-Kueng/dyadMLM/issues/235)).
+
 * `recover_exchangeable_covariance()` now recognizes a shared block that adds
   up the role indicators of a distinguishable composition, such as
   `I(.is_female_x_male_female + .is_female_x_male_male)`. The composition can

@@ -22,7 +22,7 @@ prepare_dyad_data(
   missing_role = c("error", "drop"),
   seed = NULL,
   short_colnames = TRUE,
-  include_arbitrary_member_contrast = FALSE,
+  include_arbitrary_member_contrast = TRUE,
   add_apim_gmc_predictors = FALSE
 )
 }
@@ -148,11 +148,10 @@ names. Other generated column names are unaffected.}
 
 \item{include_arbitrary_member_contrast}{Whether to also generate arbitrary
 \verb{.member_contrast_*} columns for distinguishable compositions. The default
-\code{FALSE} generates these columns only for exchangeable compositions.
-\code{TRUE} retains distinguishable composition metadata, composition roles,
-and role indicators. It only adds the contrast needed to fit an
-exchangeability-constrained random-effects model to the same prepared
-data. Use \code{set_exchangeable_compositions} instead to reclassify
+\code{TRUE} adds them, so the same prepared data can fit both the
+distinguishable model and the exchangeability-constrained model that
+\code{\link[=compare_nested_models]{compare_nested_models()}} needs for a distinguishability test. Use
+\code{set_exchangeable_compositions} instead to reclassify
 compositions for pooling or DIM compatibility.}
 
 \item{add_apim_gmc_predictors}{Whether to add APIM GMC variants for numeric

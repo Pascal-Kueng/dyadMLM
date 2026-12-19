@@ -9,6 +9,7 @@ Public report sources stay in `vignettes/articles/`.
 | [family-comparison](family-comparison/run.R) | Raw versus model-centred correlation checks across response families | [Full report](../../../vignettes/articles/partner-dependence-simulation.Rmd) |
 | [covariance-pooling](covariance-pooling/run.R) | Gaussian composition checks and model comparison | [Full report](../../../vignettes/articles/covariance-pooling.Rmd) |
 | [generalized-covariance-pooling](generalized-covariance-pooling/run.R) | Screen families, then compare pooled and full latent covariance | [Full report](../../../vignettes/articles/covariance-pooling.Rmd) |
+| [pooling-coverage](pooling-coverage/run.R) | Interval coverage when one covariance is pooled across compositions of unequal size | [Full report](../../../vignettes/articles/covariance-pooling.Rmd) |
 | [ild-partner-dependence](ild-partner-dependence/run.R) | Member-mean and same-occasion checks under correct and restricted longitudinal models | [Full report](../../../vignettes/articles/ild-partner-dependence.Rmd) |
 | [mixed-apim-recovery](mixed-apim-recovery/README.md) | Fixed-effect and covariance recovery for mixed-composition Gaussian APIMs | [Recovery report](../../vignettes/articles/mixed-apim-recovery.Rmd) |
 | [distribution-checks](distribution-checks/run.R) | Residual and outcome flags, pooled versus role checks, and paired PIT centring | [Report](../../../vignettes/articles/distribution-checks.Rmd) |
@@ -180,6 +181,20 @@ Screening tables go to
 which also renders the local report. The [helpers](generalized-covariance-pooling/helpers.R) reuse Gaussian preparation
 and the shared family generators. Bell requires `gsl`. Tweedie results
 used the isolated sampler repair described below.
+
+## Pooling coverage
+
+Two exchangeable compositions of unequal size, with Gaussian, cross-sectional
+outcomes. Closed-form maximum likelihood replaces glmmTMB fits, so the run takes
+seconds. The [glmmTMB check](pooling-coverage/check-glmmTMB.R) compares the closed
+forms with glmmTMB and `compare_nested_models()` on five datasets.
+
+```sh
+Rscript dev/diagnostic_checks/simulation-studies/pooling-coverage/run.R
+Rscript dev/diagnostic_checks/simulation-studies/pooling-coverage/check-glmmTMB.R
+```
+
+Both scripts write their tables to `report-data/pooling-coverage/`.
 
 ## Longitudinal partner-dependence checks
 
