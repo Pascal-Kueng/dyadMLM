@@ -122,9 +122,9 @@ This structure is estimated with an unstructured random-effects block such as
 and `dispformula = ~ 0`. 
 
 The residual correlation is the correlation between the two partners' outcomes
-that the fixed effects do not explain. The model does not say where it comes
-from. Shared causes that are not in the model are one possible source. Partners
-affecting each other's outcomes are another.
+that the fixed effects do not explain. It can come from shared causes that are
+not in the model or from partners influencing each other, and the model cannot
+tell these apart.
 
 ### Fitting the distinguishable APIM with glmmTMB
 
@@ -236,10 +236,10 @@ difference in the partner's support, when the member's own support is the same.
 "Effect" is the usual name for these coefficients. They are associations,
 averaged over dyads, and do not describe one particular couple.
 
-A partner effect does not by itself show that one partner influences the other.
-A cause that both partners share and that is not in the model can produce it.
-So can measurement error in a predictor on which partners are similar. A partner
-effect near zero does not show that there is no influence.
+In a non-experimental design, a partner effect does not by itself show that
+partners influence each other. Unmodelled shared causes or measurement error in
+a predictor on which partners are similar can also produce one, and a partner
+effect near zero does not rule out influence [@kenny2006dyadic].
 
 ## The exchangeable APIM
 
@@ -920,9 +920,7 @@ concurrent associations. They do not by themselves represent temporal
 carryover.
 
 The `cwp` terms compare a member's occasions with that member's own average.
-Stable differences between persons or dyads therefore cannot produce them. A
-cause that changes from day to day still can, for example an event that affects
-both partners on the same day.
+Stable differences between persons or dyads therefore cannot produce them.
 
 #### Extension to exchangeable random slopes {#exchangeable-random-slope-back-transformation}
 
