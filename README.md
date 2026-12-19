@@ -41,9 +41,35 @@ Küng, P. (2026). *dyadMLM: Tools for dyadic multilevel models*
 
 To include the version you used, see [Citation](#citation).
 
+## Where to start
+
+For an overview of the available functions, see the [function
+reference](https://pascal-kueng.github.io/dyadMLM/reference/index.html).
+
+| Vignette | Focus |
+|----|----|
+| [Getting Started](https://pascal-kueng.github.io/dyadMLM/articles/getting-started.html) | Data structure, validation, dyad compositions, generated columns, and basic preparation |
+| [Actor-Partner Interdependence Model](https://pascal-kueng.github.io/dyadMLM/articles/apim.html) | Cross-sectional and longitudinal APIMs, distinguishability checks, covariance recovery, random slopes, and AR(1) |
+| [Dyad-Individual Model](https://pascal-kueng.github.io/dyadMLM/articles/dim.html) | DIM predictor construction, longitudinal models, and an interactive demonstration of equivalence to the exchangeable APIM |
+| [Dyadic Score Model](https://pascal-kueng.github.io/dyadMLM/articles/dsm.html) | DSM predictor-score and contrast construction, longitudinal models, and the relationship to the distinguishable APIM |
+
+The model-fitting examples use **glmmTMB**. Joint analysis of multiple
+dyad compositions is also supported with glmmTMB.
+
+For theoretical foundations and a practical walkthrough of dyadic data
+analysis, from data preparation and model fitting to interpretation and
+diagnostics using `dyadMLM` with `glmmTMB`, see the [Dyadic Data
+Analysis Workshop](https://pascal-kueng.github.io/dyadMLM/workshop/).
+For Bayesian APIM and DIM workflows using `dyadMLM` and `brms`, refer to
+[Distinguishable and Exchangeable Dyads: Bayesian Multilevel
+Modelling](https://pascal-kueng.github.io/05DyadicDataAnalysis/)
+([source](https://github.com/Pascal-Kueng/05DyadicDataAnalysis),
+[DOI](https://doi.org/10.5281/zenodo.17400655)).
+
 ## Installation
 
-Install the stable release from CRAN:
+Most users should install the stable release from CRAN, the official
+repository for R packages:
 
 ``` r
 install.packages("dyadMLM")
@@ -62,47 +88,7 @@ install.packages(
 )
 ```
 
-## Data preparation and validation tools
-
-[`prepare_dyad_data()`](https://pascal-kueng.github.io/dyadMLM/reference/prepare_dyad_data.html)
-validates dyadic data and creates model-ready columns for:
-
-- ✅ **Actor-Partner Interdependence Model (APIM):** distinguishable and
-  exchangeable dyads
-  ([vignette](https://pascal-kueng.github.io/dyadMLM/articles/apim.html)).
-- ✅ **Dyad-Individual Model (DIM):** exchangeable dyads
-  ([vignette](https://pascal-kueng.github.io/dyadMLM/articles/dim.html)).
-- ✅ **Dyadic Score Model (DSM):** distinguishable dyads
-  ([vignette](https://pascal-kueng.github.io/dyadMLM/articles/dsm.html)).
-
-All models support cross-sectional and intensive longitudinal dyadic
-data (e.g., daily diary data). The package also supports datasets
-containing multiple dyad compositions.
-
-Preparation options include selecting and pooling compositions, and
-treating selected compositions as exchangeable. APIM/DIM/DSM predictors
-can be centered, decomposed into within-/between-person components, and
-lagged.
-
-Prepared data can be used with **glmmTMB**, **brms**, and other
-multilevel modeling packages that support the required model structure.
-See the [Getting Started
-vignette](https://pascal-kueng.github.io/dyadMLM/articles/getting-started.html)
-for data requirements and examples of data preparation workflows.
-
-## Post-estimation tools
-
-| Tool | glmmTMB | brms |
-|----|----|----|
-| [Compare nested models](https://pascal-kueng.github.io/dyadMLM/reference/compare_nested_models.html) | ✅ Supported | Not implemented · [Contribute](https://pascal-kueng.github.io/dyadMLM/CONTRIBUTING.html) |
-| [Recover exchangeable member variances and partner covariances](https://pascal-kueng.github.io/dyadMLM/reference/recover_exchangeable_covariance.html) | ✅ Point estimates | ✅ Posterior summaries and draws |
-| [Check partner dependence](https://pascal-kueng.github.io/dyadMLM/reference/check_partner_dependence.html)<sup>1</sup> | ✅ Experimental | Not implemented · [Contribute](https://pascal-kueng.github.io/dyadMLM/CONTRIBUTING.html) |
-| [Check residuals](https://pascal-kueng.github.io/dyadMLM/reference/check_dyad_residuals.html)<sup>1</sup> | ✅ Experimental | Not implemented · [Contribute](https://pascal-kueng.github.io/dyadMLM/CONTRIBUTING.html) |
-| [Check outcomes](https://pascal-kueng.github.io/dyadMLM/reference/check_dyad_outcomes.html)<sup>1</sup> | ✅ Experimental | Not implemented · [Contribute](https://pascal-kueng.github.io/dyadMLM/CONTRIBUTING.html) |
-
-<sup>1</sup> Predictive checks compare the *observed* data and residuals
-with those simulated from the fitted model (similar to what the
-[DHARMa](https://CRAN.R-project.org/package=DHARMa) package does).
+A version number that ends in `.9000` marks the development version.
 
 ## Quick example
 
@@ -397,30 +383,47 @@ the checks from above for this model. Refer to the [APIM
 vignette](https://pascal-kueng.github.io/dyadMLM/articles/apim.html#checking-partner-dependence)
 for further guidance.
 
-## Vignettes and examples
+## Data preparation and validation tools
 
-For an overview of the available functions, see the [function
-reference](https://pascal-kueng.github.io/dyadMLM/reference/index.html).
+[`prepare_dyad_data()`](https://pascal-kueng.github.io/dyadMLM/reference/prepare_dyad_data.html)
+validates dyadic data and creates model-ready columns for:
 
-| Vignette | Focus |
-|----|----|
-| [Getting Started](https://pascal-kueng.github.io/dyadMLM/articles/getting-started.html) | Data structure, validation, dyad compositions, generated columns, and basic preparation |
-| [Actor-Partner Interdependence Model](https://pascal-kueng.github.io/dyadMLM/articles/apim.html) | Cross-sectional and longitudinal APIMs, distinguishability checks, covariance recovery, random slopes, and AR(1) |
-| [Dyad-Individual Model](https://pascal-kueng.github.io/dyadMLM/articles/dim.html) | DIM predictor construction, longitudinal models, and an interactive demonstration of equivalence to the exchangeable APIM |
-| [Dyadic Score Model](https://pascal-kueng.github.io/dyadMLM/articles/dsm.html) | DSM predictor-score and contrast construction, longitudinal models, and the relationship to the distinguishable APIM |
+- ✅ **Actor-Partner Interdependence Model (APIM):** distinguishable and
+  exchangeable dyads
+  ([vignette](https://pascal-kueng.github.io/dyadMLM/articles/apim.html)).
+- ✅ **Dyad-Individual Model (DIM):** exchangeable dyads
+  ([vignette](https://pascal-kueng.github.io/dyadMLM/articles/dim.html)).
+- ✅ **Dyadic Score Model (DSM):** distinguishable dyads
+  ([vignette](https://pascal-kueng.github.io/dyadMLM/articles/dsm.html)).
 
-The model-fitting examples use **glmmTMB**. Joint analysis of multiple
-dyad compositions is also supported with glmmTMB.
+All models support cross-sectional and intensive longitudinal dyadic
+data (e.g., daily diary data). The package also supports datasets
+containing multiple dyad compositions.
 
-For theoretical foundations and a practical walkthrough of dyadic data
-analysis, from data preparation and model fitting to interpretation and
-diagnostics using `dyadMLM` with `glmmTMB`, see the [Dyadic Data
-Analysis Workshop](https://pascal-kueng.github.io/dyadMLM/workshop/).
-For Bayesian APIM and DIM workflows using `dyadMLM` and `brms`, refer to
-[Distinguishable and Exchangeable Dyads: Bayesian Multilevel
-Modelling](https://pascal-kueng.github.io/05DyadicDataAnalysis/)
-([source](https://github.com/Pascal-Kueng/05DyadicDataAnalysis),
-[DOI](https://doi.org/10.5281/zenodo.17400655)).
+Preparation options include selecting and pooling compositions, and
+treating selected compositions as exchangeable. APIM/DIM/DSM predictors
+can be centered, decomposed into within-/between-person components, and
+lagged.
+
+Prepared data can be used with **glmmTMB**, **brms**, and other
+multilevel modeling packages that support the required model structure.
+See the [Getting Started
+vignette](https://pascal-kueng.github.io/dyadMLM/articles/getting-started.html)
+for data requirements and examples of data preparation workflows.
+
+## Post-estimation tools
+
+| Tool | glmmTMB | brms |
+|----|----|----|
+| [Compare nested models](https://pascal-kueng.github.io/dyadMLM/reference/compare_nested_models.html) | ✅ Supported | Not implemented · [Contribute](https://pascal-kueng.github.io/dyadMLM/CONTRIBUTING.html) |
+| [Recover exchangeable member variances and partner covariances](https://pascal-kueng.github.io/dyadMLM/reference/recover_exchangeable_covariance.html) | ✅ Point estimates | ✅ Posterior summaries and draws |
+| [Check partner dependence](https://pascal-kueng.github.io/dyadMLM/reference/check_partner_dependence.html)<sup>1</sup> | ✅ Experimental | Not implemented · [Contribute](https://pascal-kueng.github.io/dyadMLM/CONTRIBUTING.html) |
+| [Check residuals](https://pascal-kueng.github.io/dyadMLM/reference/check_dyad_residuals.html)<sup>1</sup> | ✅ Experimental | Not implemented · [Contribute](https://pascal-kueng.github.io/dyadMLM/CONTRIBUTING.html) |
+| [Check outcomes](https://pascal-kueng.github.io/dyadMLM/reference/check_dyad_outcomes.html)<sup>1</sup> | ✅ Experimental | Not implemented · [Contribute](https://pascal-kueng.github.io/dyadMLM/CONTRIBUTING.html) |
+
+<sup>1</sup> Predictive checks compare the *observed* data and residuals
+with those simulated from the fitted model (similar to what the
+[DHARMa](https://CRAN.R-project.org/package=DHARMa) package does).
 
 ## Citation
 
