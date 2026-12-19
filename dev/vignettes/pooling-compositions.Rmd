@@ -31,6 +31,16 @@ first role and 0 for the other role, and vice versa. Used for the intercepts
 and in the interactions, these role indicators let us estimate two models in
 one.
 
+```{r distinguishable-alone, eval = FALSE}
+closeness ~ 0 +
+  # One intercept and one actor effect per role
+  .is_female + .is_male +
+  .is_female:.provided_support_gmc_actor +
+  .is_male:.provided_support_gmc_actor +
+  # Residual covariance: one variance per role and their covariance
+  us(0 + .is_female + .is_male | coupleID)
+```
+
 This concept extends to multiple compositions.
 
 An exchangeable composition would usually be modelled on its own as:
@@ -55,18 +65,7 @@ closeness ~ 0 +
   us(0 + .member_contrast_female_x_female_arbitrary | coupleID)
 ```
 
-A distinguishable composition would usually be modelled on its own as:
-
-```{r distinguishable-alone, eval = FALSE}
-closeness ~ 0 +
-  # One intercept and one actor effect per role
-  .is_female + .is_male +
-  .is_female:.provided_support_gmc_actor +
-  .is_male:.provided_support_gmc_actor +
-  # Residual covariance: one variance per role and their covariance
-  us(0 + .is_female + .is_male | coupleID)
-```
-
+A distinguishable composition is modelled on its own as in the excerpt above.
 To model it alongside other compositions, we use the role indicators of that
 composition, which are 0 on all other rows:
 
