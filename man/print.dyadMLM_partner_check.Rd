@@ -2,7 +2,7 @@
 % Please edit documentation in R/predictive_checks_dependence.R
 \name{print.dyadMLM_partner_check}
 \alias{print.dyadMLM_partner_check}
-\title{Print a summary of the partner-dependence predictive check object}
+\title{Print a partner-dependence check}
 \usage{
 \method{print}{dyadMLM_partner_check}(x, digits = 3L, ...)
 }

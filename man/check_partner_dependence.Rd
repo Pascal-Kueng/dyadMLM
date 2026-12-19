@@ -43,16 +43,15 @@ occasions that partners exactly share, such as the diary day. Every fitted
 row needs a known \code{member} and \code{time}.
 Looked up first in the fitted model frame, then in \code{data} if supplied.}
 
-\item{plot}{If \code{TRUE} (default), draw the comparison plots for visual checks.
+\item{plot}{If \code{TRUE} (default), draw the comparison plots.
 If \code{FALSE}, \code{ask} and \code{panels} are ignored.}
 
 \item{response}{\code{"model-centred"} (default) subtracts the same model predictions
-from observed and simulated responses. The predictive check then assesses
-whether the model reproduces the variance and partner correlations remaining
-after accounting for its fixed-effect predictions. This includes random
-effects and observation-level noise. With \code{"raw"}, the predictive check
-assesses whether the full model, including fixed effects, reproduces the
-overall response variances and partner correlations.
+from observed and simulated responses. The check then compares the
+variances and partner correlations left after the fixed-effect
+predictions, which come from random effects and observation-level noise.
+With \code{"raw"}, it compares the overall response variances and partner
+correlations, so fixed effects count too.
 See \code{\link[=simulate_dyad_responses]{simulate_dyad_responses()}} for how predictions are defined.}
 
 \item{ask}{Whether to pause between figures on an interactive device.
@@ -96,7 +95,7 @@ supply \code{member} and \code{time}.
 \subsection{What the plots show}{
 
 Blue histograms show simulated summaries. Red lines mark observed values.
-Dashed lines enclose the middle 95\% of simulations (no formal confidence
+Dashed lines enclose the middle 95\% of simulations (not confidence
 intervals).
 The heading shows the dyad composition, its number of usable dyads, and the
 total across all compositions.
@@ -133,13 +132,11 @@ dependence is negligible, especially with few dyads. The
 illustrates how sample size affects detection when residual partner
 correlation is omitted.
 
-Checking each composition separately can reveal differences hidden by
-pooling. With few dyads in a composition, the simulated ranges are wide, so
-its panels lack sensitivity.
+With few dyads in a composition, the simulated ranges are wide, so its
+panels lack sensitivity.
 Flags (observed values outside the middle 95\%, marked \code{*} when printed) can
-occur by chance, especially when checking several summaries.
-They are a starting point for further investigation, not necessarily a
-reason to reject the model. The
+occur by chance, especially when checking several summaries. A flag calls
+for a closer look, not necessarily for rejecting the model. The
 \href{https://pascal-kueng.github.io/dyadMLM/articles/covariance-pooling.html}{covariance-pooling study}
 illustrates detection and false alarms when checking each composition.
 
@@ -183,12 +180,11 @@ The \href{https://pascal-kueng.github.io/dyadMLM/articles/ild-partner-dependence
 examines detection and false alarms. With 50 or fewer dyads, the check often
 missed omitted partner covariance.
 
-Known limitations and caveats:
+Limitations:
 \itemize{
-\item A misfit at one level can also impact the other level's summaries,
-especially with few occasions (due to member means including occasion-level
-variance) or nonlinear links. Thus, both levels should be interpreted
-together.
+\item A misfit at one level can also change the other level's summaries,
+especially with few occasions (member means then carry occasion-level
+variance) or nonlinear links. Read both levels together.
 \item Check dependence across occasions (e.g., autocorrelation) separately.
 If the model omits temporal dependence, its covariance estimates can be
 biased, and these checks may not reveal it.
@@ -252,7 +248,7 @@ check_partner_dependence(
   data = example_data
 )
 
-# Optionally, suppress plot, store object, and plot later.
+# Save the check without plotting, then plot it later.
 check <- check_partner_dependence(
   simulations,
   dyad = coupleID,
