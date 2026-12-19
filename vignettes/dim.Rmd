@@ -266,12 +266,15 @@ interpreted in units of the outcome, here closeness:
   about 0.42 points above and below the couple's predicted mean, respectively,
   so they are expected to differ by 0.84 points in closeness.
 
-The within-dyad effect compares partners in the same dyad, so a cause that is
-not in the model and affects both partners equally cannot produce it. It can
-still bias the between-dyad effect.
+The within-dyad effect does not describe change within one dyad. It is an
+association across dyads: in dyads where one partner provides more support than
+the other, that partner also tends to report more closeness. A cause that is not
+in the model and affects both partners equally creates no partner difference, so
+it cannot produce this effect. It can still bias the between-dyad effect.
 
-The within-dyad effect is about which partner is higher. It does not test
-whether similar partners have higher or lower outcomes.
+The within-dyad effect concerns which partner is higher on the predictor. It
+does not test whether couples with more similar partners have higher or lower
+outcomes.
 
 Because the Gaussian DIM is the exchangeability-constrained version of the full
 DSM, exchangeability can also be tested by comparing these nested models. This
