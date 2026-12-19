@@ -262,11 +262,6 @@ test_that("literal idiff products match in glmmTMB and brms", {
   )
 
   for (model_blocks in list(glmm_blocks, brms_blocks)) {
-    automatic <- match_blocks_for_exchangeable_indicator(
-      model_blocks$blocks,
-      idiff = "idiff",
-      shared_indicators = "1"
-    )[[1L]]
     supplied <- match_supplied_exchangeable_residual_blocks(
       model_blocks$blocks,
       list(
@@ -276,8 +271,9 @@ test_that("literal idiff products match in glmmTMB and brms", {
       )
     )[[1L]]
 
-    expect_equal(supplied, automatic)
-    expect_equal(automatic$underlying_terms, c("(Intercept)", "day"))
+    expect_equal(supplied$shared_block_index, 1L)
+    expect_equal(supplied$difference_block_index, 2L)
+    expect_equal(supplied$underlying_terms, c("(Intercept)", "day"))
   }
 })
 

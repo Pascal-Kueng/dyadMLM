@@ -1344,141 +1344,41 @@ find_exchangeable_shared_candidates <- function(
   return(shared_candidate_indices)
 }
 
-# Match every block containing one generated difference indicator to exactly
-# one shared block with the same group and underlying terms.
-match_blocks_for_exchangeable_indicator <- function(
-  blocks,
-  idiff,
-  shared_indicators,
-  model_frame = NULL,
-  group_ids = NULL
-) {
-  inventory <- format_exchangeable_block_inventory(blocks)
-  difference_block_indices <- integer()
-
-  # 1. Find all valid difference blocks using this indicator.
-  for (i in seq_along(blocks)) {
-    if (!idiff %in% split_exchangeable_terms(blocks[[i]]$coefficients)) {
-      next
-    }
-    if (is.null(exchangeable_underlying_terms(
-      blocks[[i]]$coefficients,
-      idiff
-    ))) {
-      stop(
-        "`", idiff, "` must identify every coefficient in its difference ",
-        "block. For slopes, use `", idiff, ":term`.",
-        inventory,
-        call. = FALSE
-      )
-    }
-    difference_block_indices <- c(difference_block_indices, i)
-  }
-
-  if (length(difference_block_indices) == 0L) {
-    stop(
-      "No difference block contains `", idiff, "`.",
-      " Check the indicator name, or supply `block_pairings` explicitly if the model ",
-      "uses custom block definitions.",
-      inventory,
-      call. = FALSE
-    )
-  }
-
-  # 2. For each difference block, try the shared indicators in order and keep
-  # the first one that has a matching shared block. After the loop,
-  # `selected_shared_indicator` holds that indicator.
-  matched_pairs <- list()
-  for (difference_block_index in difference_block_indices) {
-    difference_terms <- exchangeable_underlying_terms(
-      blocks[[difference_block_index]]$coefficients,
-      idiff
-    )
-    for (selected_shared_indicator in shared_indicators) {
-      shared_candidate_indices <- find_exchangeable_shared_candidates(
-        blocks,
-        difference_block_index,
-        difference_terms,
-        selected_shared_indicator,
-        excluded_difference_indices = difference_block_indices
-      )
-      if (length(shared_candidate_indices) > 0L) {
-        break
-      }
-    }
-
-    # 3. Automatic matching is deliberately strict: exactly one shared block
-    # must fit. Partial or ambiguous structures require explicit `block_pairings`.
-    if (length(shared_candidate_indices) != 1L) {
-      problem <- if (length(shared_candidate_indices) == 0L) {
-        "No"
-      } else {
-        "More than one"
-      }
-      stop(
-        problem, " shared block matched difference block `",
-        blocks[[difference_block_index]]$term,
-        "`. The candidate shared indicators are `",
-        paste(shared_indicators, collapse = "`, `"), "`.",
-        " Matching requires the same group and underlying terms.",
-        " Supply `block_pairings` explicitly to select the intended blocks or to match ",
-        "partial term sets.",
-        inventory,
-        call. = FALSE
-      )
-    }
-
-    pair <- build_exchangeable_pair(
-      blocks,
-      shared_candidate_indices[[1L]],
-      difference_block_index,
-      idiff,
-      selected_shared_indicator
-    )
-    group <- blocks[[difference_block_index]]$group
-    validate_exchangeable_coding(
-      model_frame,
-      idiff,
-      selected_shared_indicator,
-      group_ids = group_ids[[group]],
-      group_name = if (is.null(group_ids)) NULL else group
-    )
-    matched_pairs[[length(matched_pairs) + 1L]] <- pair
-  }
-  return(matched_pairs)
-}
-
+# Match every difference block, one that uses a generated member contrast, to
+# exactly one shared block with the same group and underlying terms.
 match_exchangeable_residual_blocks <- function(
   blocks,
   model_frame = NULL,
   group_ids = NULL
 ) {
-  # 1. Discover generated difference indicators across all extracted blocks.
+  inventory <- format_exchangeable_block_inventory(blocks)
+
+  # 1. Find the difference indicator of each block. NA marks other blocks.
   difference_indicators <- rep(NA_character_, length(blocks))
   for (i in seq_along(blocks)) {
     difference_indicators[[i]] <- find_exchangeable_difference_indicator(
       blocks[[i]]
     )
   }
-  difference_indicators <- unique(
-    difference_indicators[!is.na(difference_indicators)]
-  )
-  if (length(difference_indicators) == 0L) {
+  difference_block_indices <- which(!is.na(difference_indicators))
+  if (length(difference_block_indices) == 0L) {
     stop(
       "No supported `.member_contrast_arbitrary` ",
       "or `.member_contrast_*_arbitrary` difference block was found.",
       " Supply `block_pairings` explicitly if the model uses custom ",
       "difference-indicator names or unequal shared and difference term sets.",
-      format_exchangeable_block_inventory(blocks),
+      inventory,
       call. = FALSE
     )
   }
+  # An ordinary shared intercept is a safe fallback only when all difference
+  # blocks use the same indicator.
+  can_use_intercept <- length(unique(
+    difference_indicators[difference_block_indices]
+  )) == 1L
 
-  # 2. Match each discovered difference indicator independently. An ordinary
-  # shared intercept is a safe fallback only when there is one such indicator.
-  matched_pairs <- list()
-  column_specs <- generated_column_spec_lookup()
   # Derive both naming forms from the same specifications used for display.
+  column_specs <- generated_column_spec_lookup()
   short_member_contrast_name <- column_specs$short_column_pattern[
     column_specs$model_family == "composition" &
       column_specs$column_role == "member_contrast"
@@ -1502,7 +1402,24 @@ match_exchangeable_residual_blocks <- function(
       column_specs$column_role == "composition_indicator"
   ]
 
-  for (idiff in difference_indicators) {
+  # 2. Match each difference block on its own, in the fitted order.
+  matched_pairs <- list()
+  for (difference_block_index in difference_block_indices) {
+    idiff <- difference_indicators[[difference_block_index]]
+    difference_block <- blocks[[difference_block_index]]
+    difference_terms <- exchangeable_underlying_terms(
+      difference_block$coefficients,
+      idiff
+    )
+    if (is.null(difference_terms)) {
+      stop(
+        "`", idiff, "` must identify every coefficient in its difference ",
+        "block. For slopes, use `", idiff, ":term`.",
+        inventory,
+        call. = FALSE
+      )
+    }
+
     if (identical(idiff, short_member_contrast_name)) {
       # Data with one composition get compact names. Its shared block is an
       # ordinary intercept, tried below, or the compact composition indicator
@@ -1520,33 +1437,69 @@ match_exchangeable_residual_blocks <- function(
         qualified_composition_indicator_pattern
       )
     }
-    if (length(difference_indicators) == 1L) {
+    if (can_use_intercept) {
       shared_indicators <- c(shared_indicators, "1")
     }
 
-    indicator_pairs <- match_blocks_for_exchangeable_indicator(
+    # Try the shared indicators in order and keep the first one that has a
+    # matching shared block. After the loop, `selected_shared_indicator` holds
+    # that indicator.
+    for (selected_shared_indicator in shared_indicators) {
+      shared_candidate_indices <- find_exchangeable_shared_candidates(
+        blocks,
+        difference_block_index,
+        difference_terms,
+        selected_shared_indicator,
+        excluded_difference_indices = difference_block_indices
+      )
+      if (length(shared_candidate_indices) > 0L) {
+        break
+      }
+    }
+
+    # Automatic matching is deliberately strict: exactly one shared block must
+    # fit. Partial or ambiguous structures require explicit `block_pairings`.
+    if (length(shared_candidate_indices) != 1L) {
+      problem <- if (length(shared_candidate_indices) == 0L) {
+        "No"
+      } else {
+        "More than one"
+      }
+      stop(
+        problem, " shared block matched difference block `",
+        difference_block$term,
+        "`. The candidate shared indicators are `",
+        paste(shared_indicators, collapse = "`, `"), "`.",
+        " Matching requires the same group and underlying terms.",
+        " Supply `block_pairings` explicitly to select the intended blocks or to match ",
+        "partial term sets.",
+        inventory,
+        call. = FALSE
+      )
+    }
+
+    pair <- build_exchangeable_pair(
       blocks,
+      shared_candidate_indices[[1L]],
+      difference_block_index,
       idiff,
-      shared_indicators,
-      model_frame = model_frame,
-      group_ids = group_ids
+      selected_shared_indicator
     )
-    matched_pairs <- c(matched_pairs, indicator_pairs)
+    group <- difference_block$group
+    validate_exchangeable_coding(
+      model_frame,
+      idiff,
+      selected_shared_indicator,
+      group_ids = group_ids[[group]],
+      group_name = if (is.null(group_ids)) NULL else group
+    )
+    matched_pairs[[length(matched_pairs) + 1L]] <- pair
   }
 
-  # 3. Ensure no shared block was assigned to more than one difference block,
-  # then return pairs in the fitted difference-block order.
+  # 3. Ensure no shared block was assigned to more than one difference block.
   shared_block_indices <- integer()
-  difference_block_indices <- integer()
   for (pair in matched_pairs) {
-    shared_block_indices <- c(
-      shared_block_indices,
-      pair$shared_block_index
-    )
-    difference_block_indices <- c(
-      difference_block_indices,
-      pair$difference_block_index
-    )
+    shared_block_indices <- c(shared_block_indices, pair$shared_block_index)
   }
   if (anyDuplicated(shared_block_indices)) {
     stop(
@@ -1555,7 +1508,7 @@ match_exchangeable_residual_blocks <- function(
       call. = FALSE
     )
   }
-  return(matched_pairs[order(difference_block_indices)])
+  return(matched_pairs)
 }
 
 # User-supplied pair matching -------------------------------------------------
