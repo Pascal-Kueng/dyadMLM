@@ -459,17 +459,63 @@ dyadMLM::compare_nested_models(ild_ar_shared_model, ild_ar_model)
 
 To let them move apart instead, use `.member_contrast_female_x_male_arbitrary`
 in place of the sum. Do not add both couple processes. Shared plus contrast
-equals female plus male, so that model is rarely identified. glmmTMB may still
-converge without a warning. If a model's log-likelihood is lower than that of a
-smaller model nested in it, the fit has failed.
+has the same pattern as female plus male. If all four correlations are equal,
+their variances cannot be told apart. If the correlations are close, variance
+can move between the processes, and glmmTMB may still converge without a
+warning. If a model's
+log-likelihood is lower than that of a smaller model nested in it, the fit has
+failed.
 
-Here, the AR processes improve the fit (p < 0.001), and the shared process adds
-nothing (p = 0.19). The data were simulated with one AR process per person and
-none for the couple.
+Here, the AR processes improve the fit (p < 0.001), and the shared process
+gives no clear improvement (p = 0.19). Interpret both p-values with caution,
+because the tests set AR variances to zero. The data were simulated with one AR
+process per person and none for the couple.
+
+The AR part can also be pooled across roles, like the fixed and random parts
+above. Replace the two role processes with a mean and a difference process, as
+for the same-gender dyads. The roles then share one latent VAR(1), with the
+same AR variance, persistence and carryover. Their persistent parts can now be
+related. The same-day block keeps role-specific variances and its own partner
+correlation. Both models have four AR parameters for the female-male
+dyads and are not nested, so compare their log-likelihoods directly:
+
+```{r ild-ar-pooled, eval = has_glmmTMB}
+ild_ar_pooled_model <- update(
+  ild_same_day_model,
+  . ~ . +
+
+    # Same-gender dyads: as before
+    ar1(0 + .is_female_x_female:factor(diaryday) | coupleID) +
+    ar1(0 + .member_contrast_female_x_female_arbitrary:factor(diaryday) |
+          coupleID) +
+    ar1(0 + .is_male_x_male:factor(diaryday) | coupleID) +
+    ar1(0 + .member_contrast_male_x_male_arbitrary:factor(diaryday) |
+          coupleID) +
+
+    # Female-male dyads: mean and difference AR processes, pooled across roles
+    ar1(0 + I(.is_female_x_male_female + .is_female_x_male_male):
+          factor(diaryday) | coupleID) +
+    ar1(0 + .member_contrast_female_x_male_arbitrary:factor(diaryday) |
+          coupleID)
+)
+
+sapply(list(roles = ild_ar_model, pooled = ild_ar_pooled_model), logLik)
+```
+
+Here, the two fit about equally well. The data were simulated with the same AR
+variance and similar persistence for women and men.
+
+`factor(diaryday)` works here because every day appears in the data. With real
+data, use a time factor column with every scheduled day as a level, and set
+`drop_unused_levels = FALSE` in `glmmTMBControl()`, so that a day missing for
+everyone still counts as a gap.
 
 With unequally spaced occasions, replace each `ar1()` term with `ou()` and a
-numeric time, such as `ou(0 + .is_female_x_male_female:elapsed_time | coupleID)`
-(see [the APIM vignette](apim.html#unequal-spacing-ou)).
+time column made with `glmmTMB::numFactor()`, such as
+`ou(0 + .is_female_x_male_female:elapsed_time | coupleID)` (see
+[the APIM vignette](apim.html#unequal-spacing-ou)). `ou()` correlations cannot
+be negative. A difference process with `ou()` therefore cannot show a latent
+partner carryover larger than the own carryover.
 
 ## References
 
