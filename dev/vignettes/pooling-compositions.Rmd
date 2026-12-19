@@ -343,6 +343,156 @@ The fixed and random parts can be pooled separately. To pool only the
 residual covariance, keep the separate fixed effects and use the summed
 indicators in the random part only, or the other way round.
 
+## Diary data
+
+`dyads_ild` has the same three compositions, observed on 14 days. Each residual
+block now appears twice: at `coupleID` for stable differences between dyads,
+and at `coupleID:diaryday` for the same day.
+
+```{r prepare-ild}
+ild_data <- dyadMLM::prepare_dyad_data(
+  dyadMLM::dyads_ild,
+  dyad = coupleID,
+  member = personID,
+  role = gender,
+  time = diaryday,
+  predictors = provided_support,
+  include_arbitrary_member_contrast = TRUE,
+  seed = 123
+)
+
+print(ild_data, n = 4)
+```
+
+### Same-day covariance
+
+```{r ild-same-day, eval = has_glmmTMB}
+ild_same_day_model <- glmmTMB::glmmTMB(
+  closeness ~ 0 + # No global intercept
+
+    # Intercepts
+    .is_female_x_female +
+    .is_male_x_male +
+    .is_female_x_male_female +
+    .is_female_x_male_male +
+
+    # Within-person actor effects
+    .is_female_x_female:.provided_support_cwp_actor +
+    .is_male_x_male:.provided_support_cwp_actor +
+    .is_female_x_male_female:.provided_support_cwp_actor +
+    .is_female_x_male_male:.provided_support_cwp_actor +
+
+    # Stable covariance between dyads
+    us(0 + .is_female_x_female | coupleID) +
+    us(0 + .member_contrast_female_x_female_arbitrary | coupleID) +
+    us(0 + .is_male_x_male | coupleID) +
+    us(0 + .member_contrast_male_x_male_arbitrary | coupleID) +
+    us(0 + .is_female_x_male_female + .is_female_x_male_male | coupleID) +
+
+    # Same-day covariance
+    us(0 + .is_female_x_female | coupleID:diaryday) +
+    us(0 + .member_contrast_female_x_female_arbitrary | coupleID:diaryday) +
+    us(0 + .is_male_x_male | coupleID:diaryday) +
+    us(0 + .member_contrast_male_x_male_arbitrary | coupleID:diaryday) +
+    us(0 + .is_female_x_male_female + .is_female_x_male_male |
+         coupleID:diaryday),
+  dispformula = ~ 0, # Residual variance is in the random part
+  family = gaussian(),
+  data = ild_data,
+
+  # A slightly larger fixed residual SD avoids wrong false-convergence warnings
+  control = glmmTMB::glmmTMBControl(
+    zerodisp_val = log(0.001 * sd(ild_data$closeness))
+  )
+)
+
+dyadMLM::recover_exchangeable_covariance(ild_same_day_model)
+```
+
+### Persistence across days
+
+The same indicators work for a VAR(1) in the mean (see
+[the APIM vignette](apim.html#dynamic-models)) and for latent AR(1) processes
+in the residuals. Each `ar1()` term again multiplies a composition's indicator
+or member contrast.
+
+For exchangeable compositions, a mean and a difference AR process keep the
+model exchangeable. Distinguishable dyads need a choice, because glmmTMB has no
+residual VAR(1) or Kronecker structure for two roles. The most flexible model
+gives each role its own AR process, plus a shared and a contrast process for
+the couple:
+
+```{r ild-ar-full, eval = FALSE}
+# AR part only; the rest of the model as above
+
+# Same-gender dyads: mean and difference AR processes
+ar1(0 + .is_female_x_female:factor(diaryday) | coupleID) +
+ar1(0 + .member_contrast_female_x_female_arbitrary:factor(diaryday) | coupleID) +
+ar1(0 + .is_male_x_male:factor(diaryday) | coupleID) +
+ar1(0 + .member_contrast_male_x_male_arbitrary:factor(diaryday) | coupleID) +
+
+# Female-male dyads: one AR process per role
+ar1(0 + .is_female_x_male_female:factor(diaryday) | coupleID) +
+ar1(0 + .is_female_x_male_male:factor(diaryday) | coupleID) +
+
+# Female-male dyads: shared and contrast AR processes of the couple
+ar1(0 + I(.is_female_x_male_female + .is_female_x_male_male):factor(diaryday) |
+      coupleID) +
+ar1(0 + .member_contrast_female_x_male_arbitrary:factor(diaryday) | coupleID)
+```
+
+The two role terms together equal the shared plus the contrast term. When the
+AR correlations are similar, variance moves between these four terms, and the
+model is not identified in practice. glmmTMB may still converge without a
+warning. In these data, this model ended with a lower log-likelihood than the
+smaller model below, which is nested in it. A log-likelihood below that of a
+nested model is the warning sign. Use all four terms only with many occasions
+and clearly different AR correlations.
+
+We start instead from the largest model that is identified here: one AR process
+per role and a shared couple process. Use the contrast term instead of the
+shared one if the partners' persistent parts are expected to move apart.
+
+```{r ild-ar-shared, eval = has_glmmTMB}
+ild_ar_shared_model <- update(
+  ild_same_day_model,
+  . ~ . +
+
+    # Same-gender dyads: mean and difference AR processes
+    ar1(0 + .is_female_x_female:factor(diaryday) | coupleID) +
+    ar1(0 + .member_contrast_female_x_female_arbitrary:factor(diaryday) |
+          coupleID) +
+    ar1(0 + .is_male_x_male:factor(diaryday) | coupleID) +
+    ar1(0 + .member_contrast_male_x_male_arbitrary:factor(diaryday) |
+          coupleID) +
+
+    # Female-male dyads: one AR process per role
+    ar1(0 + .is_female_x_male_female:factor(diaryday) | coupleID) +
+    ar1(0 + .is_female_x_male_male:factor(diaryday) | coupleID) +
+
+    # Female-male dyads: shared AR process of the couple
+    ar1(0 + I(.is_female_x_male_female + .is_female_x_male_male):
+          factor(diaryday) | coupleID)
+)
+```
+
+Then drop the shared couple process, and then all AR processes:
+
+```{r ild-ar-reduce, eval = has_glmmTMB}
+ild_ar_role_model <- update(
+  ild_ar_shared_model,
+  . ~ . - ar1(0 + I(.is_female_x_male_female + .is_female_x_male_male):
+                factor(diaryday) | coupleID)
+)
+
+dyadMLM::compare_nested_models(ild_ar_shared_model, ild_ar_role_model)
+dyadMLM::compare_nested_models(ild_ar_role_model, ild_same_day_model)
+```
+
+With unequally spaced occasions, replace each `ar1()` term with `ou()` and a
+numeric time, such as `ou(0 + .is_female_x_male_female:elapsed_time | coupleID)`
+(see [the APIM vignette](apim.html#unequal-spacing-ou)).
+
 ## References
 
 ::: {#refs}
