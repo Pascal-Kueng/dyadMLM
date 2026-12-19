@@ -32,11 +32,16 @@ and in the interactions, these role indicators let us estimate two models in
 one.
 
 ```{r distinguishable-alone, eval = FALSE}
-closeness ~ 0 +
-  # One intercept and one actor effect per role
-  .is_female + .is_male +
+closeness ~ 0 + # No global intercept
+
+  # One intercept per role
+  .is_female +
+  .is_male +
+
+  # One actor effect per role
   .is_female:.provided_support_gmc_actor +
   .is_male:.provided_support_gmc_actor +
+
   # Residual covariance: one variance per role and their covariance
   us(0 + .is_female + .is_male | coupleID)
 ```
@@ -46,10 +51,12 @@ This concept extends to multiple compositions.
 An exchangeable composition would usually be modelled on its own as:
 
 ```{r exchangeable-alone, eval = FALSE}
-closeness ~ 1 +
-  # One intercept and one actor effect for both members
+closeness ~ 1 + # One intercept
+
+  # One pooled actor effect for both members of the dyad
   .provided_support_gmc_actor +
-  # Residual covariance: shared and difference block
+
+  # One residual covariance, expressed as a shared and a difference block
   us(1 | coupleID) +
   us(0 + .member_contrast_arbitrary | coupleID)
 ```
@@ -58,9 +65,13 @@ To model it alongside other compositions, we replace the global `1` with the
 composition's indicator, and use its own member contrast:
 
 ```{r exchangeable-mixed, eval = FALSE}
-closeness ~ 0 +
-  .is_female_x_female +
+closeness ~ 0 + # No global intercept
+  .is_female_x_female + # Female-female intercept
+
+  # Pooled actor effect, active only in female-female dyads
   .is_female_x_female:.provided_support_gmc_actor +
+
+  # Female-female residual covariance: shared and difference block
   us(0 + .is_female_x_female | coupleID) +
   us(0 + .member_contrast_female_x_female_arbitrary | coupleID)
 ```
@@ -70,10 +81,17 @@ To model it alongside other compositions, we use the role indicators of that
 composition, which are 0 on all other rows:
 
 ```{r distinguishable-mixed, eval = FALSE}
-closeness ~ 0 +
-  .is_female_x_male_female + .is_female_x_male_male +
+closeness ~ 0 + # No global intercept
+
+  # One intercept per role, active only in female-male dyads
+  .is_female_x_male_female +
+  .is_female_x_male_male +
+
+  # One actor effect per role, active only in female-male dyads
   .is_female_x_male_female:.provided_support_gmc_actor +
   .is_female_x_male_male:.provided_support_gmc_actor +
+
+  # Female-male residual covariance: one variance per role and their covariance
   us(0 + .is_female_x_male_female + .is_female_x_male_male | coupleID)
 ```
 
@@ -136,7 +154,8 @@ covariance, written as a shared and a difference block.
 
 ```{r full-model, eval = has_glmmTMB}
 full_model <- glmmTMB::glmmTMB(
-  closeness ~ 0 +
+  closeness ~ 0 + # No global intercept
+
     # Female-female: intercept, actor and partner effect
     .is_female_x_female +
     .is_female_x_female:.provided_support_gmc_actor +
@@ -147,12 +166,13 @@ full_model <- glmmTMB::glmmTMB(
     .is_male_x_male:.provided_support_gmc_actor +
     .is_male_x_male:.provided_support_gmc_partner +
 
-    # Female-male: separate intercepts and effects for women and men
+    # Female-male: separate intercepts, actor and partner effects for women
+    # and men
     .is_female_x_male_female +
-    .is_female_x_male_female:.provided_support_gmc_actor +
-    .is_female_x_male_female:.provided_support_gmc_partner +
     .is_female_x_male_male +
+    .is_female_x_male_female:.provided_support_gmc_actor +
     .is_female_x_male_male:.provided_support_gmc_actor +
+    .is_female_x_male_female:.provided_support_gmc_partner +
     .is_female_x_male_male:.provided_support_gmc_partner +
 
     # Female-female residual covariance: shared and difference block
@@ -163,9 +183,10 @@ full_model <- glmmTMB::glmmTMB(
     us(0 + .is_male_x_male | coupleID) +
     us(0 + .member_contrast_male_x_male_arbitrary | coupleID) +
 
-    # Female-male residual covariance: one variance per role and a covariance
+    # Female-male residual covariance: one variance per role and their
+    # covariance
     us(0 + .is_female_x_male_female + .is_female_x_male_male | coupleID),
-  dispformula = ~ 0,
+  dispformula = ~ 0, # Residual variance is in the random part
   family = gaussian(),
   data = mixed_data
 )
@@ -188,28 +209,35 @@ two role indicators.
 
 ```{r fm-model, eval = has_glmmTMB}
 fm_exchangeable_model <- glmmTMB::glmmTMB(
-  closeness ~ 0 +
+  closeness ~ 0 + # No global intercept
+
+    # Female-female: intercept, actor and partner effect
     .is_female_x_female +
     .is_female_x_female:.provided_support_gmc_actor +
     .is_female_x_female:.provided_support_gmc_partner +
+
+    # Male-male: intercept, actor and partner effect
     .is_male_x_male +
     .is_male_x_male:.provided_support_gmc_actor +
     .is_male_x_male:.provided_support_gmc_partner +
 
-    # Female-male: one intercept and one set of effects for both roles
+    # Female-male: one intercept, actor and partner effect for both roles
     I(.is_female_x_male_female + .is_female_x_male_male) +
     I(.is_female_x_male_female + .is_female_x_male_male):.provided_support_gmc_actor +
     I(.is_female_x_male_female + .is_female_x_male_male):.provided_support_gmc_partner +
 
+    # Female-female residual covariance: shared and difference block
     us(0 + .is_female_x_female | coupleID) +
     us(0 + .member_contrast_female_x_female_arbitrary | coupleID) +
+
+    # Male-male residual covariance: shared and difference block
     us(0 + .is_male_x_male | coupleID) +
     us(0 + .member_contrast_male_x_male_arbitrary | coupleID) +
 
     # Female-male residual covariance: shared and difference block
     us(0 + I(.is_female_x_male_female + .is_female_x_male_male) | coupleID) +
     us(0 + .member_contrast_female_x_male_arbitrary | coupleID),
-  dispformula = ~ 0,
+  dispformula = ~ 0, # Residual variance is in the random part
   family = gaussian(),
   data = mixed_data
 )
@@ -230,24 +258,28 @@ order as the indicators in the shared block.
 
 ```{r same-gender-model, eval = has_glmmTMB}
 same_gender_model <- glmmTMB::glmmTMB(
-  closeness ~ 0 +
-    # Same-gender dyads: one intercept and one set of effects
+  closeness ~ 0 + # No global intercept
+
+    # Same-gender dyads: one intercept, actor and partner effect
     I(.is_female_x_female + .is_male_x_male) +
     I(.is_female_x_female + .is_male_x_male):.provided_support_gmc_actor +
     I(.is_female_x_female + .is_male_x_male):.provided_support_gmc_partner +
 
+    # Female-male: one intercept, actor and partner effect for both roles
     I(.is_female_x_male_female + .is_female_x_male_male) +
     I(.is_female_x_male_female + .is_female_x_male_male):.provided_support_gmc_actor +
     I(.is_female_x_male_female + .is_female_x_male_male):.provided_support_gmc_partner +
 
-    # Same-gender residual covariance: shared and difference block
+    # Same-gender residual covariance: shared and difference block, with the
+    # member contrasts added up in the same order as the indicators
     us(0 + I(.is_female_x_female + .is_male_x_male) | coupleID) +
     us(0 + I(.member_contrast_female_x_female_arbitrary +
              .member_contrast_male_x_male_arbitrary) | coupleID) +
 
+    # Female-male residual covariance: shared and difference block
     us(0 + I(.is_female_x_male_female + .is_female_x_male_male) | coupleID) +
     us(0 + .member_contrast_female_x_male_arbitrary | coupleID),
-  dispformula = ~ 0,
+  dispformula = ~ 0, # Residual variance is in the random part
   family = gaussian(),
   data = mixed_data
 )
@@ -263,7 +295,9 @@ on every row, so this is the ordinary exchangeable APIM.
 
 ```{r all-model, eval = has_glmmTMB}
 all_pooled_model <- glmmTMB::glmmTMB(
-  closeness ~ 0 +
+  closeness ~ 0 + # No global intercept
+
+    # All dyads: one intercept, actor and partner effect
     I(.is_female_x_female + .is_female_x_male_female +
       .is_female_x_male_male + .is_male_x_male) +
     I(.is_female_x_female + .is_female_x_male_female +
@@ -271,12 +305,13 @@ all_pooled_model <- glmmTMB::glmmTMB(
     I(.is_female_x_female + .is_female_x_male_female +
       .is_female_x_male_male + .is_male_x_male):.provided_support_gmc_partner +
 
+    # One residual covariance for all dyads: shared and difference block
     us(0 + I(.is_female_x_female + .is_female_x_male_female +
              .is_female_x_male_male + .is_male_x_male) | coupleID) +
     us(0 + I(.member_contrast_female_x_female_arbitrary +
              .member_contrast_female_x_male_arbitrary +
              .member_contrast_male_x_male_arbitrary) | coupleID),
-  dispformula = ~ 0,
+  dispformula = ~ 0, # Residual variance is in the random part
   family = gaussian(),
   data = mixed_data
 )
