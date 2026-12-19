@@ -7,6 +7,16 @@
   without preparing the data again
   ([#235](https://github.com/Pascal-Kueng/dyadMLM/issues/235)).
 
+* `recover_exchangeable_covariance()` now recognizes a shared block that adds
+  up the role indicators of a distinguishable composition, such as
+  `I(.is_female_x_male_female + .is_female_x_male_male)`. The composition can
+  then be fitted as exchangeable on the same prepared data, and
+  `compare_nested_models()` can test whether it is distinguishable.
+  Compositions can be pooled in the same way. The difference block adds up
+  their member contrasts, such as
+  `I(.member_contrast_female_x_female_arbitrary + .member_contrast_male_x_male_arbitrary)`,
+  and the shared block adds up their indicators.
+
 # dyadMLM 0.3.1
 
 * `recover_exchangeable_covariance()` now warns when a `glmmTMB` model also has

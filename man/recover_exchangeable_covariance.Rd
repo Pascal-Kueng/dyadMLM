@@ -25,13 +25,20 @@ Details), or \code{NULL} if the entire shared block was omitted when fitting;
 term or an equivalent selector, or \code{NULL} if the entire difference block
 was omitted;
 \item \code{difference_indicator}: the exact name of the difference-indicator
-column used in \code{difference_block}. It is required when \code{difference_block}
-selects a block and optional when \code{difference_block = NULL};
-\item \code{shared_indicator}: the exact shared composition-indicator column, coded
-1 on the rows of this composition and 0 elsewhere, needed only for
-composition-specific blocks in mixed-dyad models. It defaults to \code{"1"},
-meaning that every fitted row belongs to the pair and an ordinary
-intercept is the shared intercept coordinate.
+column used in \code{difference_block}, or the sum as R prints it, such as
+\code{I(c1 + c2)}, when the block adds up member contrasts. It is required
+when \code{difference_block} selects a block and optional when
+\code{difference_block = NULL};
+\item \code{shared_indicator}: needed when the shared block uses an indicator
+column instead of an intercept, as mixed-dyad models do for each
+composition. For \code{us(0 + .is_female_x_female | coupleID)}, it is
+\code{".is_female_x_female"}. This column is 1 on the rows of the
+composition and 0 elsewhere. If the shared block adds up indicator
+columns, give the sum with the columns in the order of the model
+formula and spaces around \code{+}, such as
+\code{"I(.is_female_x_male_female + .is_female_x_male_male)"}. The default
+\code{"1"} is for a shared block with an ordinary intercept, such as
+\code{us(1 | coupleID)}.
 }}
 
 \item{posterior}{For \code{brms} models, return posterior \code{"mean"} matrices
@@ -75,6 +82,24 @@ only:
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{result <- dyadMLM::recover_exchangeable_covariance(model)
 print(result)
+}\if{html}{\out{</div>}}
+
+To fit a distinguishable composition as exchangeable, for example to test
+whether it is distinguishable with \code{\link[=compare_nested_models]{compare_nested_models()}}, add up its role
+indicators in the shared block and use its member contrast (from
+\code{include_arbitrary_member_contrast = TRUE}) in the difference block. To pool
+compositions, add up their member contrasts in the difference block and
+their indicators in the shared block. Automatic matching recognizes these
+blocks when the shared sum follows the order of the contrasts, with the two
+role indicators in the order of the composition label. For another order,
+the error names the expected sum. These blocks match automatically:
+
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{us(0 + I(.is_female_x_male_female + .is_female_x_male_male) | coupleID) +
+  us(0 + .member_contrast_female_x_male_arbitrary | coupleID)
+
+us(0 + I(.is_female_x_female + .is_male_x_male) | coupleID) +
+  us(0 + I(.member_contrast_female_x_female_arbitrary +
+           .member_contrast_male_x_male_arbitrary) | coupleID)
 }\if{html}{\out{</div>}}
 
 Supply \code{block_pairings} when automatic matching is ambiguous or when a
@@ -127,7 +152,8 @@ Equivalent backend syntax is also recognized, such as
 \code{(1 + time | group)} and \code{us(1 + time | group)}, or
 \code{(0 + x || group)} and \code{diag(0 + x | group)}. A custom difference-indicator
 name is supplied literally. Difference slopes may be written in either
-interaction order or as a simple product inside \code{I()}.
+interaction order or as a simple product inside \code{I()}. For a sum, write
+slopes as \code{I(c1 + c2):time}.
 
 When a difference block is supplied and the fitted model frame retains the
 indicator columns, \code{difference_indicator} must assign \code{-1} and \code{+1} to the
