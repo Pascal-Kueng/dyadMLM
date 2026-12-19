@@ -255,23 +255,53 @@ test_that("other forms of sums and contrasts stop with an error", {
     )
   }
 
-  # A shared sum in another order is not found, and the error names the
-  # expected sum.
-  expect_error(
-    match_exchangeable_residual_blocks(list(
-      summed_test_block(paste0("I(", mm, " + ", ff, ")")),
-      summed_test_block(paste0("I(", contrast_ff, " + ", contrast_mm, ")"))
-    )),
-    paste0("uses `", pooled_shared, "`"),
-    fixed = TRUE
+})
+
+test_that("a shared sum matches in any order", {
+  ff <- ".is_female_x_female"
+  mm <- ".is_male_x_male"
+  contrast_ff <- ".member_contrast_female_x_female_arbitrary"
+  contrast_mm <- ".member_contrast_male_x_male_arbitrary"
+
+  # The pooled shared sum lists the compositions in the other order.
+  pooled_pairs <- match_exchangeable_residual_blocks(list(
+    summed_test_block(paste0("I(", mm, " + ", ff, ")")),
+    summed_test_block(paste0("I(", contrast_ff, " + ", contrast_mm, ")"))
+  ))
+  expect_identical(
+    pooled_pairs[[1L]]$shared_indicator,
+    paste0("I(", mm, " + ", ff, ")")
   )
-  expect_error(
-    match_exchangeable_residual_blocks(list(
-      summed_test_block("I(.is_female_x_male_male + .is_female_x_male_female)"),
-      summed_test_block(".member_contrast_female_x_male_arbitrary")
-    )),
-    "`I(.is_female_x_male_female + .is_female_x_male_male)`",
-    fixed = TRUE
+
+  # The role sum lists male before female.
+  role_sum <- "I(.is_female_x_male_male + .is_female_x_male_female)"
+  role_pairs <- match_exchangeable_residual_blocks(list(
+    summed_test_block(role_sum),
+    summed_test_block(".member_contrast_female_x_male_arbitrary")
+  ))
+  expect_identical(role_pairs[[1L]]$shared_indicator, role_sum)
+})
+
+test_that("a fitted role sum gives the same result in either order", {
+  skip_if_not_installed("glmmTMB")
+  data <- summed_test_data()
+  female_first <- summed_test_fit(
+    "I(.is_female_x_male_female + .is_female_x_male_male)",
+    data
+  )
+  male_first <- summed_test_fit(
+    "I(.is_female_x_male_male + .is_female_x_male_female)",
+    data
+  )
+
+  # Without a warning, the coding check found the sum in the model frame.
+  male_first_result <- expect_no_warning(
+    recover_exchangeable_covariance(male_first)
+  )
+  expect_equal(
+    lapply(male_first_result, `[[`, "varcov"),
+    lapply(recover_exchangeable_covariance(female_first), `[[`, "varcov"),
+    tolerance = 1e-6
   )
 })
 

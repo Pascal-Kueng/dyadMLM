@@ -56,18 +56,19 @@
 #'
 #' To fit a distinguishable composition as exchangeable, for example to test
 #' whether it is distinguishable with [compare_nested_models()], add up its role
-#' indicators in the shared block and use its member contrast in the
-#' difference block. To pool
-#' compositions, add up their member contrasts in the difference block and
-#' their indicators in the shared block. Automatic matching recognizes these
-#' blocks when the shared sum follows the order of the contrasts, with the two
-#' role indicators in the order of the composition label. For another order,
-#' the error names the expected sum. These blocks match automatically:
+#' indicators in the shared block and use its member contrast in the difference
+#' block:
 #'
 #' ```r
 #' us(0 + I(.is_female_x_male_female + .is_female_x_male_male) | coupleID) +
 #'   us(0 + .member_contrast_female_x_male_arbitrary | coupleID)
+#' ```
 #'
+#' To pool compositions, add up their indicators in the shared block and their
+#' member contrasts in the difference block. The order of the terms in a sum
+#' does not matter:
+#'
+#' ```r
 #' us(0 + I(.is_female_x_female + .is_male_x_male) | coupleID) +
 #'   us(0 + I(.member_contrast_female_x_female_arbitrary +
 #'            .member_contrast_male_x_male_arbitrary) | coupleID)
@@ -688,9 +689,7 @@ split_exchangeable_interaction <- function(coefficient) {
 # Find the shared indicators to try for a difference indicator, in order.
 # prepare_dyad_data() makes a composition indicator, such as .is_female_x_male,
 # only for an exchangeable composition. A distinguishable composition has only
-# its two role indicators, so its shared block adds them up, in the order of
-# the composition label. Matching compares names, so a pooled difference
-# indicator such as I(c1 + c2) gives sums in the order of its contrasts.
+# its two role indicators, so its shared block adds them up.
 find_shared_indicators_to_try <- function(
   difference_indicator,
   contrast_prefix,
@@ -764,6 +763,28 @@ format_indicator_sum <- function(columns) {
     return(columns)
   }
   return(paste0("I(", paste(columns, collapse = " + "), ")"))
+}
+
+# Spell a sum as the model does, so that I(b + a) in the model matches I(a + b).
+# Matching compares names, and the model frame names a column as it was
+# written in the formula.
+spell_sum_as_in_model <- function(indicator_sum, blocks) {
+  if (!startsWith(indicator_sum, "I(")) {
+    return(indicator_sum)
+  }
+  columns <- parse_exchangeable_coefficient(indicator_sum)$variables
+  for (block in blocks) {
+    for (part in split_exchangeable_terms(block$coefficients)) {
+      part_columns <- parse_exchangeable_coefficient(part)$variables
+      is_same_sum <- startsWith(part, "I(") &&
+        identical(part, format_indicator_sum(part_columns)) &&
+        identical(sort(part_columns), sort(columns))
+      if (is_same_sum) {
+        return(part)
+      }
+    }
+  }
+  return(indicator_sum)
 }
 
 # TRUE for one generated member contrast, or for a sum of them as R prints it,
@@ -1463,6 +1484,12 @@ match_exchangeable_residual_blocks <- function(
         qualified_member_contrast_prefix,
         qualified_composition_indicator_pattern
       )
+      for (i in seq_along(shared_indicators)) {
+        shared_indicators[[i]] <- spell_sum_as_in_model(
+          shared_indicators[[i]],
+          blocks
+        )
+      }
     }
     if (length(difference_indicators) == 1L) {
       shared_indicators <- c(shared_indicators, "1")
