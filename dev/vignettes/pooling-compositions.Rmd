@@ -21,10 +21,9 @@ tests which parameters they can share. It assumes you know the
 ## One model for several compositions
 
 In a regular model, the intercept is a hidden column with the value `1` for
-every person in the dataset. An
-actor effect `x` can be written as `1:x`, which reduces to `x` because the 1 is
-constant across rows. A random intercept `(1 | coupleID)` uses the same
-column.
+every person in the dataset. An actor effect `x` can be written as `1:x`,
+which reduces to `x` because the 1 is constant across rows. A random intercept
+`(1 | coupleID)` uses the same column.
 
 In a dual-intercept model such as the distinguishable APIM, we remove that
 global column by writing `0 + ...`. We then add a column that is 1 for the
