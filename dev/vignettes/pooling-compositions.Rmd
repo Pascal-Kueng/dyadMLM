@@ -489,6 +489,10 @@ dyadMLM::compare_nested_models(ild_ar_shared_model, ild_ar_role_model)
 dyadMLM::compare_nested_models(ild_ar_role_model, ild_same_day_model)
 ```
 
+Here, the shared couple process adds nothing (p = 0.19), but the AR processes
+improve the fit clearly (p < 0.001). The data were simulated with one AR process
+per person and none for the couple.
+
 With unequally spaced occasions, replace each `ar1()` term with `ou()` and a
 numeric time, such as `ou(0 + .is_female_x_male_female:elapsed_time | coupleID)`
 (see [the APIM vignette](apim.html#unequal-spacing-ou)).
