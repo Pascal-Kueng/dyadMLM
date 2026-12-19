@@ -20,9 +20,19 @@ tests which parameters they can share. It assumes you know the
 
 ## One model for several compositions
 
-Every model formula contains a hidden column of ones. The intercept is `1`,
-and an actor effect `x` is really `1:x`. A random intercept `(1 | coupleID)`
-uses the same column.
+Every model formula contains a hidden column of ones. The intercept is
+basically a column with the value `1` for every person in the dataset. An
+actor effect `x` can be written as `1:x`, which reduces to `x` because the 1 is
+constant across rows. A random intercept `(1 | coupleID)` uses the same
+column.
+
+In a dual-intercept model such as the distinguishable APIM, we remove that
+global column by writing `0 + ...`. We then add a column that is 1 for the
+first role and 0 for the other role, and vice versa. Used for the intercepts
+and in the interactions, these role indicators let us estimate two models in
+one.
+
+This concept extends to multiple compositions.
 
 To fit several compositions in one model, replace that `1` with an indicator
 that is 1 only on the rows of one composition, and 0 elsewhere. Each term then
