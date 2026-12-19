@@ -33,23 +33,68 @@ one.
 
 This concept extends to multiple compositions.
 
-To fit several compositions in one model, replace that `1` with an indicator
-that is 1 only on the rows of one composition, and 0 elsewhere. Each term then
-acts only within its composition:
+An exchangeable composition would usually be modelled on its own as:
 
-| Ordinary APIM | Female-female dyads only |
-|:--|:--|
-| `1` | `.is_female_x_female` |
-| `1:x` | `.is_female_x_female:x` |
-| `us(1 | coupleID)` | `us(0 + .is_female_x_female | coupleID)` |
-| `us(0 + .member_contrast_arbitrary | coupleID)` | `us(0 + .member_contrast_female_x_female_arbitrary | coupleID)` |
+```{r exchangeable-alone, eval = FALSE}
+closeness ~ 1 +
+  # One intercept and one actor effect for both members
+  .provided_support_gmc_actor +
+  # Residual covariance: shared and difference block
+  us(1 | coupleID) +
+  us(0 + .member_contrast_arbitrary | coupleID)
+```
 
-Each composition's member contrast is already 0 outside that composition, so
-the difference block only needs the right contrast column. A distinguishable
-composition gets one indicator per role, such as `.is_female_x_male_female`
-and `.is_female_x_male_male`. Each person has exactly one active indicator, so
-the model separates into one APIM per composition. Covariances across compositions are not estimated, because each
-dyad belongs to only one composition.
+To model it alongside other compositions, we replace the global `1` with the
+composition's indicator, and use its own member contrast:
+
+```{r exchangeable-mixed, eval = FALSE}
+closeness ~ 0 +
+  .is_female_x_female +
+  .is_female_x_female:.provided_support_gmc_actor +
+  us(0 + .is_female_x_female | coupleID) +
+  us(0 + .member_contrast_female_x_female_arbitrary | coupleID)
+```
+
+A distinguishable composition would usually be modelled on its own as:
+
+```{r distinguishable-alone, eval = FALSE}
+closeness ~ 0 +
+  # One intercept and one actor effect per role
+  .is_female + .is_male +
+  .is_female:.provided_support_gmc_actor +
+  .is_male:.provided_support_gmc_actor +
+  # Residual covariance: one variance per role and their covariance
+  us(0 + .is_female + .is_male | coupleID)
+```
+
+To model it alongside other compositions, we use the role indicators of that
+composition, which are 0 on all other rows:
+
+```{r distinguishable-mixed, eval = FALSE}
+closeness ~ 0 +
+  .is_female_x_male_female + .is_female_x_male_male +
+  .is_female_x_male_female:.provided_support_gmc_actor +
+  .is_female_x_male_male:.provided_support_gmc_actor +
+  us(0 + .is_female_x_male_female + .is_female_x_male_male | coupleID)
+```
+
+The same terms side by side:
+
+| | One composition | Several compositions |
+|:--|:--|:--|
+| **Exchangeable (female-female)** | | |
+| Intercept | `1` | `.is_female_x_female` |
+| Actor effect | `x` | `.is_female_x_female:x` |
+| Shared block | `us(1 | coupleID)` | `us(0 + .is_female_x_female | coupleID)` |
+| Difference block | `us(0 + .member_contrast_arbitrary | coupleID)` | `us(0 + .member_contrast_female_x_female_arbitrary | coupleID)` |
+| **Distinguishable (female-male)** | | |
+| Intercepts | `.is_female + .is_male` | `.is_female_x_male_female + .is_female_x_male_male` |
+| Actor effects | `.is_female:x + .is_male:x` | `.is_female_x_male_female:x + .is_female_x_male_male:x` |
+| Residual covariance | `us(0 + .is_female + .is_male | coupleID)` | `us(0 + .is_female_x_male_female + .is_female_x_male_male | coupleID)` |
+
+Each person has exactly one active indicator, so the model separates into one
+APIM per composition. Covariances across compositions are not estimated,
+because each dyad belongs to only one composition.
 
 Exchangeable compositions use the shared and difference blocks of
 @delrosarioPracticalGuideSpecifying2025. The approach adapts multiple-group
