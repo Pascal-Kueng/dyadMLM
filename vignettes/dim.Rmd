@@ -141,7 +141,6 @@ separate two associations:
 The dyad mean varies between dyads, whereas member deviations vary within a
 dyad. Accordingly, the upper path is the between-dyad effect and the lower path
 is the within-dyad effect.
-Both are averages over dyads and do not describe one particular couple.
 Switching members reverses both deviations and therefore leaves the pooled
 $b_{\mathrm{dev}}$ unchanged.
 
@@ -267,11 +266,9 @@ interpreted in units of the outcome, here closeness:
   about 0.42 points above and below the couple's predicted mean, respectively,
   so they are expected to differ by 0.84 points in closeness.
 
-A cause that is not in the model and affects both partners in the same way
-changes only the between-dyad estimate. One that pushes the partners in opposite
-directions changes only the within-dyad estimate. One that is specific to a
-member can change both. Measurement error in the predictor weakens both, and the
-within-dyad estimate more when partners are similar on the predictor.
+The within-dyad effect compares partners in the same dyad, so a cause that is
+not in the model and affects both partners equally cannot produce it. It can
+still bias the between-dyad effect.
 
 The within-dyad effect is about which partner is higher. It does not test
 whether similar partners have higher or lower outcomes.
