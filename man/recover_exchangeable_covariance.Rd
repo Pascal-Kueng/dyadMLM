@@ -86,8 +86,8 @@ print(result)
 
 To fit a distinguishable composition as exchangeable, for example to test
 whether it is distinguishable with \code{\link[=compare_nested_models]{compare_nested_models()}}, add up its role
-indicators in the shared block and use its member contrast (from
-\code{include_arbitrary_member_contrast = TRUE}) in the difference block. To pool
+indicators in the shared block and use its member contrast in the
+difference block. To pool
 compositions, add up their member contrasts in the difference block and
 their indicators in the shared block. Automatic matching recognizes these
 blocks when the shared sum follows the order of the contrasts, with the two
