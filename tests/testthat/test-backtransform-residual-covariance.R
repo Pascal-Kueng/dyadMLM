@@ -273,6 +273,7 @@ test_that("literal idiff products match in glmmTMB and brms", {
 
     expect_equal(supplied$shared_block_index, 1L)
     expect_equal(supplied$difference_block_index, 2L)
+    expect_identical(supplied$difference_term_indices, 1:2)
     expect_equal(supplied$underlying_terms, c("(Intercept)", "day"))
   }
 })

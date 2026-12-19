@@ -1311,22 +1311,20 @@ build_exchangeable_pair <- function(
   ))
 }
 
+# Find the shared blocks, among `shared_block_indices`, that use
+# `shared_indicator` and have the same group and terms as the difference block.
 find_exchangeable_shared_candidates <- function(
   blocks,
   difference_block_index,
   difference_terms,
   shared_indicator,
-  excluded_difference_indices = integer()
+  shared_block_indices
 ) {
   shared_candidate_indices <- integer()
   difference_group <- blocks[[difference_block_index]]$group
 
-  for (i in seq_along(blocks)) {
-    if (
-      i == difference_block_index ||
-        i %in% excluded_difference_indices ||
-        !identical(blocks[[i]]$group, difference_group)
-    ) {
+  for (i in shared_block_indices) {
+    if (!identical(blocks[[i]]$group, difference_group)) {
       next
     }
 
@@ -1344,8 +1342,8 @@ find_exchangeable_shared_candidates <- function(
   return(shared_candidate_indices)
 }
 
-# Match every difference block, one that uses a generated member contrast, to
-# exactly one shared block with the same group and underlying terms.
+# Match every difference block (a block that uses a generated member contrast)
+# to exactly one shared block with the same group and underlying terms.
 match_exchangeable_residual_blocks <- function(
   blocks,
   model_frame = NULL,
@@ -1361,6 +1359,7 @@ match_exchangeable_residual_blocks <- function(
     )
   }
   difference_block_indices <- which(!is.na(difference_indicators))
+  shared_block_indices <- which(is.na(difference_indicators))
   if (length(difference_block_indices) == 0L) {
     stop(
       "No supported `.member_contrast_arbitrary` ",
@@ -1377,7 +1376,8 @@ match_exchangeable_residual_blocks <- function(
     difference_indicators[difference_block_indices]
   )) == 1L
 
-  # Derive both naming forms from the same specifications used for display.
+  # Names of the generated columns, used in step 2. Derive both naming forms
+  # from the same specifications used for display.
   column_specs <- generated_column_spec_lookup()
   short_member_contrast_name <- column_specs$short_column_pattern[
     column_specs$model_family == "composition" &
@@ -1404,6 +1404,7 @@ match_exchangeable_residual_blocks <- function(
 
   # 2. Match each difference block on its own, in the fitted order.
   matched_pairs <- list()
+  used_shared_indices <- integer()
   for (difference_block_index in difference_block_indices) {
     idiff <- difference_indicators[[difference_block_index]]
     difference_block <- blocks[[difference_block_index]]
@@ -1450,7 +1451,7 @@ match_exchangeable_residual_blocks <- function(
         difference_block_index,
         difference_terms,
         selected_shared_indicator,
-        excluded_difference_indices = difference_block_indices
+        shared_block_indices
       )
       if (length(shared_candidate_indices) > 0L) {
         break
@@ -1494,14 +1495,11 @@ match_exchangeable_residual_blocks <- function(
       group_name = if (is.null(group_ids)) NULL else group
     )
     matched_pairs[[length(matched_pairs) + 1L]] <- pair
+    used_shared_indices <- c(used_shared_indices, pair$shared_block_index)
   }
 
   # 3. Ensure no shared block was assigned to more than one difference block.
-  shared_block_indices <- integer()
-  for (pair in matched_pairs) {
-    shared_block_indices <- c(shared_block_indices, pair$shared_block_index)
-  }
-  if (anyDuplicated(shared_block_indices)) {
+  if (anyDuplicated(used_shared_indices)) {
     stop(
       "A shared block matched more than one difference block. Supply `block_pairings` ",
       "explicitly so that each shared block is assigned only once.",
