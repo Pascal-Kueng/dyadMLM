@@ -25,7 +25,7 @@ These models use `glmmTMB`. With members coded 1 and 2 in every dyad,
 ## One model for several compositions
 
 In a regular model, the intercept is a hidden column with the value `1` for
-every person in the dataset. An actor effect `x` can be written as `1:x`,
+every person in the dataset. An actor effect `x` is `x` times this column,
 which reduces to `x` because the 1 is constant across rows. A random intercept
 `(1 | coupleID)` uses the same column.
 
@@ -283,15 +283,17 @@ fm_exchangeable_model <- glmmTMB::glmmTMB(
 dyadMLM::recover_exchangeable_covariance(fm_exchangeable_model)
 ```
 
-The female-male variance is larger than either role's variance in the full
-model, and the covariance is close to zero. Women score higher than men in
+The female-male variance (1.19) is larger than either role's variance in the
+full model (0.89 and 0.83), and the partner correlation is close to zero
+(-0.04, against 0.30). Women score higher than men in
 these data. Once both roles share one intercept, that difference moves into
 the residuals and lowers the covariance.
 
 ## Pool the same-gender compositions
 
-Female-female and male-male dyads now share their effects and their residual
-covariance. The shared block adds up their indicators, and the difference
+Female-female and male-male dyads now share their intercept, effects and
+residual covariance. Female-male dyads stay exchangeable, as in the previous
+step. The shared block adds up the same-gender indicators, and the difference
 block their member contrasts.
 
 ```{r same-gender-model, eval = has_glmmTMB}
@@ -324,11 +326,20 @@ same_gender_model <- glmmTMB::glmmTMB(
 dyadMLM::recover_exchangeable_covariance(same_gender_model)
 ```
 
+The pooled variance and partner correlation (1.15 and 0.46) are larger than in
+either composition before (0.91 and 0.85, and 0.28 and 0.34). At average
+support, predicted closeness is higher for female-female than for male-male
+dyads (5.43 against 4.30). With one shared intercept, that difference moves
+into the shared block, which raises both
+partners' variance and their covariance.
+
 ## Pool all compositions
 
 The pooled indicator now adds up all four indicators, and the difference block
 all three member contrasts. The shared indicator is 1 and the contrast is ±1
-on every row, so this is the ordinary exchangeable APIM.
+on every row, so this is the ordinary exchangeable APIM. It is the same model
+as using `1` for the intercept and the shared block and writing the actor and
+partner predictors directly.
 
 ```{r all-model, eval = has_glmmTMB}
 all_pooled_model <- glmmTMB::glmmTMB(
@@ -448,6 +459,10 @@ print(ild_data, n = 4)
 
 ### Same-day covariance
 
+To keep the model short, it has only intercepts and within-person actor
+effects. Add partner effects, between-person effects and a time trend as in the
+[APIM vignette](apim.html#intensive-longitudinal-apims).
+
 ```{r ild-same-day, eval = has_glmmTMB}
 ild_same_day_model <- glmmTMB::glmmTMB(
   closeness ~ 0 + # No global intercept
@@ -490,6 +505,10 @@ ild_same_day_model <- glmmTMB::glmmTMB(
 
 dyadMLM::recover_exchangeable_covariance(ild_same_day_model)
 ```
+
+`recover_exchangeable_covariance()` returns the exchangeable pairs. The
+female-male blocks are already on the member scale, so read them from
+`summary(ild_same_day_model)`.
 
 To add random actor slopes, include the slope in every stable block of a
 composition. For example, replace the stable blocks with:
@@ -632,6 +651,23 @@ time column made with `glmmTMB::numFactor()`, such as
 [the APIM vignette](apim.html#unequal-spacing-ou)). `ou()` correlations cannot
 be negative. A difference process with `ou()` therefore cannot show a latent
 partner carryover larger than the own carryover.
+
+## Summary
+
+Composition indicators split one model into one APIM per composition, each
+with its own effects and residual covariance. Summed indicators in `I()` pool
+selected compositions in the fixed part, the random part or both, and the same
+indicators work for same-day blocks and AR(1) processes in diary data.
+`compare_nested_models()` tests each nested pooling step,
+`marginaleffects::hypotheses()` compares single fixed effects, and
+`recover_exchangeable_covariance()` puts the shared and difference blocks back
+on the member scale.
+
+It is often useful to begin with separate composition-specific models or
+simpler covariance structures. Combine them when an equality constraint or a
+comparison of effects across compositions is part of the research question, and
+add further random effects only when the data support the additional
+complexity.
 
 ## References
 
