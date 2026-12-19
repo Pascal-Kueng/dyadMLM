@@ -665,8 +665,8 @@ block_contains_indicator <- function(block, indicator) {
   return(FALSE)
 }
 
-# The columns of a sum in parsed code, such as a + b, I(a + b) or (a + b) + c.
-# NULL for anything else.
+# The columns of a symbol or a sum in parsed code, ignoring I() and grouping
+# brackets: c("a", "b", "c") for (a + b) + c. NULL for anything else.
 sum_leaves <- function(x) {
   if (is.symbol(x)) {
     return(as.character(x))

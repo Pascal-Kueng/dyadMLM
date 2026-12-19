@@ -15,7 +15,8 @@
   Compositions can be pooled in the same way. The difference block adds up
   their member contrasts, such as
   `I(.member_contrast_female_x_female_arbitrary + .member_contrast_male_x_male_arbitrary)`,
-  and the shared block adds up their indicators.
+  and the shared block adds up their indicators. The terms of a sum can come
+  in any order.
 
 # dyadMLM 0.3.1
 
