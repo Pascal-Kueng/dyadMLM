@@ -339,10 +339,10 @@ test_that("a supplied sum may be written in any order", {
   in_order <- "I(.is_female_x_male_female + .is_female_x_male_male)"
   reversed <- "I(.is_female_x_male_male + .is_female_x_male_female)"
   contrast <- ".member_contrast_female_x_male_arbitrary"
-  blocks <- list(summed_test_block(reversed), summed_test_block(contrast))
+  blocks <- list(summed_test_block(in_order), summed_test_block(contrast))
 
   pairs <- match_supplied_exchangeable_residual_blocks(blocks, list(
-    shared_block = reversed,
+    shared_block = in_order,
     shared_indicator = reversed,
     difference_block = contrast,
     difference_indicator = contrast
@@ -379,12 +379,39 @@ test_that("a supplied sum may be written in any order", {
 
   # A name on the indicator is dropped.
   named_pairs <- match_supplied_exchangeable_residual_blocks(blocks, list(
-    shared_block = reversed,
+    shared_block = in_order,
     shared_indicator = c(fm = reversed),
     difference_block = contrast,
     difference_indicator = contrast
   ))
   expect_equal(named_pairs[[1L]]$shared_block_index, 1L)
+})
+
+test_that("a sum is found inside other terms, and only a sum", {
+  contains <- function(coefficient) {
+    block_contains_indicator(summed_test_block(coefficient), "I(a + b)")
+  }
+  expect_true(contains("I(b + a):time"))
+  expect_true(contains("I((b + a) * time)"))
+  expect_false(contains("I(a - b)"))
+  expect_false(contains("I(a + b + c)"))
+
+  # An empty argument, as in m[, 1], is skipped.
+  expect_false(contains("m[, 1]"))
+
+  # So a fitted difference block with the sum in a product cannot be omitted.
+  expect_error(
+    match_supplied_exchangeable_residual_blocks(
+      list(summed_test_block("time"), summed_test_block("I((b + a) * time)")),
+      list(
+        shared_block = "time",
+        difference_block = NULL,
+        difference_indicator = "I(a + b)"
+      )
+    ),
+    "but a compatible fitted block exists",
+    fixed = TRUE
+  )
 })
 
 test_that("a difference in a slope does not count as the shared sum", {
@@ -429,9 +456,8 @@ test_that("a fitted role sum gives the same result in either order", {
   supplied_result <- expect_no_warning(recover_exchangeable_covariance(
     male_first,
     block_pairings = list(
-      shared_block = paste(
-        "0 + I(.is_female_x_male_male + .is_female_x_male_female) | coupleID"
-      ),
+      shared_block =
+        "0 + I(.is_female_x_male_male + .is_female_x_male_female) | coupleID",
       shared_indicator = "I(.is_female_x_male_male + .is_female_x_male_female)",
       difference_block = "0 + .member_contrast_female_x_male_arbitrary | coupleID",
       difference_indicator = ".member_contrast_female_x_male_arbitrary"
@@ -574,4 +600,31 @@ test_that("a sum of role indicators is matched in brms", {
     fixed = TRUE
   )
   expect_equal(unname(result[[1L]]$varcov), matrix(c(1.5, 0.5, 0.5, 1.5), 2))
+})
+
+test_that("a slope on a reversed sum keeps its singular-fit warning", {
+  skip_if_not_installed("glmmTMB")
+  set.seed(170)
+  data <- data.frame(outcome = stats::rnorm(50), x = stats::rnorm(50), z = 1)
+  model <- glmmTMB::glmmTMB(outcome ~ I(z + x), data = data)
+
+  # recover_exchangeable_covariance() sorts the sum in the frame's names.
+  frame <- stats::model.frame(model)
+  names(frame) <- vapply(names(frame), sort_indicator_sum, character(1L))
+  sdcor <- diag(0.001 * stats::sd(data$outcome), 2L)
+  pair <- list(
+    underlying_terms = "I(x + z)",
+    shared_term_indices = 1L,
+    difference_term_indices = 1L
+  )
+  expect_warning(
+    warn_about_singular_fit(
+      model,
+      list(pair_1 = list(sdcor = sdcor)),
+      list(pair),
+      frame
+    ),
+    "`I(x + z)` in `pair_1`: the SD is practically zero",
+    fixed = TRUE
+  )
 })

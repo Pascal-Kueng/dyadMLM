@@ -650,33 +650,55 @@ parse_exchangeable_coefficient <- function(coefficient) {
 
 # Check whether an indicator occurs anywhere in a random-effect block.
 block_contains_indicator <- function(block, indicator) {
-  # A sum such as I(a + b) is not a variable, so look for it in every part of
-  # each coefficient, in any order. I(a - b) does not contain it.
-  contains_sum <- function(x) {
-    if (!is.call(x)) {
-      return(FALSE)
-    }
-    if (identical(sort_indicator_sum(deparse1(x)), indicator)) {
+  sum_of <- sort(sum_columns(indicator), method = "radix")
+  for (coefficient in block$coefficients) {
+    expression <- tryCatch(str2lang(coefficient), error = function(e) NULL)
+    if (indicator %in% all.vars(expression)) {
       return(TRUE)
     }
-    for (argument in as.list(x)[-1L]) {
-      if (contains_sum(argument)) {
-        return(TRUE)
-      }
+    # A sum such as I(a + b) is not a variable, so look for it in the parts of
+    # the coefficient, in any order.
+    if (length(sum_of) > 1L && contains_sum(expression, sum_of)) {
+      return(TRUE)
     }
+  }
+  return(FALSE)
+}
+
+# The columns of a sum such as a + b or I(a + b), or NULL for anything else.
+sum_leaves <- function(x) {
+  if (is.symbol(x)) {
+    return(as.character(x))
+  }
+  is_I <- is.call(x) && identical(x[[1L]], as.name("I")) && length(x) == 2L
+  if (is_I) {
+    return(sum_leaves(x[[2L]]))
+  }
+  is_plus <- is.call(x) && identical(x[[1L]], as.name("+")) && length(x) == 3L
+  if (is_plus) {
+    left <- sum_leaves(x[[2L]])
+    right <- sum_leaves(x[[3L]])
+    if (!is.null(left) && !is.null(right)) {
+      return(c(left, right))
+    }
+  }
+  return(NULL)
+}
+
+# TRUE when an expression has a sum of exactly these sorted columns in it.
+# A larger sum such as a + b + c does not contain a + b, and a - b is no sum.
+contains_sum <- function(x, columns) {
+  leaves <- sum_leaves(x)
+  if (length(leaves) > 1L) {
+    return(identical(sort(leaves, method = "radix"), columns))
+  }
+  if (!is.call(x)) {
     return(FALSE)
   }
-
-  for (coefficient in block$coefficients) {
-    parsed_coefficient <- parse_exchangeable_coefficient(coefficient)
-    if (indicator %in% parsed_coefficient$variables) {
-      return(TRUE)
-    }
-    parsed_expression <- tryCatch(
-      str2lang(coefficient),
-      error = function(e) NULL
-    )
-    if (contains_sum(parsed_expression)) {
+  # Go through the arguments by position, because one can be empty, as in
+  # m[, 1].
+  for (i in seq_along(x)[-1L]) {
+    if (is.call(x[[i]]) && contains_sum(x[[i]], columns)) {
       return(TRUE)
     }
   }
@@ -997,8 +1019,8 @@ validate_exchangeable_coding <- function(
 
   # 2. Obtain the difference values. The fitted frame may not retain the source
   # column, so warn when validation is impossible. Wholly omitted difference
-  # blocks never call this validator.
-  # recover_exchangeable_covariance() sorts the sums in the frame's names.
+  # blocks never call this validator. recover_exchangeable_covariance() has
+  # sorted the sums in the frame's names, as matching writes them.
   if (!idiff %in% names(model_frame)) {
     warning(
       pair_context, "`", idiff,
@@ -1798,6 +1820,7 @@ normalize_supplied_exchangeable_pairs <- function(block_pairings) {
       }
       pair[[field]] <- sort_indicator_sum(indicator)
     }
+
     if (identical(pair$difference_indicator, "1")) {
       stop(
         pair_field_reference(pair_label, "difference_indicator"),
