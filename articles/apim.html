@@ -177,6 +177,10 @@ shown) is then block-diagonal:</p>
 <p>This structure is estimated with an unstructured random-effects block
 such as <code>us(0 + .is_female + .is_male | coupleID)</code> and
 <code>dispformula = ~ 0</code>.</p>
+<p>The residual correlation is the correlation between the two partners’
+outcomes that the fixed effects do not explain. It can come from shared
+causes that are not in the model or from partners influencing each
+other, and the model cannot tell these apart.</p>
 </div>
 <div class="section level4">
 <h4 id="fitting-the-distinguishable-apim-with-glmmtmb">Fitting the distinguishable APIM with glmmTMB<a class="anchor" aria-label="anchor" href="#fitting-the-distinguishable-apim-with-glmmtmb"></a>
@@ -322,6 +326,18 @@ effects, residual standard deviations, and the residual correlation are
 extracted from the fitted model.
 </p>
 </div>
+<p>The actor effect is the expected difference in a member’s closeness
+for a one-point difference in their own provided support, when the
+partner’s support is the same. The partner effect is the expected
+difference for a one-point difference in the partner’s support, when the
+member’s own support is the same. “Effect” is the usual name for these
+coefficients. They are associations, averaged over dyads, and do not
+describe one particular couple.</p>
+<p>In a non-experimental design, a partner effect does not by itself
+show that partners influence each other. Unmodelled shared causes or
+measurement error in a predictor on which partners are similar can also
+produce one, and a partner effect near zero does not rule out influence
+<span class="citation">(Kenny et al. 2006)</span>.</p>
 </div>
 </div>
 <div class="section level3">
@@ -330,7 +346,7 @@ extracted from the fitted model.
 <p>Conceptually, the exchangeable APIM constrains several of the effects
 to be equal:</p>
 <div class="figure">
-<img src="apim_files/figure-html/exchangeable-apim-diagram-1.svg" class="r-plt" alt="Path diagram for an exchangeable cross-sectional APIM with grand-mean-centered predictors. Both outcomes have the same intercept. Each member's predictor has the same actor effect on their own outcome and the same partner effect on the other member's outcome. The two outcome residuals have equal variances and covary." width="100%"><p class="caption">
+<img src="apim_files/figure-html/exchangeable-apim-diagram-1.svg" class="r-plt" alt="Path diagram for an exchangeable cross-sectional APIM with grand-mean-centered predictors. Both outcomes have the same intercept. Each member's predictor has the same actor path to their own outcome and the same partner path to the other member's outcome. The two outcome residuals have equal variances and covary." width="100%"><p class="caption">
 Conceptual cross-sectional APIM for exchangeable dyads, with both
 predictors centered using one pooled grand mean. The two members share
 one intercept, one actor effect, and one partner effect. Their outcome
@@ -626,7 +642,7 @@ gender differences, at least in mean closeness.</p>
 (<code>0 + .is_female + .is_male</code> instead of <code>1</code>) makes
 the actor estimate smaller and the partner estimate larger. Women
 provide slightly more support than men here, so the omitted gender
-difference in mean closeness had shifted both effects. Rechecking this
+difference in mean closeness had shifted both estimates. Rechecking this
 model (not shown) flags only men’s PIT quartiles across predicted
 outcomes. The distinguishable APIM, which also lets actor and partner
 effects and residual variances differ by gender, shows no flags. The <a href="https://pascal-kueng.github.io/dyadMLM/articles/distribution-checks.html">simulation
@@ -810,15 +826,16 @@ so the concurrent and persistent components are visible together.</p>
 <span><span class="co">#&gt; Conditional model:</span></span>
 <span><span class="co">#&gt;  Groups            Name                         Std.Dev. Corr        </span></span>
 <span><span class="co">#&gt;  coupleID          .is_female                   0.88813              </span></span>
-<span><span class="co">#&gt;                    .is_male                     0.83006  0.334       </span></span>
-<span><span class="co">#&gt;  coupleID.diaryday .is_female                   0.83203              </span></span>
+<span><span class="co">#&gt;                    .is_male                     0.83007  0.334       </span></span>
+<span><span class="co">#&gt;  coupleID.diaryday .is_female                   0.83204              </span></span>
 <span><span class="co">#&gt;                    .is_male                     0.81486  0.253       </span></span>
 <span><span class="co">#&gt;  coupleID.1        .is_female:factor(diaryday)0 0.49445  0.592 (ar1) </span></span>
 <span><span class="co">#&gt;  coupleID.2        .is_male:factor(diaryday)0   0.57570  0.658 (ar1)</span></span></code></pre></div>
 <p>The two AR standard deviations and correlations describe each role’s
 persistent component. They are not correlations of the complete residual
-and do not represent partner influence. The dyad-day block continues to
-describe the remaining same-day variances and partner covariance.</p>
+and do not describe dependence between partners. The dyad-day block
+continues to describe the remaining same-day variances and partner
+covariance.</p>
 </div>
 <div class="section level5">
 <h5 id="unequal-spacing-ou">Unequally spaced occasions<a class="anchor" aria-label="anchor" href="#unequal-spacing-ou"></a>
@@ -1053,7 +1070,7 @@ term grouped by the member nested within the dyad:</p>
 <span><span class="co">#&gt;  coupleID            (Intercept)                0.71486             </span></span>
 <span><span class="co">#&gt;  coupleID.1          .member_contrast_arbitrary 0.52485             </span></span>
 <span><span class="co">#&gt;  coupleID.diaryday   (Intercept)                0.67201             </span></span>
-<span><span class="co">#&gt;  coupleID.diaryday.1 .member_contrast_arbitrary 0.49488             </span></span>
+<span><span class="co">#&gt;  coupleID.diaryday.1 .member_contrast_arbitrary 0.49489             </span></span>
 <span><span class="co">#&gt;  coupleID.personID   factor(diaryday)0          0.55221  0.598 (ar1)</span></span></code></pre></div>
 <p>The pooled AR parameters describe the persistent within-member
 component. The dyad-day blocks continue to describe same-day partner
@@ -1124,19 +1141,22 @@ unrelated, so the covariance stays the same:</p>
 <span><span class="va">whole_same_day</span> <span class="op">&lt;-</span> <span class="va">recovered_covariance</span><span class="op">$</span><span class="va">pair_2</span><span class="op">$</span><span class="va">varcov</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="va">ar1_variance</span>, <span class="fl">2</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="va">whole_same_day</span><span class="op">)</span><span class="op">)</span> <span class="co"># SDs</span></span>
 <span><span class="co">#&gt; member_1: (Intercept) member_2: (Intercept) </span></span>
-<span><span class="co">#&gt;              1.000721              1.000721</span></span>
+<span><span class="co">#&gt;              1.000722              1.000722</span></span>
 <span><span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/cor.html" class="external-link">cov2cor</a></span><span class="op">(</span><span class="va">whole_same_day</span><span class="op">)</span> <span class="co"># partner correlation</span></span>
 <span><span class="co">#&gt;                       member_1: (Intercept) member_2: (Intercept)</span></span>
-<span><span class="co">#&gt; member_1: (Intercept)             1.0000000             0.2063889</span></span>
-<span><span class="co">#&gt; member_2: (Intercept)             0.2063889             1.0000000</span></span></code></pre></div>
-<p>Report this value as the same-day partner correlation. The second
-pair alone gives a correlation further from zero, because it leaves out
-the persistent part.</p>
+<span><span class="co">#&gt; member_1: (Intercept)             1.0000000             0.2063903</span></span>
+<span><span class="co">#&gt; member_2: (Intercept)             0.2063903             1.0000000</span></span></code></pre></div>
+<p>Report this value as the same-day residual partner correlation. The
+second pair alone gives a correlation further from zero, because it
+leaves out the persistent part.</p>
 <p>The <code>cwp</code> terms estimate actor and partner associations
 for occasion-specific deviations from each member’s usual support. The
 <code>cbp</code> terms estimate actor and partner associations involving
 members’ usual support levels. These are concurrent associations. They
 do not by themselves represent temporal carryover.</p>
+<p>The <code>cwp</code> terms compare a member’s occasions with that
+member’s own average. Stable differences between persons or dyads
+therefore cannot produce them.</p>
 </div>
 <div class="section level5">
 <h5 id="exchangeable-random-slope-back-transformation">Extension to exchangeable random slopes<a class="anchor" aria-label="anchor" href="#exchangeable-random-slope-back-transformation"></a>
@@ -1484,6 +1504,10 @@ Behaviors</em> 94: 156–61. <a href="https://doi.org/10.1016/j.addbeh.2018.09.0
 Hamaker, Ellen L., and Raoul P. P. P. Grasman. 2015. <span>“To Center or
 Not to Center? Investigating Inertia with a Multilevel Autoregressive
 Model.”</span> <em>Frontiers in Psychology</em> 5: 1492. <a href="https://doi.org/10.3389/fpsyg.2014.01492" class="external-link">https://doi.org/10.3389/fpsyg.2014.01492</a>.
+</div>
+<div id="ref-kenny2006dyadic" class="csl-entry">
+Kenny, David A, Deborah A Kashy, and William L Cook. 2006. <em>Dyadic
+Data Analysis</em>. Guilford Press.
 </div>
 <div id="ref-mcneishPrimerTwoLevel2020" class="csl-entry">
 McNeish, Daniel, and Ellen L. Hamaker. 2020. <span>“A Primer on

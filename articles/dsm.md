@@ -8,8 +8,8 @@ library(dyadMLM)
 This vignette focuses on the Dyadic Score Model (DSM) for
 distinguishable dyads and its relationship to the distinguishable
 Actor-Partner Interdependence Model (APIM). The DSM expresses
-associations in terms of the dyad’s shared level and the directional
-difference between partners (Iida et al. 2018).
+associations in terms of the dyad mean and the directional difference
+between partners (Iida et al. 2018).
 
 For the broader package workflow and an overview of the available
 model-specific vignettes, including the [Actor-Partner Interdependence
@@ -281,8 +281,9 @@ difference, holding support level constant. In contrast, $`a_{22}`$ is
 the change in the female-minus-male closeness difference associated with
 that same one-unit larger support difference, holding support level
 constant. The $`a_{12}`$ and $`a_{21}`$ coefficients are the DSM
-cross-paths. They are omitted from the reduced DSM but are needed for
-the full model.
+cross-paths. Both are zero exactly when the two roles have the same
+actor and partner effects. They are omitted from the reduced DSM but are
+needed for the full model.
 
 The random intercept variance is unexplained variance in outcome level,
 and the random role-contrast slope variance is unexplained variance in
@@ -833,12 +834,12 @@ glmmTMB::VarCorr(dsm_ILD)
 #> 
 #> Conditional model:
 #>  Groups            Name                         Std.Dev. Corr        
-#>  coupleID          (Intercept)                  0.70187              
-#>                    .dsm_role_contrast           0.99251  0.072       
+#>  coupleID          (Intercept)                  0.70188              
+#>                    .dsm_role_contrast           0.99250  0.072       
 #>  coupleID.diaryday (Intercept)                  0.65167              
 #>                    .dsm_role_contrast           1.00690  0.022       
-#>  coupleID.1        .is_female:factor(diaryday)0 0.49444  0.592 (ar1) 
-#>  coupleID.2        .is_male:factor(diaryday)0   0.57571  0.658 (ar1)
+#>  coupleID.1        .is_female:factor(diaryday)0 0.49445  0.592 (ar1) 
+#>  coupleID.2        .is_male:factor(diaryday)0   0.57572  0.658 (ar1)
 ```
 
 This AR-adjusted, fixed-slope DSM omits the actor random slopes present

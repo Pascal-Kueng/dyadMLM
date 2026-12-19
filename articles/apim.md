@@ -102,6 +102,11 @@ This structure is estimated with an unstructured random-effects block
 such as `us(0 + .is_female + .is_male | coupleID)` and
 `dispformula = ~ 0`.
 
+The residual correlation is the correlation between the two partners’
+outcomes that the fixed effects do not explain. It can come from shared
+causes that are not in the model or from partners influencing each
+other, and the model cannot tell these apart.
+
 #### Fitting the distinguishable APIM with glmmTMB
 
 We first prepare the example data with
@@ -256,6 +261,20 @@ Fitted cross-sectional distinguishable APIM for the example data. Fixed
 effects, residual standard deviations, and the residual correlation are
 extracted from the fitted model.
 
+The actor effect is the expected difference in a member’s closeness for
+a one-point difference in their own provided support, when the partner’s
+support is the same. The partner effect is the expected difference for a
+one-point difference in the partner’s support, when the member’s own
+support is the same. “Effect” is the usual name for these coefficients.
+They are associations, averaged over dyads, and do not describe one
+particular couple.
+
+In a non-experimental design, a partner effect does not by itself show
+that partners influence each other. Unmodelled shared causes or
+measurement error in a predictor on which partners are similar can also
+produce one, and a partner effect near zero does not rule out influence
+(Kenny et al. 2006).
+
 ### The exchangeable APIM
 
 Conceptually, the exchangeable APIM constrains several of the effects to
@@ -263,9 +282,9 @@ be equal:
 
 ![Path diagram for an exchangeable cross-sectional APIM with
 grand-mean-centered predictors. Both outcomes have the same intercept.
-Each member's predictor has the same actor effect on their own outcome
-and the same partner effect on the other member's outcome. The two
-outcome residuals have equal variances and
+Each member's predictor has the same actor path to their own outcome and
+the same partner path to the other member's outcome. The two outcome
+residuals have equal variances and
 covary.](apim_files/figure-html/exchangeable-apim-diagram-1.svg)
 
 Conceptual cross-sectional APIM for exchangeable dyads, with both
@@ -614,7 +633,7 @@ gender differences, at least in mean closeness.
 Adding gender-specific intercepts (`0 + .is_female + .is_male` instead
 of `1`) makes the actor estimate smaller and the partner estimate
 larger. Women provide slightly more support than men here, so the
-omitted gender difference in mean closeness had shifted both effects.
+omitted gender difference in mean closeness had shifted both estimates.
 Rechecking this model (not shown) flags only men’s PIT quartiles across
 predicted outcomes. The distinguishable APIM, which also lets actor and
 partner effects and residual variances differ by gender, shows no flags.
@@ -806,8 +825,8 @@ glmmTMB::VarCorr(ild_distinguishable_ar_model)
 #> Conditional model:
 #>  Groups            Name                         Std.Dev. Corr        
 #>  coupleID          .is_female                   0.88813              
-#>                    .is_male                     0.83006  0.334       
-#>  coupleID.diaryday .is_female                   0.83203              
+#>                    .is_male                     0.83007  0.334       
+#>  coupleID.diaryday .is_female                   0.83204              
 #>                    .is_male                     0.81486  0.253       
 #>  coupleID.1        .is_female:factor(diaryday)0 0.49445  0.592 (ar1) 
 #>  coupleID.2        .is_male:factor(diaryday)0   0.57570  0.658 (ar1)
@@ -815,8 +834,9 @@ glmmTMB::VarCorr(ild_distinguishable_ar_model)
 
 The two AR standard deviations and correlations describe each role’s
 persistent component. They are not correlations of the complete residual
-and do not represent partner influence. The dyad-day block continues to
-describe the remaining same-day variances and partner covariance.
+and do not describe dependence between partners. The dyad-day block
+continues to describe the remaining same-day variances and partner
+covariance.
 
 ##### Unequally spaced occasions
 
@@ -1061,7 +1081,7 @@ glmmTMB::VarCorr(ild_exchangeable_ar_model)
 #>  coupleID            (Intercept)                0.71486             
 #>  coupleID.1          .member_contrast_arbitrary 0.52485             
 #>  coupleID.diaryday   (Intercept)                0.67201             
-#>  coupleID.diaryday.1 .member_contrast_arbitrary 0.49488             
+#>  coupleID.diaryday.1 .member_contrast_arbitrary 0.49489             
 #>  coupleID.personID   factor(diaryday)0          0.55221  0.598 (ar1)
 ```
 
@@ -1142,22 +1162,26 @@ ar1_variance <- ar1_block[1, 1]
 whole_same_day <- recovered_covariance$pair_2$varcov + diag(ar1_variance, 2)
 sqrt(diag(whole_same_day)) # SDs
 #> member_1: (Intercept) member_2: (Intercept) 
-#>              1.000721              1.000721
+#>              1.000722              1.000722
 stats::cov2cor(whole_same_day) # partner correlation
 #>                       member_1: (Intercept) member_2: (Intercept)
-#> member_1: (Intercept)             1.0000000             0.2063889
-#> member_2: (Intercept)             0.2063889             1.0000000
+#> member_1: (Intercept)             1.0000000             0.2063903
+#> member_2: (Intercept)             0.2063903             1.0000000
 ```
 
-Report this value as the same-day partner correlation. The second pair
-alone gives a correlation further from zero, because it leaves out the
-persistent part.
+Report this value as the same-day residual partner correlation. The
+second pair alone gives a correlation further from zero, because it
+leaves out the persistent part.
 
 The `cwp` terms estimate actor and partner associations for
 occasion-specific deviations from each member’s usual support. The `cbp`
 terms estimate actor and partner associations involving members’ usual
 support levels. These are concurrent associations. They do not by
 themselves represent temporal carryover.
+
+The `cwp` terms compare a member’s occasions with that member’s own
+average. Stable differences between persons or dyads therefore cannot
+produce them.
 
 ##### Extension to exchangeable random slopes
 
@@ -1526,6 +1550,9 @@ Hamaker, Ellen L., and Raoul P. P. P. Grasman. 2015. “To Center or Not
 to Center? Investigating Inertia with a Multilevel Autoregressive
 Model.” *Frontiers in Psychology* 5: 1492.
 <https://doi.org/10.3389/fpsyg.2014.01492>.
+
+Kenny, David A, Deborah A Kashy, and William L Cook. 2006. *Dyadic Data
+Analysis*. Guilford Press.
 
 McNeish, Daniel, and Ellen L. Hamaker. 2020. “A Primer on Two-Level
 Dynamic Structural Equation Models for Intensive Longitudinal Data in
