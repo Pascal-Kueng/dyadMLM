@@ -1,0 +1,260 @@
+---
+title: "Pooling Dyad Compositions"
+author: "Pascal Küng"
+bibliography: ../../vignettes/references.bib
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Pooling Dyad Compositions}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+has_glmmTMB <- requireNamespace("glmmTMB", quietly = TRUE)
+```
+
+This vignette fits distinguishable and exchangeable dyads in one APIM and
+tests which parameters they can share. It assumes you know the
+[APIM vignette](apim.html).
+
+## One model for several compositions
+
+Every model formula contains a hidden column of ones. The intercept is `1`,
+and an actor effect `x` is really `1:x`. A random intercept `(1 | coupleID)`
+uses the same column.
+
+To fit several compositions in one model, replace that `1` with an indicator
+that is 1 only on the rows of one composition, and 0 elsewhere. Each term then
+acts only within its composition:
+
+| Ordinary APIM | Female-female dyads only |
+|:--|:--|
+| `1` | `.is_female_x_female` |
+| `1:x` | `.is_female_x_female:x` |
+| `us(1 | coupleID)` | `us(0 + .is_female_x_female | coupleID)` |
+| `us(0 + .member_contrast_arbitrary | coupleID)` | `us(0 + .member_contrast_female_x_female_arbitrary | coupleID)` |
+
+A distinguishable composition gets one indicator per role, such as
+`.is_female_x_male_female` and `.is_female_x_male_male`. Each person has
+exactly one active indicator, so the model separates into one APIM per
+composition. Covariances across compositions are not estimated, because each
+dyad belongs to only one composition.
+
+Exchangeable compositions use the shared and difference blocks of
+@delrosarioPracticalGuideSpecifying2025. The approach adapts multiple-group
+models for dyads [@ledermannGroupCompositionMultimember2017;
+@Bolger2025Unified].
+
+To pool compositions, use an indicator that is 1 in all of them. `I()` adds
+indicators up inside the formula, for example
+`I(.is_female_x_female + .is_male_x_male)`. Pooling every composition gives an
+indicator that is 1 on every row, which is the ordinary APIM again.
+
+## Prepare the data
+
+`dyads_cross` contains female-male, female-female and male-male dyads.
+`include_arbitrary_member_contrast = TRUE` adds a member contrast for the
+female-male composition as well, which we need to fit it as exchangeable.
+
+```{r prepare}
+mixed_data <- dyadMLM::prepare_dyad_data(
+  dyadMLM::dyads_cross,
+  dyad = coupleID,
+  member = personID,
+  role = gender,
+  predictors = provided_support,
+  model_types = "apim",
+  add_apim_gmc_predictors = TRUE,
+  include_arbitrary_member_contrast = TRUE,
+  seed = 123
+)
+
+print(mixed_data, n = 4)
+```
+
+## Full model
+
+Each composition has its own intercept, actor effect and partner effect. In
+female-male dyads, these differ by role, and the residual covariance is a free
+2 × 2 block. Each same-gender composition has an exchangeable residual
+covariance, written as a shared and a difference block.
+
+```{r full-model, eval = has_glmmTMB}
+full_model <- glmmTMB::glmmTMB(
+  closeness ~ 0 +
+    # Female-female: intercept, actor and partner effect
+    .is_female_x_female +
+    .is_female_x_female:.provided_support_gmc_actor +
+    .is_female_x_female:.provided_support_gmc_partner +
+
+    # Male-male: intercept, actor and partner effect
+    .is_male_x_male +
+    .is_male_x_male:.provided_support_gmc_actor +
+    .is_male_x_male:.provided_support_gmc_partner +
+
+    # Female-male: separate intercepts and effects for women and men
+    .is_female_x_male_female +
+    .is_female_x_male_female:.provided_support_gmc_actor +
+    .is_female_x_male_female:.provided_support_gmc_partner +
+    .is_female_x_male_male +
+    .is_female_x_male_male:.provided_support_gmc_actor +
+    .is_female_x_male_male:.provided_support_gmc_partner +
+
+    # Female-female residual covariance: shared and difference block
+    us(0 + .is_female_x_female | coupleID) +
+    us(0 + .member_contrast_female_x_female_arbitrary | coupleID) +
+
+    # Male-male residual covariance: shared and difference block
+    us(0 + .is_male_x_male | coupleID) +
+    us(0 + .member_contrast_male_x_male_arbitrary | coupleID) +
+
+    # Female-male residual covariance: one variance per role and a covariance
+    us(0 + .is_female_x_male_female + .is_female_x_male_male | coupleID),
+  dispformula = ~ 0,
+  family = gaussian(),
+  data = mixed_data
+)
+
+summary(full_model)
+```
+
+`recover_exchangeable_covariance()` turns each shared and difference pair into
+the member covariance. The female-male block is already on the member scale.
+
+```{r full-recover, eval = has_glmmTMB}
+dyadMLM::recover_exchangeable_covariance(full_model)
+```
+
+## Treat female-male dyads as exchangeable
+
+Women and men in female-male dyads now share one intercept, actor effect,
+partner effect and residual variance. The pooled indicator is the sum of the
+two role indicators.
+
+```{r fm-model, eval = has_glmmTMB}
+fm_exchangeable_model <- glmmTMB::glmmTMB(
+  closeness ~ 0 +
+    .is_female_x_female +
+    .is_female_x_female:.provided_support_gmc_actor +
+    .is_female_x_female:.provided_support_gmc_partner +
+    .is_male_x_male +
+    .is_male_x_male:.provided_support_gmc_actor +
+    .is_male_x_male:.provided_support_gmc_partner +
+
+    # Female-male: one intercept and one set of effects for both roles
+    I(.is_female_x_male_female + .is_female_x_male_male) +
+    I(.is_female_x_male_female + .is_female_x_male_male):.provided_support_gmc_actor +
+    I(.is_female_x_male_female + .is_female_x_male_male):.provided_support_gmc_partner +
+
+    us(0 + .is_female_x_female | coupleID) +
+    us(0 + .member_contrast_female_x_female_arbitrary | coupleID) +
+    us(0 + .is_male_x_male | coupleID) +
+    us(0 + .member_contrast_male_x_male_arbitrary | coupleID) +
+
+    # Female-male residual covariance: shared and difference block
+    us(0 + I(.is_female_x_male_female + .is_female_x_male_male) | coupleID) +
+    us(0 + .member_contrast_female_x_male_arbitrary | coupleID),
+  dispformula = ~ 0,
+  family = gaussian(),
+  data = mixed_data
+)
+
+dyadMLM::recover_exchangeable_covariance(fm_exchangeable_model)
+```
+
+The female-male variance is larger than either role's variance in the full
+model, and the covariance is close to zero. Women score higher than men in
+these data. Once both roles share one intercept, that difference moves into
+the residuals and pushes the partners apart.
+
+## Pool the same-gender compositions
+
+Female-female and male-male dyads now share their effects and their residual
+covariance. The difference block adds up their member contrasts, in the same
+order as the indicators in the shared block.
+
+```{r same-gender-model, eval = has_glmmTMB}
+same_gender_model <- glmmTMB::glmmTMB(
+  closeness ~ 0 +
+    # Same-gender dyads: one intercept and one set of effects
+    I(.is_female_x_female + .is_male_x_male) +
+    I(.is_female_x_female + .is_male_x_male):.provided_support_gmc_actor +
+    I(.is_female_x_female + .is_male_x_male):.provided_support_gmc_partner +
+
+    I(.is_female_x_male_female + .is_female_x_male_male) +
+    I(.is_female_x_male_female + .is_female_x_male_male):.provided_support_gmc_actor +
+    I(.is_female_x_male_female + .is_female_x_male_male):.provided_support_gmc_partner +
+
+    # Same-gender residual covariance: shared and difference block
+    us(0 + I(.is_female_x_female + .is_male_x_male) | coupleID) +
+    us(0 + I(.member_contrast_female_x_female_arbitrary +
+             .member_contrast_male_x_male_arbitrary) | coupleID) +
+
+    us(0 + I(.is_female_x_male_female + .is_female_x_male_male) | coupleID) +
+    us(0 + .member_contrast_female_x_male_arbitrary | coupleID),
+  dispformula = ~ 0,
+  family = gaussian(),
+  data = mixed_data
+)
+
+dyadMLM::recover_exchangeable_covariance(same_gender_model)
+```
+
+## Pool all compositions
+
+The pooled indicator now adds up all four indicators, and the difference block
+all three member contrasts. Both are 1 or ±1 on every row, so this is the
+ordinary exchangeable APIM.
+
+```{r all-model, eval = has_glmmTMB}
+all_pooled_model <- glmmTMB::glmmTMB(
+  closeness ~ 0 +
+    I(.is_female_x_female + .is_female_x_male_female +
+      .is_female_x_male_male + .is_male_x_male) +
+    I(.is_female_x_female + .is_female_x_male_female +
+      .is_female_x_male_male + .is_male_x_male):.provided_support_gmc_actor +
+    I(.is_female_x_female + .is_female_x_male_female +
+      .is_female_x_male_male + .is_male_x_male):.provided_support_gmc_partner +
+
+    us(0 + I(.is_female_x_female + .is_female_x_male_female +
+             .is_female_x_male_male + .is_male_x_male) | coupleID) +
+    us(0 + I(.member_contrast_female_x_female_arbitrary +
+             .member_contrast_female_x_male_arbitrary +
+             .member_contrast_male_x_male_arbitrary) | coupleID),
+  dispformula = ~ 0,
+  family = gaussian(),
+  data = mixed_data
+)
+
+dyadMLM::recover_exchangeable_covariance(all_pooled_model)
+```
+
+`recover_exchangeable_covariance()` finds a pooled pair when the indicators in
+the shared block follow the order of the contrasts in the difference block. A
+female-male composition counts as its two role indicators, in that order.
+Another order stops with an error that names the expected sum.
+
+## Test the constraints
+
+Each model restricts the one before it, so `compare_nested_models()` tests
+each step.
+
+```{r compare, eval = has_glmmTMB}
+dyadMLM::compare_nested_models(full_model, fm_exchangeable_model)
+dyadMLM::compare_nested_models(fm_exchangeable_model, same_gender_model)
+dyadMLM::compare_nested_models(same_gender_model, all_pooled_model)
+```
+
+Each test covers all constraints of its step together: the means, the effects
+and the covariance. In these data, every step fits worse, so the compositions
+should keep their own parameters.
+
+You can mix and match. To pool only the residual covariance, keep the separate
+fixed effects and use the summed indicators in the random part only, or the
+other way round.
+
+## References
+
+::: {#refs}
+:::
