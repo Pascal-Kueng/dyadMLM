@@ -343,7 +343,7 @@ test_that("a supplied sum may be written in any order", {
 
   pairs <- match_supplied_exchangeable_residual_blocks(blocks, list(
     shared_block = reversed,
-    shared_indicator = in_order,
+    shared_indicator = reversed,
     difference_block = contrast,
     difference_indicator = contrast
   ))
@@ -353,7 +353,7 @@ test_that("a supplied sum may be written in any order", {
   expect_error(
     match_supplied_exchangeable_residual_blocks(blocks, list(
       shared_block = NULL,
-      shared_indicator = in_order,
+      shared_indicator = reversed,
       difference_block = contrast,
       difference_indicator = contrast
     )),
@@ -361,19 +361,46 @@ test_that("a supplied sum may be written in any order", {
     fixed = TRUE
   )
 
-  # Only a sum is accepted, not another I() term.
-  expect_error(
-    match_supplied_exchangeable_residual_blocks(
-      list(summed_test_block("(Intercept)"), summed_test_block("I(c1 - c2)")),
-      list(
-        shared_block = "(Intercept)",
-        difference_block = "I(c1 - c2)",
-        difference_indicator = "I(c1 - c2)"
-      )
+  # Only a sum is accepted, not another I() term, also for an omitted block.
+  for (difference_block in list("I(c1 - c2)", NULL)) {
+    expect_error(
+      match_supplied_exchangeable_residual_blocks(
+        list(summed_test_block("(Intercept)"), summed_test_block("I(c1 - c2)")),
+        list(
+          shared_block = "(Intercept)",
+          difference_block = difference_block,
+          difference_indicator = "I(c1 - c2)"
+        )
+      ),
+      "must be a column name or a sum of columns",
+      fixed = TRUE
+    )
+  }
+
+  # A name on the indicator is dropped.
+  named_pairs <- match_supplied_exchangeable_residual_blocks(blocks, list(
+    shared_block = reversed,
+    shared_indicator = c(fm = reversed),
+    difference_block = contrast,
+    difference_indicator = contrast
+  ))
+  expect_equal(named_pairs[[1L]]$shared_block_index, 1L)
+})
+
+test_that("a difference in a slope does not count as the shared sum", {
+  pairs <- match_supplied_exchangeable_residual_blocks(
+    list(
+      summed_test_block("I(a + b)", "I(a + b):I(a - b)"),
+      summed_test_block("idiff", "idiff:I(a - b)")
     ),
-    "must identify every coefficient",
-    fixed = TRUE
+    list(
+      shared_block = "I(a + b) + I(a + b):I(a - b)",
+      shared_indicator = "I(b + a)",
+      difference_block = "idiff + idiff:I(a - b)",
+      difference_indicator = "idiff"
+    )
   )
+  expect_equal(pairs[[1L]]$underlying_terms, c("(Intercept)", "I(a - b)"))
 })
 
 test_that("a fitted role sum gives the same result in either order", {
@@ -395,6 +422,24 @@ test_that("a fitted role sum gives the same result in either order", {
   expect_equal(
     lapply(male_first_result, `[[`, "varcov"),
     lapply(recover_exchangeable_covariance(female_first), `[[`, "varcov"),
+    tolerance = 1e-6
+  )
+
+  # A supplied pairing may write the sum in the other order.
+  supplied_result <- expect_no_warning(recover_exchangeable_covariance(
+    male_first,
+    block_pairings = list(
+      shared_block = paste(
+        "0 + I(.is_female_x_male_male + .is_female_x_male_female) | coupleID"
+      ),
+      shared_indicator = "I(.is_female_x_male_male + .is_female_x_male_female)",
+      difference_block = "0 + .member_contrast_female_x_male_arbitrary | coupleID",
+      difference_indicator = ".member_contrast_female_x_male_arbitrary"
+    )
+  ))
+  expect_equal(
+    supplied_result[[1L]]$varcov,
+    male_first_result[[3L]]$varcov,
     tolerance = 1e-6
   )
 })

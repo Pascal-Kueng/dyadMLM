@@ -374,7 +374,7 @@ recover_exchangeable_covariance <- function(
     )
   }
   if (identical(extracted$backend, "glmmTMB")) {
-    warn_about_singular_fit(model, results, matched_pairs)
+    warn_about_singular_fit(model, results, matched_pairs, model_frame)
   }
   class(results) <- c("exchangeable_covariance", "list")
   return(results)
@@ -392,9 +392,13 @@ recover_exchangeable_covariance <- function(
 # arbitrary. They are looser than lme4's tolerance of 1e-4, because glmmTMB
 # estimates log-SDs and stops at small values instead of zero. There is no
 # consensus on a tolerance yet, so adapt the cutoffs once there is one.
-warn_about_singular_fit <- function(model, results, pairs) {
+warn_about_singular_fit <- function(
+  model,
+  results,
+  pairs,
+  frame = stats::model.frame(model)
+) {
   family <- stats::family(model)
-  frame <- stats::model.frame(model)
   outcome_sd <- NA_real_
   if (identical(family$family, "gaussian") &&
       identical(family$link, "identity")) {
@@ -646,14 +650,33 @@ parse_exchangeable_coefficient <- function(coefficient) {
 
 # Check whether an indicator occurs anywhere in a random-effect block.
 block_contains_indicator <- function(block, indicator) {
-  # A sum such as I(a + b) is not a variable, so look for all its columns.
-  columns <- sum_columns(indicator)
-  if (is.null(columns)) {
-    columns <- indicator
+  # A sum such as I(a + b) is not a variable, so look for it in every part of
+  # each coefficient, in any order. I(a - b) does not contain it.
+  contains_sum <- function(x) {
+    if (!is.call(x)) {
+      return(FALSE)
+    }
+    if (identical(sort_indicator_sum(deparse1(x)), indicator)) {
+      return(TRUE)
+    }
+    for (argument in as.list(x)[-1L]) {
+      if (contains_sum(argument)) {
+        return(TRUE)
+      }
+    }
+    return(FALSE)
   }
+
   for (coefficient in block$coefficients) {
     parsed_coefficient <- parse_exchangeable_coefficient(coefficient)
-    if (all(columns %in% parsed_coefficient$variables)) {
+    if (indicator %in% parsed_coefficient$variables) {
+      return(TRUE)
+    }
+    parsed_expression <- tryCatch(
+      str2lang(coefficient),
+      error = function(e) NULL
+    )
+    if (contains_sum(parsed_expression)) {
       return(TRUE)
     }
   }
@@ -715,8 +738,8 @@ find_shared_indicators_to_try <- function(
       fixed = TRUE
     )
 
-    # prepare_dyad_data() checks role labels so that a label such as
-    # female_x_male splits into its two roles at "_x_".
+    # A composition of two different roles, such as female_x_male, may use
+    # its two role indicators.
     roles <- strsplit(composition, dyad_composition_sep, fixed = TRUE)[[1L]]
     role_indicators <- composition_indicator
     if (length(roles) == 2L && roles[[1L]] != roles[[2L]]) {
@@ -726,22 +749,23 @@ find_shared_indicators_to_try <- function(
         roles
       )
     }
-    sums <- c(
+    # Composition indicators come first. They were the only shared indicators
+    # before sums were supported, so models that use them keep their pairing.
+    sums <- unique(c(
       lapply(sums, c, composition_indicator),
       lapply(sums, c, role_indicators)
-    )
+    ))
   }
 
-  # 2. Composition indicators come first. They were the only shared indicators
-  # before sums were supported, so models that use them keep their pairing.
+  # 2. Write each sum as matching compares it, with sorted columns.
   shared_indicators <- character()
   for (columns in sums) {
     shared_indicators <- c(
       shared_indicators,
-      sort_indicator_sum(format_indicator_sum(columns))
+      format_indicator_sum(sort(columns, method = "radix"))
     )
   }
-  return(unique(shared_indicators))
+  return(shared_indicators)
 }
 
 # Split every coefficient into its parts: the pieces of an interaction, such as
@@ -787,7 +811,8 @@ sort_indicator_sum <- function(part) {
   if (length(columns) < 2L) {
     return(part)
   }
-  return(format_indicator_sum(sort(columns)))
+  # The radix method sorts the same way in every locale.
+  return(format_indicator_sum(sort(columns, method = "radix")))
 }
 
 # TRUE for one generated member contrast, or for a sum of them as R prints it,
@@ -973,6 +998,7 @@ validate_exchangeable_coding <- function(
   # 2. Obtain the difference values. The fitted frame may not retain the source
   # column, so warn when validation is impossible. Wholly omitted difference
   # blocks never call this validator.
+  # recover_exchangeable_covariance() sorts the sums in the frame's names.
   if (!idiff %in% names(model_frame)) {
     warning(
       pair_context, "`", idiff,
@@ -1371,7 +1397,7 @@ match_blocks_for_exchangeable_indicator <- function(
       stop(
         problem, " shared block matched difference block `",
         blocks[[difference_block_index]]$term,
-        "`. Automatic matching tried the shared indicators `",
+        "`. The candidate shared indicators are `",
         paste(shared_indicators, collapse = "`, `"), "`.",
         " Matching requires the same group and underlying terms.",
         " Supply `block_pairings` explicitly to select the intended blocks or to match ",
@@ -1754,6 +1780,24 @@ normalize_supplied_exchangeable_pairs <- function(block_pairings) {
         call. = FALSE
       )
     }
+
+    # An indicator is a column name or a sum of columns, such as I(a + b).
+    # Matching writes a sum with sorted columns, so it may come in any order.
+    for (field in c("shared_indicator", "difference_indicator")) {
+      indicator <- unname(pair[[field]])
+      if (is.null(indicator)) {
+        next
+      }
+      if (startsWith(indicator, "I(") && length(sum_columns(indicator)) < 2L) {
+        stop(
+          pair_field_reference(pair_label, field),
+          " must be a column name or a sum of columns as R prints it, such ",
+          "as `I(a + b)`.",
+          call. = FALSE
+        )
+      }
+      pair[[field]] <- sort_indicator_sum(indicator)
+    }
     if (identical(pair$difference_indicator, "1")) {
       stop(
         pair_field_reference(pair_label, "difference_indicator"),
@@ -2064,14 +2108,6 @@ match_supplied_exchangeable_residual_blocks <- function(
   # labels for selector lookup.
   pair_specs <- normalize_supplied_exchangeable_pairs(block_pairings)
   pair_labels <- attr(pair_specs, "pair_labels")
-  # A sum may be written in any order, as in the model formula.
-  for (i in seq_along(pair_specs)) {
-    for (field in c("shared_indicator", "difference_indicator")) {
-      if (!is.null(pair_specs[[i]][[field]])) {
-        pair_specs[[i]][[field]] <- sort_indicator_sum(pair_specs[[i]][[field]])
-      }
-    }
-  }
   term_labels <- vapply(blocks, `[[`, character(1L), "term")
   block_lookup <- list(
     term_labels = term_labels,
