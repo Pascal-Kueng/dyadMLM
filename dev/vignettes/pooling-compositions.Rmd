@@ -14,14 +14,14 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 has_glmmTMB <- requireNamespace("glmmTMB", quietly = TRUE)
 ```
 
-This vignette fits distinguishable and exchangeable dyads in one APIM and
+This vignette fits distinguishable and exchangeable dyads in one model and
 tests which parameters they can share. It assumes you know the
 [APIM vignette](apim.html).
 
 ## One model for several compositions
 
-Every model formula contains a hidden column of ones. The intercept is
-basically a column with the value `1` for every person in the dataset. An
+In a regular model, the intercept is a hidden column with the value `1` for
+every person in the dataset. An
 actor effect `x` can be written as `1:x`, which reduces to `x` because the 1 is
 constant across rows. A random intercept `(1 | coupleID)` uses the same
 column.
