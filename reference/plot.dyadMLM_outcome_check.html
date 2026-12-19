@@ -96,7 +96,7 @@ all defined categories, with separate 95% ranges per category, so one red
 point outside can occur by chance. Other outcomes show the proportion at or
 below each value (ECDF) for the observations and up to 30 simulated datasets.
 These simulated curves are not an envelope, so short stretches of the
-observed curve outside them can occur by chance.</p>
+observed curve outside them are common, even for a correct model.</p>
 <p>The remaining rows compare the response SD (standard deviation of outcome
 minus prediction), the largest absolute deviation from prediction, and, when
 the composition has simulated zeros (or observed zeros, for count and Tweedie
@@ -105,6 +105,11 @@ not isolate the model's residual variance or dispersion parameter. For
 complete cross-sectional dyads with distinct roles, these SDs match the role
 SDs of <code><a href="check_partner_dependence.html">check_partner_dependence()</a></code> with its default
 <code>response = "model-centred"</code>.
+A largest absolute deviation below the left limit means the data have
+smaller extremes than the model produces, for example a bounded rating scale
+fitted as Gaussian. Summaries with many tied values, such as the number of
+zeros, flag a correct model less often than the nominal 5%, because a red
+line on a dashed limit is not outside it.
 Ordinal summaries depend on the category scores <code>1, 2, ..., K</code>. Use a tall
 plotting window to keep all rows readable.</p>
     </div>
@@ -131,7 +136,9 @@ with a warning.</p>
 <p>A flag is a red curve or point outside its blue envelope or range, or a red
 line outside its dashed limits. Each panel alone rarely flags a correct
 model, but flags add up across panels, roles, and predictor pages, so look
-for a consistent pattern, not any single flag. The
+for a consistent pattern, not any single flag. With roles and two predictor
+pages, about one in five correct models got at least one flag in the residual
+check. The
 <a href="https://pascal-kueng.github.io/dyadMLM/articles/distribution-checks.html">simulation study</a>
 reports how often correct and mismatched models were flagged.</p>
 <p>With about 40 dyads, most mismatches studied were hard to detect, so the

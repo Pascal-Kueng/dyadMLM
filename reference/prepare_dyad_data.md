@@ -88,10 +88,11 @@ prepare_dyad_data(
   predictors. `"dim"` creates dyad-mean and within-dyad member-deviation
   predictors. DIM requires one final exchangeable dyad composition,
   which may result from pooling exchangeable compositions. `"dsm"`
-  creates dyadic-score model predictor columns. `"none"` skips
-  model-specific predictor construction after validation, composition
-  inference, and optional temporal predictor decomposition, and must be
-  used alone. `"dim"` and `"dsm"` must be requested in separate calls.
+  creates dyadic-score model predictor columns. DIM and DSM scores are
+  `NA` unless both partners have a value. `"none"` skips model-specific
+  predictor construction after validation, composition inference, and
+  optional temporal predictor decomposition, and must be used alone.
+  `"dim"` and `"dsm"` must be requested in separate calls.
 
 - dsm_role_order:
 
@@ -107,16 +108,19 @@ prepare_dyad_data(
   Temporal decomposition strategy for `predictors`. `"none"` leaves
   predictors undecomposed before model-specific columns are constructed.
   `"2l"` indicates a two-level temporal predictor decomposition into
-  within-person and between-person components. `"auto"` resolves to
-  `"2l"` when both `time` and `predictors` are supplied, and to `"none"`
-  otherwise. `"2l"` retains raw model-ready predictors in addition to
-  their within-person and between-person components. For longitudinal
-  DIM and DSM construction, raw and within-person dyadic scores are
-  computed within each dyad occasion, while between-person scores are
-  computed within dyads. Raw DIM and DSM dyad means are grand-mean
-  centered. Do not include the raw, within-person, and between-person
-  versions of the same contemporaneous predictor in one model because
-  they are linearly dependent.
+  within-person and between-person components. The between-person
+  component is each person's mean centered on the mean of all person
+  means, so each person counts equally, however many occasions they
+  have. `"auto"` resolves to `"2l"` when both `time` and `predictors`
+  are supplied, and to `"none"` otherwise. `"2l"` retains raw
+  model-ready predictors in addition to their within-person and
+  between-person components. For longitudinal DIM and DSM construction,
+  raw and within-person dyadic scores are computed within each dyad
+  occasion, while between-person scores are computed within dyads. Raw
+  DIM and DSM dyad means are grand-mean centered. Do not include the
+  raw, within-person, and between-person versions of the same
+  contemporaneous predictor in one model because they are linearly
+  dependent.
 
 - set_exchangeable_compositions:
 

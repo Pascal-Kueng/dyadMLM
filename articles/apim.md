@@ -650,7 +650,7 @@ Loeys 2020). The default `"auto"` selects `"2l"` when both `time` and
 `predictors` are supplied. The within-person (`cwp`) component captures
 occasion-specific deviations from each member’s observed mean, whereas
 the between-person (`cbp`) component captures each member’s observed
-mean relative to the sample grand mean.
+mean relative to the average of all members’ means.
 
 Note that observed person means used to construct the between-person
 (`cbp`) predictors can be unreliable when each member contributes **few
