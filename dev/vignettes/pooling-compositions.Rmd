@@ -412,53 +412,23 @@ dyadMLM::recover_exchangeable_covariance(ild_same_day_model)
 ### Persistence across days
 
 The same indicators work for a VAR(1) in the mean (see
-[the APIM vignette](apim.html#dynamic-models)) and for latent AR(1) processes
-in the residuals. Each `ar1()` term again multiplies a composition's indicator
-or member contrast.
+[the APIM vignette](apim.html#dynamic-models)) and for AR(1) processes in the
+residuals.
 
-For exchangeable compositions, a mean and a difference AR process keep the
-model exchangeable. Distinguishable dyads need a choice, because glmmTMB has no
-residual VAR(1) or Kronecker structure for two roles. The most flexible model
-gives each role its own AR process, plus a shared and a contrast process for
-the couple:
+For exchangeable dyads, give each composition a mean and a difference AR(1)
+process. Together, the two processes are the full latent VAR(1) for
+exchangeable partners. The mean process carries the partners' joint
+persistence, and the difference process carries persistence in how they differ.
 
-```{r ild-ar-full, eval = FALSE}
-# AR part only; the rest of the model as above
+glmmTMB has no full VAR(1) for distinguishable dyads. Instead, each role gets
+its own AR(1) process:
 
-# Same-gender dyads: mean and difference AR processes
-ar1(0 + .is_female_x_female:factor(diaryday) | coupleID) +
-ar1(0 + .member_contrast_female_x_female_arbitrary:factor(diaryday) | coupleID) +
-ar1(0 + .is_male_x_male:factor(diaryday) | coupleID) +
-ar1(0 + .member_contrast_male_x_male_arbitrary:factor(diaryday) | coupleID) +
-
-# Female-male dyads: one AR process per role
-ar1(0 + .is_female_x_male_female:factor(diaryday) | coupleID) +
-ar1(0 + .is_female_x_male_male:factor(diaryday) | coupleID) +
-
-# Female-male dyads: shared and contrast AR processes of the couple
-ar1(0 + I(.is_female_x_male_female + .is_female_x_male_male):factor(diaryday) |
-      coupleID) +
-ar1(0 + .member_contrast_female_x_male_arbitrary:factor(diaryday) | coupleID)
-```
-
-The two role terms together equal the shared plus the contrast term. When the
-AR correlations are similar, variance moves between these four terms, and the
-model is not identified in practice. glmmTMB may still converge without a
-warning. In these data, this model ended with a lower log-likelihood than the
-smaller model below, which is nested in it. A log-likelihood below that of a
-nested model is the warning sign. Use all four terms only with many occasions
-and clearly different AR correlations.
-
-We start instead from the largest model that is identified here: one AR process
-per role and a shared couple process. Use the contrast term instead of the
-shared one if the partners' persistent parts are expected to move apart.
-
-```{r ild-ar-shared, eval = has_glmmTMB}
-ild_ar_shared_model <- update(
+```{r ild-ar, eval = has_glmmTMB}
+ild_ar_model <- update(
   ild_same_day_model,
   . ~ . +
 
-    # Same-gender dyads: mean and difference AR processes
+    # Same-gender dyads: mean and difference AR processes (full VAR(1))
     ar1(0 + .is_female_x_female:factor(diaryday) | coupleID) +
     ar1(0 + .member_contrast_female_x_female_arbitrary:factor(diaryday) |
           coupleID) +
@@ -468,30 +438,34 @@ ild_ar_shared_model <- update(
 
     # Female-male dyads: one AR process per role
     ar1(0 + .is_female_x_male_female:factor(diaryday) | coupleID) +
-    ar1(0 + .is_female_x_male_male:factor(diaryday) | coupleID) +
-
-    # Female-male dyads: shared AR process of the couple
-    ar1(0 + I(.is_female_x_male_female + .is_female_x_male_male):
-          factor(diaryday) | coupleID)
+    ar1(0 + .is_female_x_male_male:factor(diaryday) | coupleID)
 )
+
+dyadMLM::compare_nested_models(ild_ar_model, ild_same_day_model)
 ```
 
-Then drop the shared couple process, and then all AR processes:
+The two role processes are unrelated. To let the partners' persistent parts
+move together, add a shared process for the couple:
 
-```{r ild-ar-reduce, eval = has_glmmTMB}
-ild_ar_role_model <- update(
-  ild_ar_shared_model,
-  . ~ . - ar1(0 + I(.is_female_x_male_female + .is_female_x_male_male):
+```{r ild-ar-shared, eval = has_glmmTMB}
+ild_ar_shared_model <- update(
+  ild_ar_model,
+  . ~ . + ar1(0 + I(.is_female_x_male_female + .is_female_x_male_male):
                 factor(diaryday) | coupleID)
 )
 
-dyadMLM::compare_nested_models(ild_ar_shared_model, ild_ar_role_model)
-dyadMLM::compare_nested_models(ild_ar_role_model, ild_same_day_model)
+dyadMLM::compare_nested_models(ild_ar_shared_model, ild_ar_model)
 ```
 
-Here, the shared couple process adds nothing (p = 0.19), but the AR processes
-improve the fit clearly (p < 0.001). The data were simulated with one AR process
-per person and none for the couple.
+To let them move apart instead, use `.member_contrast_female_x_male_arbitrary`
+in place of the sum. Do not add both couple processes. Shared plus contrast
+equals female plus male, so that model is rarely identified. glmmTMB may still
+converge without a warning. If a model's log-likelihood is lower than that of a
+smaller model nested in it, the fit has failed.
+
+Here, the AR processes improve the fit (p < 0.001), and the shared process adds
+nothing (p = 0.19). The data were simulated with one AR process per person and
+none for the couple.
 
 With unequally spaced occasions, replace each `ar1()` term with `ou()` and a
 numeric time, such as `ou(0 + .is_female_x_male_female:elapsed_time | coupleID)`
