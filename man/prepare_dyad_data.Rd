@@ -68,7 +68,8 @@ actor and partner predictors. \code{"dim"} creates dyad-mean and
 within-dyad member-deviation predictors. DIM requires one final
 exchangeable dyad composition, which may result from pooling
 exchangeable compositions. \code{"dsm"} creates dyadic-score model
-predictor columns. \code{"none"} skips model-specific predictor
+predictor columns. DIM and DSM scores are \code{NA} unless both partners have a
+value. \code{"none"} skips model-specific predictor
 construction after validation, composition inference, and optional
 temporal predictor decomposition, and must be used alone. \code{"dim"} and
 \code{"dsm"} must be requested in separate calls.}
@@ -84,7 +85,10 @@ are requested and must be \code{NULL} otherwise.}
 \code{predictors}.
 \code{"none"} leaves predictors undecomposed before model-specific columns are
 constructed. \code{"2l"} indicates a two-level temporal predictor
-decomposition into within-person and between-person components. \code{"auto"}
+decomposition into within-person and between-person components. The
+between-person component is each person's mean centered on the mean of all
+person means, so each person counts equally, however many occasions they
+have. \code{"auto"}
 resolves to \code{"2l"} when both \code{time} and \code{predictors} are supplied, and
 to \code{"none"} otherwise. \code{"2l"} retains raw model-ready predictors in
 addition to their within-person and between-person components. For

@@ -51,7 +51,8 @@
 #'   within-dyad member-deviation predictors. DIM requires one final
 #'   exchangeable dyad composition, which may result from pooling
 #'   exchangeable compositions. `"dsm"` creates dyadic-score model
-#'   predictor columns. `"none"` skips model-specific predictor
+#'   predictor columns. DIM and DSM scores are `NA` unless both partners have a
+#'   value. `"none"` skips model-specific predictor
 #'   construction after validation, composition inference, and optional
 #'   temporal predictor decomposition, and must be used alone. `"dim"` and
 #'   `"dsm"` must be requested in separate calls.
@@ -65,7 +66,10 @@
 #'   `predictors`.
 #'   `"none"` leaves predictors undecomposed before model-specific columns are
 #'   constructed. `"2l"` indicates a two-level temporal predictor
-#'   decomposition into within-person and between-person components. `"auto"`
+#'   decomposition into within-person and between-person components. The
+#'   between-person component is each person's mean centered on the mean of all
+#'   person means, so each person counts equally, however many occasions they
+#'   have. `"auto"`
 #'   resolves to `"2l"` when both `time` and `predictors` are supplied, and
 #'   to `"none"` otherwise. `"2l"` retains raw model-ready predictors in
 #'   addition to their within-person and between-person components. For

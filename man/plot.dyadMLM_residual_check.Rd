@@ -81,7 +81,9 @@ with a warning.
 A flag is a red curve or point outside its blue envelope or range, or a red
 line outside its dashed limits. Each panel alone rarely flags a correct
 model, but flags add up across panels, roles, and predictor pages, so look
-for a consistent pattern, not any single flag. The
+for a consistent pattern, not any single flag. With roles and two predictor
+pages, about one in five correct models got at least one flag in the residual
+check. The
 \href{https://pascal-kueng.github.io/dyadMLM/articles/distribution-checks.html}{simulation study}
 reports how often correct and mismatched models were flagged.
 
