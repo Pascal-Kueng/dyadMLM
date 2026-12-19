@@ -35,10 +35,11 @@ acts only within its composition:
 | `us(1 | coupleID)` | `us(0 + .is_female_x_female | coupleID)` |
 | `us(0 + .member_contrast_arbitrary | coupleID)` | `us(0 + .member_contrast_female_x_female_arbitrary | coupleID)` |
 
-A distinguishable composition gets one indicator per role, such as
-`.is_female_x_male_female` and `.is_female_x_male_male`. Each person has
-exactly one active indicator, so the model separates into one APIM per
-composition. Covariances across compositions are not estimated, because each
+Each composition's member contrast is already 0 outside that composition, so
+the difference block only needs the right contrast column. A distinguishable
+composition gets one indicator per role, such as `.is_female_x_male_female`
+and `.is_female_x_male_male`. Each person has exactly one active indicator, so
+the model separates into one APIM per composition. Covariances across compositions are not estimated, because each
 dyad belongs to only one composition.
 
 Exchangeable compositions use the shared and difference blocks of
@@ -73,7 +74,7 @@ mixed_data <- dyadMLM::prepare_dyad_data(
 print(mixed_data, n = 4)
 ```
 
-## Full model
+## Fit the full model
 
 Each composition has its own intercept, actor effect and partner effect. In
 female-male dyads, these differ by role, and the residual covariance is a free
@@ -166,7 +167,7 @@ dyadMLM::recover_exchangeable_covariance(fm_exchangeable_model)
 The female-male variance is larger than either role's variance in the full
 model, and the covariance is close to zero. Women score higher than men in
 these data. Once both roles share one intercept, that difference moves into
-the residuals and pushes the partners apart.
+the residuals and lowers the covariance.
 
 ## Pool the same-gender compositions
 
@@ -204,8 +205,8 @@ dyadMLM::recover_exchangeable_covariance(same_gender_model)
 ## Pool all compositions
 
 The pooled indicator now adds up all four indicators, and the difference block
-all three member contrasts. Both are 1 or ±1 on every row, so this is the
-ordinary exchangeable APIM.
+all three member contrasts. The shared indicator is 1 and the contrast is ±1
+on every row, so this is the ordinary exchangeable APIM.
 
 ```{r all-model, eval = has_glmmTMB}
 all_pooled_model <- glmmTMB::glmmTMB(
@@ -247,12 +248,12 @@ dyadMLM::compare_nested_models(same_gender_model, all_pooled_model)
 ```
 
 Each test covers all constraints of its step together: the means, the effects
-and the covariance. In these data, every step fits worse, so the compositions
-should keep their own parameters.
+and the covariance. In these data, every step fits significantly worse
+(p < 0.001), so the compositions should keep their own parameters.
 
-You can mix and match. To pool only the residual covariance, keep the separate
-fixed effects and use the summed indicators in the random part only, or the
-other way round.
+The fixed and random parts can be pooled separately. To pool only the
+residual covariance, keep the separate fixed effects and use the summed
+indicators in the random part only, or the other way round.
 
 ## References
 
