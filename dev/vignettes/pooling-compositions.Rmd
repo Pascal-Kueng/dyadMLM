@@ -264,8 +264,8 @@ the residuals and lowers the covariance.
 ## Pool the same-gender compositions
 
 Female-female and male-male dyads now share their effects and their residual
-covariance. The difference block adds up their member contrasts, in the same
-order as the indicators in the shared block.
+covariance. The shared block adds up their indicators, and the difference
+block their member contrasts.
 
 ```{r same-gender-model, eval = has_glmmTMB}
 same_gender_model <- glmmTMB::glmmTMB(
@@ -281,8 +281,7 @@ same_gender_model <- glmmTMB::glmmTMB(
     I(.is_female_x_male_female + .is_female_x_male_male):.provided_support_gmc_actor +
     I(.is_female_x_male_female + .is_female_x_male_male):.provided_support_gmc_partner +
 
-    # Same-gender residual covariance: shared and difference block, with the
-    # member contrasts added up in the same order as the indicators
+    # Same-gender residual covariance: summed shared and difference blocks
     us(0 + I(.is_female_x_female + .is_male_x_male) | coupleID) +
     us(0 + I(.member_contrast_female_x_female_arbitrary +
              .member_contrast_male_x_male_arbitrary) | coupleID) +
@@ -330,10 +329,8 @@ all_pooled_model <- glmmTMB::glmmTMB(
 dyadMLM::recover_exchangeable_covariance(all_pooled_model)
 ```
 
-`recover_exchangeable_covariance()` finds a pooled pair when the indicators in
-the shared block follow the order of the contrasts in the difference block. A
-female-male composition counts as its two role indicators, in that order.
-Another order stops with an error that names the expected sum.
+`recover_exchangeable_covariance()` finds each pooled pair from the summed
+indicators and contrasts. The order of the terms in a sum does not matter.
 
 ## Test the constraints
 
