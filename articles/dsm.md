@@ -57,17 +57,21 @@ print(cross_dsm_data, n = 4)
 #> # female_x_male distinguishable 120 dyads
 #> #
 #> # Added columns:
-#> #   .composition              inferred dyad composition
-#> #   .composition_role         composition-specific member role
-#> #   .is_{role}                composition-role indicator columns
-#> #   .dsm_role_contrast        DSM role contrast: +0.5 for the first declared
-#> #                             role and -0.5 for the second declared role
-#> #   .{pred}_dyad_mean_gmc     dyad-mean predictor: dyad's average predictor
-#> #                             level, grand-mean centered
-#> #   .{pred}_within_dyad_diff  DSM signed predictor difference: first declared
-#> #                             role minus second declared role
+#> #   .composition                inferred dyad composition
+#> #   .composition_role           composition-specific member role
+#> #   .is_{role}                  composition-role indicator columns
+#> #   .member_contrast_arbitrary  composition-specific member contrasts coded
+#> #                               -1/+1 in arbitrary direction for
+#> #                               exchangeability-constrained random effects.
+#> #                               Values are 0 for other compositions
+#> #   .dsm_role_contrast          DSM role contrast: +0.5 for the first declared
+#> #                               role and -0.5 for the second declared role
+#> #   .{pred}_dyad_mean_gmc       dyad-mean predictor: dyad's average predictor
+#> #                               level, grand-mean centered
+#> #   .{pred}_within_dyad_diff    DSM signed predictor difference: first declared
+#> #                               role minus second declared role
 #> #
-#> # A tibble: 240 × 12
+#> # A tibble: 240 × 13
 #>   personID coupleID gender closeness provided_support .composition 
 #>      <int>    <int> <fct>      <dbl>            <dbl> <fct>        
 #> 1        1        1 female      4.71             4.49 female_x_male
@@ -75,8 +79,8 @@ print(cross_dsm_data, n = 4)
 #> 3        3        2 female      6.69             4.09 female_x_male
 #> 4        4        2 male        5.98             6.20 female_x_male
 #> # ℹ 236 more rows
-#> # ℹ 6 more variables: .composition_role <fct>, .is_female <dbl>,
-#> #   .is_male <dbl>, .dsm_role_contrast <dbl>,
+#> # ℹ 7 more variables: .composition_role <fct>, .is_female <dbl>,
+#> #   .is_male <dbl>, .member_contrast_arbitrary <dbl>, .dsm_role_contrast <dbl>,
 #> #   .provided_support_dyad_mean_gmc <dbl>,
 #> #   .provided_support_within_dyad_diff <dbl>
 ```
@@ -725,6 +729,10 @@ print(ild_dsm_data, n = 4)
 #> #   .composition                  inferred dyad composition
 #> #   .composition_role             composition-specific member role
 #> #   .is_{role}                    composition-role indicator columns
+#> #   .member_contrast_arbitrary    composition-specific member contrasts coded
+#> #                                 -1/+1 in arbitrary direction for
+#> #                                 exchangeability-constrained random effects.
+#> #                                 Values are 0 for other compositions
 #> #   .{pred}_cwp                   within-person predictor: momentary deviations
 #> #                                 from each person's usual level
 #> #   .{pred}_cbp                   between-person predictor: stable differences
@@ -747,7 +755,7 @@ print(ild_dsm_data, n = 4)
 #> #                                 difference: first declared role minus second
 #> #                                 declared role
 #> #
-#> # A tibble: 3,360 × 19
+#> # A tibble: 3,360 × 20
 #>   personID coupleID diaryday gender closeness provided_support .composition 
 #>      <int>    <int>    <int> <fct>      <dbl>            <dbl> <fct>        
 #> 1        1        1        0 female      3.74             4.93 female_x_male
@@ -755,12 +763,12 @@ print(ild_dsm_data, n = 4)
 #> 3        1        1        1 female      3.72             4.89 female_x_male
 #> 4        2        1        1 male        6.32             5.18 female_x_male
 #> # ℹ 3,356 more rows
-#> # ℹ 12 more variables: .composition_role <fct>, .is_female <dbl>,
-#> #   .is_male <dbl>, .provided_support_cwp <dbl>, .provided_support_cbp <dbl>,
+#> # ℹ 13 more variables: .composition_role <fct>, .is_female <dbl>,
+#> #   .is_male <dbl>, .member_contrast_arbitrary <dbl>,
+#> #   .provided_support_cwp <dbl>, .provided_support_cbp <dbl>,
 #> #   .dsm_role_contrast <dbl>, .provided_support_dyad_mean_gmc <dbl>,
 #> #   .provided_support_cwp_dyad_mean <dbl>,
-#> #   .provided_support_cbp_dyad_mean <dbl>,
-#> #   .provided_support_within_dyad_diff <dbl>, …
+#> #   .provided_support_cbp_dyad_mean <dbl>, …
 ```
 
 The specification below estimates same-day associations between support

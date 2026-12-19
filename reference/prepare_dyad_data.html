@@ -73,7 +73,7 @@ and model-ready columns for dyadic multilevel model parameterizations.</p>
 <span>  missing_role <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"error"</span>, <span class="st">"drop"</span><span class="op">)</span>,</span>
 <span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  short_colnames <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  include_arbitrary_member_contrast <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  include_arbitrary_member_contrast <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  add_apim_gmc_predictors <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -238,11 +238,10 @@ names. Other generated column names are unaffected.</p></dd>
 <dt id="arg-include-arbitrary-member-contrast">include_arbitrary_member_contrast<a class="anchor" aria-label="anchor" href="#arg-include-arbitrary-member-contrast"></a></dt>
 <dd><p>Whether to also generate arbitrary
 <code>.member_contrast_*</code> columns for distinguishable compositions. The default
-<code>FALSE</code> generates these columns only for exchangeable compositions.
-<code>TRUE</code> retains distinguishable composition metadata, composition roles,
-and role indicators. It only adds the contrast needed to fit an
-exchangeability-constrained random-effects model to the same prepared
-data. Use <code>set_exchangeable_compositions</code> instead to reclassify
+<code>TRUE</code> adds them, so the same prepared data can fit both the
+distinguishable model and the exchangeability-constrained model that
+<code><a href="compare_nested_models.html">compare_nested_models()</a></code> needs for a distinguishability test. Use
+<code>set_exchangeable_compositions</code> instead to reclassify
 compositions for pooling or DIM compatibility.</p></dd>
 
 
@@ -333,7 +332,7 @@ before being combined, so labels do not depend on row or member order.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> #   .{pred}_partner                    APIM partner predictor: partner's</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> #                                      original predictor values</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> #</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 6 × 14</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 6 × 15</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   dyad_id person_id role       x .composition    .composition_role   </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;fct&gt;</span>           <span style="color: #949494; font-style: italic;">&lt;fct&gt;</span>               </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span>       1         1 female     4 female_x_male   female_x_male_female</span>
@@ -342,9 +341,10 @@ before being combined, so labels do not depend on row or member order.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">4</span>       2         4 female     6 female_x_female female_x_female     </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">5</span>       3         5 male       3 male_x_male     male_x_male         </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">6</span>       3         6 male       8 male_x_male     male_x_male         </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># ℹ 8 more variables: .is_female_x_female &lt;dbl&gt;,</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># ℹ 9 more variables: .is_female_x_female &lt;dbl&gt;,</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;">#   .is_female_x_male_female &lt;dbl&gt;, .is_female_x_male_male &lt;dbl&gt;,</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;">#   .is_male_x_male &lt;dbl&gt;, .member_contrast_female_x_female_arbitrary &lt;dbl&gt;,</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;">#   .member_contrast_female_x_male_arbitrary &lt;dbl&gt;,</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;">#   .member_contrast_male_x_male_arbitrary &lt;dbl&gt;, .x_actor &lt;dbl&gt;,</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;">#   .x_partner &lt;dbl&gt;</span></span>
 <span class="r-in"><span></span></span>

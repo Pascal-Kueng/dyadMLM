@@ -25,7 +25,7 @@ prepare_dyad_data(
   missing_role = c("error", "drop"),
   seed = NULL,
   short_colnames = TRUE,
-  include_arbitrary_member_contrast = FALSE,
+  include_arbitrary_member_contrast = TRUE,
   add_apim_gmc_predictors = FALSE
 )
 ```
@@ -187,13 +187,13 @@ prepare_dyad_data(
 - include_arbitrary_member_contrast:
 
   Whether to also generate arbitrary `.member_contrast_*` columns for
-  distinguishable compositions. The default `FALSE` generates these
-  columns only for exchangeable compositions. `TRUE` retains
-  distinguishable composition metadata, composition roles, and role
-  indicators. It only adds the contrast needed to fit an
-  exchangeability-constrained random-effects model to the same prepared
-  data. Use `set_exchangeable_compositions` instead to reclassify
-  compositions for pooling or DIM compatibility.
+  distinguishable compositions. The default `TRUE` adds them, so the
+  same prepared data can fit both the distinguishable model and the
+  exchangeability-constrained model that
+  [`compare_nested_models()`](https://pascal-kueng.github.io/dyadMLM/reference/compare_nested_models.md)
+  needs for a distinguishability test. Use
+  `set_exchangeable_compositions` instead to reclassify compositions for
+  pooling or DIM compatibility.
 
 - add_apim_gmc_predictors:
 
@@ -285,7 +285,7 @@ print(prepared)
 #> #   .{pred}_partner                    APIM partner predictor: partner's
 #> #                                      original predictor values
 #> #
-#> # A tibble: 6 × 14
+#> # A tibble: 6 × 15
 #>   dyad_id person_id role       x .composition    .composition_role   
 #>     <dbl>     <dbl> <chr>  <dbl> <fct>           <fct>               
 #> 1       1         1 female     4 female_x_male   female_x_male_female
@@ -294,9 +294,10 @@ print(prepared)
 #> 4       2         4 female     6 female_x_female female_x_female     
 #> 5       3         5 male       3 male_x_male     male_x_male         
 #> 6       3         6 male       8 male_x_male     male_x_male         
-#> # ℹ 8 more variables: .is_female_x_female <dbl>,
+#> # ℹ 9 more variables: .is_female_x_female <dbl>,
 #> #   .is_female_x_male_female <dbl>, .is_female_x_male_male <dbl>,
 #> #   .is_male_x_male <dbl>, .member_contrast_female_x_female_arbitrary <dbl>,
+#> #   .member_contrast_female_x_male_arbitrary <dbl>,
 #> #   .member_contrast_male_x_male_arbitrary <dbl>, .x_actor <dbl>,
 #> #   .x_partner <dbl>
 

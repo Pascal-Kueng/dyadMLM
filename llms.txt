@@ -127,7 +127,6 @@ prepared_data <- prepare_dyad_data(
   # we can fit both a distinguishable and an exchangeable model on the same
   # prepared data.
   role = gender,
-  include_arbitrary_member_contrast = TRUE,
 
   predictors = provided_support,
   model_types = "apim",

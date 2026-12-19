@@ -196,7 +196,6 @@ such as <code>us(0 + .is_female + .is_male | coupleID)</code> and
 <span>  <span class="co"># default. This example focuses on `female-male` dyads, so we restrict the</span></span>
 <span>  <span class="co"># analysis here.</span></span>
 <span>  keep_compositions <span class="op">=</span> <span class="st">"female-male"</span>,</span>
-<span>  include_arbitrary_member_contrast <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  seed <span class="op">=</span> <span class="fl">123</span></span>
 <span><span class="op">)</span></span>
 <span></span>
@@ -243,9 +242,8 @@ such as <code>us(0 + .is_female + .is_male | coupleID)</code> and
 <span><span class="co">#&gt; <span style="color: #949494;">#   .provided_support_gmc &lt;dbl&gt;, .provided_support_actor &lt;dbl&gt;,</span></span></span>
 <span><span class="co">#&gt; <span style="color: #949494;">#   .provided_support_partner &lt;dbl&gt;, .provided_support_gmc_actor &lt;dbl&gt;,</span></span></span>
 <span><span class="co">#&gt; <span style="color: #949494;">#   .provided_support_gmc_partner &lt;dbl&gt;</span></span></span></code></pre></div>
-<p>The optional member contrast is used later for the restricted model.
-It does not change the composition’s distinguishable metadata or role
-indicators.</p>
+<p>The member contrast <code>.member_contrast_arbitrary</code> is used
+later for the restricted model.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">apim_distinguishable_model</span> <span class="op">&lt;-</span> <span class="fu">glmmTMB</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/glmmTMB/man/glmmTMB.html" class="external-link">glmmTMB</a></span><span class="op">(</span></span>
 <span>  <span class="va">closeness</span> <span class="op">~</span></span>

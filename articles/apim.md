@@ -121,7 +121,6 @@ apim_distinguishable_data <- dyadMLM::prepare_dyad_data(
   # default. This example focuses on `female-male` dyads, so we restrict the
   # analysis here.
   keep_compositions = "female-male",
-  include_arbitrary_member_contrast = TRUE,
   seed = 123
 )
 
@@ -170,9 +169,8 @@ print(apim_distinguishable_data, n=4)
 #> #   .provided_support_gmc_partner <dbl>
 ```
 
-The optional member contrast is used later for the restricted model. It
-does not change the composition’s distinguishable metadata or role
-indicators.
+The member contrast `.member_contrast_arbitrary` is used later for the
+restricted model.
 
 ``` r
 

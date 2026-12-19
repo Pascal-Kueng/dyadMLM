@@ -47,7 +47,9 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="dyadmlm-development-version">dyadMLM (development version)<a class="anchor" aria-label="anchor" href="#dyadmlm-development-version"></a></h2>
-</div>
+<ul><li>
+<code><a href="../reference/prepare_dyad_data.html">prepare_dyad_data()</a></code> now adds <code>.member_contrast_*</code> columns for distinguishable compositions by default (<code>include_arbitrary_member_contrast = TRUE</code>). The prepared data can then fit both models of the distinguishability test in <code><a href="../reference/compare_nested_models.html">compare_nested_models()</a></code> without preparing the data again (<a href="https://github.com/Pascal-Kueng/dyadMLM/issues/235" class="external-link">#235</a>).</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.3.1" id="dyadmlm-031">dyadMLM 0.3.1<a class="anchor" aria-label="anchor" href="#dyadmlm-031"></a></h2><p class="text-muted">CRAN release: 2026-11-28</p>
 <ul><li><p><code><a href="../reference/recover_exchangeable_covariance.html">recover_exchangeable_covariance()</a></code> now warns when a <code>glmmTMB</code> model also has a term with a time structure, such as <code>ar1()</code> or <code>ou()</code>. The recovered same-occasion covariance does not include that term’s variance (<a href="https://github.com/Pascal-Kueng/dyadMLM/issues/199" class="external-link">#199</a>).</p></li>

@@ -277,24 +277,28 @@ composition.</p>
 <span><span class="co">#&gt; # female_x_male distinguishable 120 dyads</span></span>
 <span><span class="co">#&gt; #</span></span>
 <span><span class="co">#&gt; # Added columns:</span></span>
-<span><span class="co">#&gt; #   .composition         inferred dyad composition</span></span>
-<span><span class="co">#&gt; #   .composition_role    composition-specific member role</span></span>
-<span><span class="co">#&gt; #   .is_{role}           composition-role indicator columns</span></span>
-<span><span class="co">#&gt; #   .{pred}_actor        APIM actor predictor: actor's original predictor</span></span>
-<span><span class="co">#&gt; #                        values</span></span>
-<span><span class="co">#&gt; #   .{pred}_partner      APIM partner predictor: partner's original predictor</span></span>
-<span><span class="co">#&gt; #                        values</span></span>
-<span><span class="co">#&gt; #   .{pred}_gmc          APIM grand-mean-centered predictor source: original</span></span>
-<span><span class="co">#&gt; #                        values minus the mean across all retained non-missing</span></span>
-<span><span class="co">#&gt; #                        observations</span></span>
-<span><span class="co">#&gt; #   .{pred}_gmc_actor    APIM grand-mean-centered actor predictor: actor's</span></span>
-<span><span class="co">#&gt; #                        value relative to the mean across all retained</span></span>
-<span><span class="co">#&gt; #                        non-missing observations</span></span>
-<span><span class="co">#&gt; #   .{pred}_gmc_partner  APIM grand-mean-centered partner predictor: partner's</span></span>
-<span><span class="co">#&gt; #                        value relative to the mean across all retained</span></span>
-<span><span class="co">#&gt; #                        non-missing observations</span></span>
+<span><span class="co">#&gt; #   .composition                inferred dyad composition</span></span>
+<span><span class="co">#&gt; #   .composition_role           composition-specific member role</span></span>
+<span><span class="co">#&gt; #   .is_{role}                  composition-role indicator columns</span></span>
+<span><span class="co">#&gt; #   .member_contrast_arbitrary  composition-specific member contrasts coded</span></span>
+<span><span class="co">#&gt; #                               -1/+1 in arbitrary direction for</span></span>
+<span><span class="co">#&gt; #                               exchangeability-constrained random effects.</span></span>
+<span><span class="co">#&gt; #                               Values are 0 for other compositions</span></span>
+<span><span class="co">#&gt; #   .{pred}_actor               APIM actor predictor: actor's original</span></span>
+<span><span class="co">#&gt; #                               predictor values</span></span>
+<span><span class="co">#&gt; #   .{pred}_partner             APIM partner predictor: partner's original</span></span>
+<span><span class="co">#&gt; #                               predictor values</span></span>
+<span><span class="co">#&gt; #   .{pred}_gmc                 APIM grand-mean-centered predictor source:</span></span>
+<span><span class="co">#&gt; #                               original values minus the mean across all</span></span>
+<span><span class="co">#&gt; #                               retained non-missing observations</span></span>
+<span><span class="co">#&gt; #   .{pred}_gmc_actor           APIM grand-mean-centered actor predictor:</span></span>
+<span><span class="co">#&gt; #                               actor's value relative to the mean across all</span></span>
+<span><span class="co">#&gt; #                               retained non-missing observations</span></span>
+<span><span class="co">#&gt; #   .{pred}_gmc_partner         APIM grand-mean-centered partner predictor:</span></span>
+<span><span class="co">#&gt; #                               partner's value relative to the mean across all</span></span>
+<span><span class="co">#&gt; #                               retained non-missing observations</span></span>
 <span><span class="co">#&gt; #</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 240 × 14</span></span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 240 × 15</span></span></span>
 <span><span class="co">#&gt;   personID coupleID gender closeness provided_support .composition </span></span>
 <span><span class="co">#&gt;      <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;fct&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>            <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;fct&gt;</span>        </span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>        1        1 female      4.71             4.49 female_x_male</span></span>
@@ -302,8 +306,9 @@ composition.</p>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span>        3        2 female      6.69             4.09 female_x_male</span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span>        4        2 male        5.98             6.20 female_x_male</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># ℹ 236 more rows</span></span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># ℹ 8 more variables: .composition_role &lt;fct&gt;, .is_female &lt;dbl&gt;,</span></span></span>
-<span><span class="co">#&gt; <span style="color: #949494;">#   .is_male &lt;dbl&gt;, .provided_support_gmc &lt;dbl&gt;, .provided_support_actor &lt;dbl&gt;,</span></span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># ℹ 9 more variables: .composition_role &lt;fct&gt;, .is_female &lt;dbl&gt;,</span></span></span>
+<span><span class="co">#&gt; <span style="color: #949494;">#   .is_male &lt;dbl&gt;, .member_contrast_arbitrary &lt;dbl&gt;,</span></span></span>
+<span><span class="co">#&gt; <span style="color: #949494;">#   .provided_support_gmc &lt;dbl&gt;, .provided_support_actor &lt;dbl&gt;,</span></span></span>
 <span><span class="co">#&gt; <span style="color: #949494;">#   .provided_support_partner &lt;dbl&gt;, .provided_support_gmc_actor &lt;dbl&gt;,</span></span></span>
 <span><span class="co">#&gt; <span style="color: #949494;">#   .provided_support_gmc_partner &lt;dbl&gt;</span></span></span></code></pre></div>
 <p>The function retained 120 female-male dyads and created raw and
@@ -458,17 +463,21 @@ al. 2018)</span>.</p>
 <span><span class="co">#&gt; # female_x_male distinguishable 120 dyads</span></span>
 <span><span class="co">#&gt; #</span></span>
 <span><span class="co">#&gt; # Added columns:</span></span>
-<span><span class="co">#&gt; #   .composition              inferred dyad composition</span></span>
-<span><span class="co">#&gt; #   .composition_role         composition-specific member role</span></span>
-<span><span class="co">#&gt; #   .is_{role}                composition-role indicator columns</span></span>
-<span><span class="co">#&gt; #   .dsm_role_contrast        DSM role contrast: +0.5 for the first declared</span></span>
-<span><span class="co">#&gt; #                             role and -0.5 for the second declared role</span></span>
-<span><span class="co">#&gt; #   .{pred}_dyad_mean_gmc     dyad-mean predictor: dyad's average predictor</span></span>
-<span><span class="co">#&gt; #                             level, grand-mean centered</span></span>
-<span><span class="co">#&gt; #   .{pred}_within_dyad_diff  DSM signed predictor difference: first declared</span></span>
-<span><span class="co">#&gt; #                             role minus second declared role</span></span>
+<span><span class="co">#&gt; #   .composition                inferred dyad composition</span></span>
+<span><span class="co">#&gt; #   .composition_role           composition-specific member role</span></span>
+<span><span class="co">#&gt; #   .is_{role}                  composition-role indicator columns</span></span>
+<span><span class="co">#&gt; #   .member_contrast_arbitrary  composition-specific member contrasts coded</span></span>
+<span><span class="co">#&gt; #                               -1/+1 in arbitrary direction for</span></span>
+<span><span class="co">#&gt; #                               exchangeability-constrained random effects.</span></span>
+<span><span class="co">#&gt; #                               Values are 0 for other compositions</span></span>
+<span><span class="co">#&gt; #   .dsm_role_contrast          DSM role contrast: +0.5 for the first declared</span></span>
+<span><span class="co">#&gt; #                               role and -0.5 for the second declared role</span></span>
+<span><span class="co">#&gt; #   .{pred}_dyad_mean_gmc       dyad-mean predictor: dyad's average predictor</span></span>
+<span><span class="co">#&gt; #                               level, grand-mean centered</span></span>
+<span><span class="co">#&gt; #   .{pred}_within_dyad_diff    DSM signed predictor difference: first declared</span></span>
+<span><span class="co">#&gt; #                               role minus second declared role</span></span>
 <span><span class="co">#&gt; #</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 240 × 12</span></span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 240 × 13</span></span></span>
 <span><span class="co">#&gt;   personID coupleID gender closeness provided_support .composition </span></span>
 <span><span class="co">#&gt;      <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;fct&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>            <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;fct&gt;</span>        </span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>        1        1 female      4.71             4.49 female_x_male</span></span>
@@ -476,8 +485,8 @@ al. 2018)</span>.</p>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span>        3        2 female      6.69             4.09 female_x_male</span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span>        4        2 male        5.98             6.20 female_x_male</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># ℹ 236 more rows</span></span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># ℹ 6 more variables: .composition_role &lt;fct&gt;, .is_female &lt;dbl&gt;,</span></span></span>
-<span><span class="co">#&gt; <span style="color: #949494;">#   .is_male &lt;dbl&gt;, .dsm_role_contrast &lt;dbl&gt;,</span></span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># ℹ 7 more variables: .composition_role &lt;fct&gt;, .is_female &lt;dbl&gt;,</span></span></span>
+<span><span class="co">#&gt; <span style="color: #949494;">#   .is_male &lt;dbl&gt;, .member_contrast_arbitrary &lt;dbl&gt;, .dsm_role_contrast &lt;dbl&gt;,</span></span></span>
 <span><span class="co">#&gt; <span style="color: #949494;">#   .provided_support_dyad_mean_gmc &lt;dbl&gt;,</span></span></span>
 <span><span class="co">#&gt; <span style="color: #949494;">#   .provided_support_within_dyad_diff &lt;dbl&gt;</span></span></span></code></pre></div>
 <p>APIM GMC uses all retained non-missing values. DIM and DSM center
@@ -526,28 +535,33 @@ variable to <code><a href="../reference/prepare_dyad_data.html">dyadMLM::prepare
 <span><span class="co">#&gt; # female_x_male distinguishable 120 dyads</span></span>
 <span><span class="co">#&gt; #</span></span>
 <span><span class="co">#&gt; # Added columns:</span></span>
-<span><span class="co">#&gt; #   .composition         inferred dyad composition</span></span>
-<span><span class="co">#&gt; #   .composition_role    composition-specific member role</span></span>
-<span><span class="co">#&gt; #   .is_{role}           composition-role indicator columns</span></span>
-<span><span class="co">#&gt; #   .{pred}_cwp          within-person predictor: momentary deviations from</span></span>
-<span><span class="co">#&gt; #                        each person's usual level</span></span>
-<span><span class="co">#&gt; #   .{pred}_cbp          between-person predictor: stable differences from the</span></span>
-<span><span class="co">#&gt; #                        average person's usual level</span></span>
-<span><span class="co">#&gt; #   .{pred}_actor        APIM actor predictor: actor's original predictor</span></span>
-<span><span class="co">#&gt; #                        values</span></span>
-<span><span class="co">#&gt; #   .{pred}_partner      APIM partner predictor: partner's original predictor</span></span>
-<span><span class="co">#&gt; #                        values</span></span>
-<span><span class="co">#&gt; #   .{pred}_cwp_actor    APIM within-person actor predictor: actor's momentary</span></span>
-<span><span class="co">#&gt; #                        deviations from their usual level</span></span>
-<span><span class="co">#&gt; #   .{pred}_cwp_partner  APIM within-person partner predictor: partner's</span></span>
-<span><span class="co">#&gt; #                        momentary deviations from their usual level</span></span>
-<span><span class="co">#&gt; #   .{pred}_cbp_actor    APIM between-person actor predictor: actor's stable</span></span>
-<span><span class="co">#&gt; #                        difference from the average person's usual level</span></span>
-<span><span class="co">#&gt; #   .{pred}_cbp_partner  APIM between-person partner predictor: partner's</span></span>
-<span><span class="co">#&gt; #                        stable difference from the average person's usual</span></span>
-<span><span class="co">#&gt; #                        level</span></span>
+<span><span class="co">#&gt; #   .composition                inferred dyad composition</span></span>
+<span><span class="co">#&gt; #   .composition_role           composition-specific member role</span></span>
+<span><span class="co">#&gt; #   .is_{role}                  composition-role indicator columns</span></span>
+<span><span class="co">#&gt; #   .member_contrast_arbitrary  composition-specific member contrasts coded</span></span>
+<span><span class="co">#&gt; #                               -1/+1 in arbitrary direction for</span></span>
+<span><span class="co">#&gt; #                               exchangeability-constrained random effects.</span></span>
+<span><span class="co">#&gt; #                               Values are 0 for other compositions</span></span>
+<span><span class="co">#&gt; #   .{pred}_cwp                 within-person predictor: momentary deviations</span></span>
+<span><span class="co">#&gt; #                               from each person's usual level</span></span>
+<span><span class="co">#&gt; #   .{pred}_cbp                 between-person predictor: stable differences</span></span>
+<span><span class="co">#&gt; #                               from the average person's usual level</span></span>
+<span><span class="co">#&gt; #   .{pred}_actor               APIM actor predictor: actor's original</span></span>
+<span><span class="co">#&gt; #                               predictor values</span></span>
+<span><span class="co">#&gt; #   .{pred}_partner             APIM partner predictor: partner's original</span></span>
+<span><span class="co">#&gt; #                               predictor values</span></span>
+<span><span class="co">#&gt; #   .{pred}_cwp_actor           APIM within-person actor predictor: actor's</span></span>
+<span><span class="co">#&gt; #                               momentary deviations from their usual level</span></span>
+<span><span class="co">#&gt; #   .{pred}_cwp_partner         APIM within-person partner predictor: partner's</span></span>
+<span><span class="co">#&gt; #                               momentary deviations from their usual level</span></span>
+<span><span class="co">#&gt; #   .{pred}_cbp_actor           APIM between-person actor predictor: actor's</span></span>
+<span><span class="co">#&gt; #                               stable difference from the average person's</span></span>
+<span><span class="co">#&gt; #                               usual level</span></span>
+<span><span class="co">#&gt; #   .{pred}_cbp_partner         APIM between-person partner predictor:</span></span>
+<span><span class="co">#&gt; #                               partner's stable difference from the average</span></span>
+<span><span class="co">#&gt; #                               person's usual level</span></span>
 <span><span class="co">#&gt; #</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 3,360 × 18</span></span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 3,360 × 19</span></span></span>
 <span><span class="co">#&gt;   personID coupleID diaryday gender closeness provided_support .composition </span></span>
 <span><span class="co">#&gt;      <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;fct&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>            <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;fct&gt;</span>        </span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>        1        1        0 female      3.74             4.93 female_x_male</span></span>
@@ -557,8 +571,9 @@ variable to <code><a href="../reference/prepare_dyad_data.html">dyadMLM::prepare
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span>        1        1        2 female      2.45             4.38 female_x_male</span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">6</span>        2        1        2 male        3.44             4.99 female_x_male</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># ℹ 3,354 more rows</span></span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># ℹ 11 more variables: .composition_role &lt;fct&gt;, .is_female &lt;dbl&gt;,</span></span></span>
-<span><span class="co">#&gt; <span style="color: #949494;">#   .is_male &lt;dbl&gt;, .provided_support_cwp &lt;dbl&gt;, .provided_support_cbp &lt;dbl&gt;,</span></span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># ℹ 12 more variables: .composition_role &lt;fct&gt;, .is_female &lt;dbl&gt;,</span></span></span>
+<span><span class="co">#&gt; <span style="color: #949494;">#   .is_male &lt;dbl&gt;, .member_contrast_arbitrary &lt;dbl&gt;,</span></span></span>
+<span><span class="co">#&gt; <span style="color: #949494;">#   .provided_support_cwp &lt;dbl&gt;, .provided_support_cbp &lt;dbl&gt;,</span></span></span>
 <span><span class="co">#&gt; <span style="color: #949494;">#   .provided_support_actor &lt;dbl&gt;, .provided_support_partner &lt;dbl&gt;,</span></span></span>
 <span><span class="co">#&gt; <span style="color: #949494;">#   .provided_support_cwp_actor &lt;dbl&gt;, .provided_support_cwp_partner &lt;dbl&gt;,</span></span></span>
 <span><span class="co">#&gt; <span style="color: #949494;">#   .provided_support_cbp_actor &lt;dbl&gt;, .provided_support_cbp_partner &lt;dbl&gt;</span></span></span></code></pre></div>
@@ -706,7 +721,7 @@ automatically:</p>
 <span><span class="co">#&gt; #                                      effects. Values are 0 for other</span></span>
 <span><span class="co">#&gt; #                                      compositions</span></span>
 <span><span class="co">#&gt; #</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 720 × 13</span></span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 720 × 14</span></span></span>
 <span><span class="co">#&gt;   personID coupleID gender closeness provided_support .composition </span></span>
 <span><span class="co">#&gt;      <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;fct&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>            <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;fct&gt;</span>        </span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>        1        1 female      4.71             4.49 female_x_male</span></span>
@@ -714,9 +729,10 @@ automatically:</p>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span>        3        2 female      6.69             4.09 female_x_male</span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span>        4        2 male        5.98             6.20 female_x_male</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># ℹ 716 more rows</span></span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># ℹ 7 more variables: .composition_role &lt;fct&gt;, .is_female_x_female &lt;dbl&gt;,</span></span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># ℹ 8 more variables: .composition_role &lt;fct&gt;, .is_female_x_female &lt;dbl&gt;,</span></span></span>
 <span><span class="co">#&gt; <span style="color: #949494;">#   .is_female_x_male_female &lt;dbl&gt;, .is_female_x_male_male &lt;dbl&gt;,</span></span></span>
 <span><span class="co">#&gt; <span style="color: #949494;">#   .is_male_x_male &lt;dbl&gt;, .member_contrast_female_x_female_arbitrary &lt;dbl&gt;,</span></span></span>
+<span><span class="co">#&gt; <span style="color: #949494;">#   .member_contrast_female_x_male_arbitrary &lt;dbl&gt;,</span></span></span>
 <span><span class="co">#&gt; <span style="color: #949494;">#   .member_contrast_male_x_male_arbitrary &lt;dbl&gt;</span></span></span></code></pre></div>
 <p>Note that when role compositions are available, each
 <em>exchangeable</em> composition receives its own difference contrast,
@@ -878,7 +894,7 @@ dyads:</p>
 <span><span class="co">#&gt; #                                      effects. Values are 0 for other</span></span>
 <span><span class="co">#&gt; #                                      compositions</span></span>
 <span><span class="co">#&gt; #</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 720 × 11</span></span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 720 × 12</span></span></span>
 <span><span class="co">#&gt;    personID coupleID gender closeness provided_support .composition </span></span>
 <span><span class="co">#&gt;       <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;fct&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>            <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;fct&gt;</span>        </span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;"> 1</span>        1        1 female      4.71             4.49 female_x_male</span></span>
@@ -892,8 +908,9 @@ dyads:</p>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;"> 9</span>        9        5 female      7.54             5.78 female_x_male</span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">10</span>       10        5 male        5.19             4.98 female_x_male</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># ℹ 710 more rows</span></span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># ℹ 5 more variables: .composition_role &lt;fct&gt;, .is_female_x_male_female &lt;dbl&gt;,</span></span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># ℹ 6 more variables: .composition_role &lt;fct&gt;, .is_female_x_male_female &lt;dbl&gt;,</span></span></span>
 <span><span class="co">#&gt; <span style="color: #949494;">#   .is_female_x_male_male &lt;dbl&gt;, .is_same_sex &lt;dbl&gt;,</span></span></span>
+<span><span class="co">#&gt; <span style="color: #949494;">#   .member_contrast_female_x_male_arbitrary &lt;dbl&gt;,</span></span></span>
 <span><span class="co">#&gt; <span style="color: #949494;">#   .member_contrast_same_sex_arbitrary &lt;dbl&gt;</span></span></span></code></pre></div>
 <p>Note that you cannot pool distinguishable dyads. If we wanted to pool
 <code>female-male</code> with <code>male-male</code>, we would first

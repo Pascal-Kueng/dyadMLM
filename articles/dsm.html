@@ -140,17 +140,21 @@ shifting it manually.</p>
 <span><span class="co">#&gt; # female_x_male distinguishable 120 dyads</span></span>
 <span><span class="co">#&gt; #</span></span>
 <span><span class="co">#&gt; # Added columns:</span></span>
-<span><span class="co">#&gt; #   .composition              inferred dyad composition</span></span>
-<span><span class="co">#&gt; #   .composition_role         composition-specific member role</span></span>
-<span><span class="co">#&gt; #   .is_{role}                composition-role indicator columns</span></span>
-<span><span class="co">#&gt; #   .dsm_role_contrast        DSM role contrast: +0.5 for the first declared</span></span>
-<span><span class="co">#&gt; #                             role and -0.5 for the second declared role</span></span>
-<span><span class="co">#&gt; #   .{pred}_dyad_mean_gmc     dyad-mean predictor: dyad's average predictor</span></span>
-<span><span class="co">#&gt; #                             level, grand-mean centered</span></span>
-<span><span class="co">#&gt; #   .{pred}_within_dyad_diff  DSM signed predictor difference: first declared</span></span>
-<span><span class="co">#&gt; #                             role minus second declared role</span></span>
+<span><span class="co">#&gt; #   .composition                inferred dyad composition</span></span>
+<span><span class="co">#&gt; #   .composition_role           composition-specific member role</span></span>
+<span><span class="co">#&gt; #   .is_{role}                  composition-role indicator columns</span></span>
+<span><span class="co">#&gt; #   .member_contrast_arbitrary  composition-specific member contrasts coded</span></span>
+<span><span class="co">#&gt; #                               -1/+1 in arbitrary direction for</span></span>
+<span><span class="co">#&gt; #                               exchangeability-constrained random effects.</span></span>
+<span><span class="co">#&gt; #                               Values are 0 for other compositions</span></span>
+<span><span class="co">#&gt; #   .dsm_role_contrast          DSM role contrast: +0.5 for the first declared</span></span>
+<span><span class="co">#&gt; #                               role and -0.5 for the second declared role</span></span>
+<span><span class="co">#&gt; #   .{pred}_dyad_mean_gmc       dyad-mean predictor: dyad's average predictor</span></span>
+<span><span class="co">#&gt; #                               level, grand-mean centered</span></span>
+<span><span class="co">#&gt; #   .{pred}_within_dyad_diff    DSM signed predictor difference: first declared</span></span>
+<span><span class="co">#&gt; #                               role minus second declared role</span></span>
 <span><span class="co">#&gt; #</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 240 × 12</span></span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 240 × 13</span></span></span>
 <span><span class="co">#&gt;   personID coupleID gender closeness provided_support .composition </span></span>
 <span><span class="co">#&gt;      <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;fct&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>            <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;fct&gt;</span>        </span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>        1        1 female      4.71             4.49 female_x_male</span></span>
@@ -158,8 +162,8 @@ shifting it manually.</p>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span>        3        2 female      6.69             4.09 female_x_male</span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span>        4        2 male        5.98             6.20 female_x_male</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># ℹ 236 more rows</span></span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># ℹ 6 more variables: .composition_role &lt;fct&gt;, .is_female &lt;dbl&gt;,</span></span></span>
-<span><span class="co">#&gt; <span style="color: #949494;">#   .is_male &lt;dbl&gt;, .dsm_role_contrast &lt;dbl&gt;,</span></span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># ℹ 7 more variables: .composition_role &lt;fct&gt;, .is_female &lt;dbl&gt;,</span></span></span>
+<span><span class="co">#&gt; <span style="color: #949494;">#   .is_male &lt;dbl&gt;, .member_contrast_arbitrary &lt;dbl&gt;, .dsm_role_contrast &lt;dbl&gt;,</span></span></span>
 <span><span class="co">#&gt; <span style="color: #949494;">#   .provided_support_dyad_mean_gmc &lt;dbl&gt;,</span></span></span>
 <span><span class="co">#&gt; <span style="color: #949494;">#   .provided_support_within_dyad_diff &lt;dbl&gt;</span></span></span></code></pre></div>
 <p>With this notation, <code>dyadMLM</code> creates the equivalent
@@ -873,6 +877,10 @@ models and their cautions, see the <a href="apim.html#dynamic-models">dynamic IL
 <span><span class="co">#&gt; #   .composition                  inferred dyad composition</span></span>
 <span><span class="co">#&gt; #   .composition_role             composition-specific member role</span></span>
 <span><span class="co">#&gt; #   .is_{role}                    composition-role indicator columns</span></span>
+<span><span class="co">#&gt; #   .member_contrast_arbitrary    composition-specific member contrasts coded</span></span>
+<span><span class="co">#&gt; #                                 -1/+1 in arbitrary direction for</span></span>
+<span><span class="co">#&gt; #                                 exchangeability-constrained random effects.</span></span>
+<span><span class="co">#&gt; #                                 Values are 0 for other compositions</span></span>
 <span><span class="co">#&gt; #   .{pred}_cwp                   within-person predictor: momentary deviations</span></span>
 <span><span class="co">#&gt; #                                 from each person's usual level</span></span>
 <span><span class="co">#&gt; #   .{pred}_cbp                   between-person predictor: stable differences</span></span>
@@ -895,7 +903,7 @@ models and their cautions, see the <a href="apim.html#dynamic-models">dynamic IL
 <span><span class="co">#&gt; #                                 difference: first declared role minus second</span></span>
 <span><span class="co">#&gt; #                                 declared role</span></span>
 <span><span class="co">#&gt; #</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 3,360 × 19</span></span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 3,360 × 20</span></span></span>
 <span><span class="co">#&gt;   personID coupleID diaryday gender closeness provided_support .composition </span></span>
 <span><span class="co">#&gt;      <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;fct&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>            <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;fct&gt;</span>        </span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>        1        1        0 female      3.74             4.93 female_x_male</span></span>
@@ -903,12 +911,12 @@ models and their cautions, see the <a href="apim.html#dynamic-models">dynamic IL
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span>        1        1        1 female      3.72             4.89 female_x_male</span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span>        2        1        1 male        6.32             5.18 female_x_male</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># ℹ 3,356 more rows</span></span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># ℹ 12 more variables: .composition_role &lt;fct&gt;, .is_female &lt;dbl&gt;,</span></span></span>
-<span><span class="co">#&gt; <span style="color: #949494;">#   .is_male &lt;dbl&gt;, .provided_support_cwp &lt;dbl&gt;, .provided_support_cbp &lt;dbl&gt;,</span></span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># ℹ 13 more variables: .composition_role &lt;fct&gt;, .is_female &lt;dbl&gt;,</span></span></span>
+<span><span class="co">#&gt; <span style="color: #949494;">#   .is_male &lt;dbl&gt;, .member_contrast_arbitrary &lt;dbl&gt;,</span></span></span>
+<span><span class="co">#&gt; <span style="color: #949494;">#   .provided_support_cwp &lt;dbl&gt;, .provided_support_cbp &lt;dbl&gt;,</span></span></span>
 <span><span class="co">#&gt; <span style="color: #949494;">#   .dsm_role_contrast &lt;dbl&gt;, .provided_support_dyad_mean_gmc &lt;dbl&gt;,</span></span></span>
 <span><span class="co">#&gt; <span style="color: #949494;">#   .provided_support_cwp_dyad_mean &lt;dbl&gt;,</span></span></span>
-<span><span class="co">#&gt; <span style="color: #949494;">#   .provided_support_cbp_dyad_mean &lt;dbl&gt;,</span></span></span>
-<span><span class="co">#&gt; <span style="color: #949494;">#   .provided_support_within_dyad_diff &lt;dbl&gt;, …</span></span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #949494;">#   .provided_support_cbp_dyad_mean &lt;dbl&gt;, …</span></span></span></code></pre></div>
 <p>The specification below estimates same-day associations between
 support and closeness and allows separate linear trends for the outcome
 level and the female-minus-male outcome difference. It also includes the
