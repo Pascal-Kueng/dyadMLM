@@ -395,6 +395,10 @@ test_that("a sum is found inside other terms, and only a sum", {
   expect_true(contains("I((b + a) * time)"))
   expect_false(contains("I(a - b)"))
   expect_false(contains("I(a + b + c)"))
+  expect_false(contains("I((a + b) + c)"))
+  expect_true(
+    block_contains_indicator(summed_test_block("I((a + b) + c)"), "I(a + b + c)")
+  )
 
   # An empty argument, as in m[, 1], is skipped.
   expect_false(contains("m[, 1]"))
@@ -452,7 +456,7 @@ test_that("a fitted role sum gives the same result in either order", {
     tolerance = 1e-6
   )
 
-  # A supplied pairing may write the sum in the other order.
+  # A supplied pairing may write the sum as the model does, unsorted.
   supplied_result <- expect_no_warning(recover_exchangeable_covariance(
     male_first,
     block_pairings = list(

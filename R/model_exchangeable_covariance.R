@@ -650,32 +650,31 @@ parse_exchangeable_coefficient <- function(coefficient) {
 
 # Check whether an indicator occurs anywhere in a random-effect block.
 block_contains_indicator <- function(block, indicator) {
-  sum_of <- sort(sum_columns(indicator), method = "radix")
+  columns <- sort(sum_columns(indicator), method = "radix")
   for (coefficient in block$coefficients) {
-    expression <- tryCatch(str2lang(coefficient), error = function(e) NULL)
-    if (indicator %in% all.vars(expression)) {
+    parsed <- tryCatch(str2lang(coefficient), error = function(e) NULL)
+    if (indicator %in% all.vars(parsed)) {
       return(TRUE)
     }
     # A sum such as I(a + b) is not a variable, so look for it in the parts of
     # the coefficient, in any order.
-    if (length(sum_of) > 1L && contains_sum(expression, sum_of)) {
+    if (length(columns) > 1L && contains_sum(parsed, columns)) {
       return(TRUE)
     }
   }
   return(FALSE)
 }
 
-# The columns of a sum such as a + b or I(a + b), or NULL for anything else.
+# The columns of a sum in parsed code, such as a + b, I(a + b) or (a + b) + c.
+# NULL for anything else.
 sum_leaves <- function(x) {
   if (is.symbol(x)) {
     return(as.character(x))
   }
-  is_I <- is.call(x) && identical(x[[1L]], as.name("I")) && length(x) == 2L
-  if (is_I) {
+  if (rlang::is_call(x, c("I", "("), n = 1L, ns = "")) {
     return(sum_leaves(x[[2L]]))
   }
-  is_plus <- is.call(x) && identical(x[[1L]], as.name("+")) && length(x) == 3L
-  if (is_plus) {
+  if (rlang::is_call(x, "+", n = 2L, ns = "")) {
     left <- sum_leaves(x[[2L]])
     right <- sum_leaves(x[[3L]])
     if (!is.null(left) && !is.null(right)) {
