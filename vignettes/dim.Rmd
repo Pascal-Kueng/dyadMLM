@@ -138,9 +138,10 @@ separate two associations:
    above the dyad's predictor mean is also above the dyad's outcome mean. With
    two members, each deviation is half the corresponding signed partner difference.
 
-The dyad mean varies between dyads, whereas member deviations vary within a
-dyad. Accordingly, the upper path is the between-dyad effect and the lower path
-is the within-dyad effect.
+The dyad mean differs between dyads, whereas member deviations differ between
+the partners of a dyad. The upper path is therefore called the between-dyad
+effect and the lower path the within-dyad effect, although both effects are
+estimated across dyads.
 Switching members reverses both deviations and therefore leaves the pooled
 $b_{\mathrm{dev}}$ unchanged.
 
