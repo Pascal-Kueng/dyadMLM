@@ -48,8 +48,6 @@ observations per bin. As in DHARMa, these axes show ranks. Tick labels give
 the original values at the minimum, quartiles and maximum. Grey points show
 the observed PIT residuals. With four or more bins, PIT quartiles are
 smoothed across neighboring bins, using distances on the original scale.
-On a skewed axis, such as predicted counts, this blends several bins where
-values are dense, so a misfit limited to that end is flagged less often.
 \code{quartile_lines = "qgam"} in \code{\link[=check_dyad_residuals]{check_dyad_residuals()}} replaces these smoothed
 quartiles with qgam lines. Because simulated datasets reuse the qgam tuning
 of the observed data, the 95\% coverage of these envelopes is approximate.

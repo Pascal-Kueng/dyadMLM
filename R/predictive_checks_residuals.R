@@ -90,9 +90,8 @@
 #' PIT is transformed to normal scores, centred on its median across all fitted
 #' rows, and transformed back. Panels then show residuals relative to this
 #' overall location, so all panels can show less of an overall shift. Centring
-#' also partly offsets how fitting makes departures look smaller. But it can
-#' hide overdispersion in the QQ panel, for example when overdispersed counts
-#' are fitted as Poisson. Mean PIT distance shows this mismatch more reliably.
+#' can hide too much spread in the QQ panel, such as overdispersed counts fitted
+#' as Poisson. Mean PIT distance still shows it.
 #'
 #' Global envelopes use extreme-rank-length ordering (Myllymäki et al., 2017).
 #'
@@ -418,8 +417,6 @@ print.dyadMLM_residual_check <- function(x, ...) {
 #' the original values at the minimum, quartiles and maximum. Grey points show
 #' the observed PIT residuals. With four or more bins, PIT quartiles are
 #' smoothed across neighboring bins, using distances on the original scale.
-#' On a skewed axis, such as predicted counts, this blends several bins where
-#' values are dense, so a misfit limited to that end is flagged less often.
 #' `quartile_lines = "qgam"` in [check_dyad_residuals()] replaces these smoothed
 #' quartiles with qgam lines. Because simulated datasets reuse the qgam tuning
 #' of the observed data, the 95% coverage of these envelopes is approximate.
