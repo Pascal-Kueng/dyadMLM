@@ -268,10 +268,7 @@ test_that("a shared sum matches in any order", {
     summed_test_block(paste0("I(", mm, " + ", ff, ")")),
     summed_test_block(paste0("I(", contrast_ff, " + ", contrast_mm, ")"))
   ))
-  expect_identical(
-    pooled_pairs[[1L]]$shared_indicator,
-    paste0("I(", mm, " + ", ff, ")")
-  )
+  expect_equal(pooled_pairs[[1L]]$shared_block_index, 1L)
 
   # The role sum lists male before female.
   role_sum <- "I(.is_female_x_male_male + .is_female_x_male_female)"
@@ -279,7 +276,104 @@ test_that("a shared sum matches in any order", {
     summed_test_block(role_sum),
     summed_test_block(".member_contrast_female_x_male_arbitrary")
   ))
-  expect_identical(role_pairs[[1L]]$shared_indicator, role_sum)
+  expect_equal(role_pairs[[1L]]$shared_block_index, 1L)
+
+  # A reversed sum also matches with slopes.
+  slope_pairs <- match_exchangeable_residual_blocks(list(
+    summed_test_block(role_sum, paste0(role_sum, ":time")),
+    summed_test_block(
+      ".member_contrast_female_x_male_arbitrary",
+      ".member_contrast_female_x_male_arbitrary:time"
+    )
+  ))
+  expect_equal(slope_pairs[[1L]]$shared_block_index, 1L)
+
+  # Each group can spell the sum in its own order.
+  in_order <- "I(.is_female_x_male_female + .is_female_x_male_male)"
+  group_pairs <- match_exchangeable_residual_blocks(list(
+    summed_test_block(in_order),
+    summed_test_block(".member_contrast_female_x_male_arbitrary"),
+    summed_test_block(role_sum, group = "day"),
+    summed_test_block(
+      ".member_contrast_female_x_male_arbitrary",
+      group = "day"
+    )
+  ))
+  expect_equal(group_pairs[[1L]]$shared_block_index, 1L)
+  expect_equal(group_pairs[[2L]]$shared_block_index, 3L)
+
+  # One block can also mix both orders.
+  mixed_pairs <- match_exchangeable_residual_blocks(list(
+    summed_test_block(in_order, paste0(role_sum, ":time")),
+    summed_test_block(
+      ".member_contrast_female_x_male_arbitrary",
+      ".member_contrast_female_x_male_arbitrary:time"
+    )
+  ))
+  expect_equal(mixed_pairs[[1L]]$shared_block_index, 1L)
+
+  # Two shared blocks with the same sum in different orders are ambiguous.
+  expect_error(
+    match_exchangeable_residual_blocks(list(
+      summed_test_block(in_order),
+      summed_test_block(role_sum),
+      summed_test_block(".member_contrast_female_x_male_arbitrary")
+    )),
+    "More than one shared block matched",
+    fixed = TRUE
+  )
+
+  # A pool can mix an exchangeable composition, by its composition indicator,
+  # with a distinguishable one, by its role indicators.
+  mixed_pool_pairs <- match_exchangeable_residual_blocks(list(
+    summed_test_block("I(.is_a_x_b + .is_a_x_c_a + .is_a_x_c_c)"),
+    summed_test_block(paste(
+      "I(.member_contrast_a_x_b_arbitrary +",
+      ".member_contrast_a_x_c_arbitrary)"
+    ))
+  ))
+  expect_equal(mixed_pool_pairs[[1L]]$shared_block_index, 1L)
+})
+
+test_that("a supplied sum may be written in any order", {
+  in_order <- "I(.is_female_x_male_female + .is_female_x_male_male)"
+  reversed <- "I(.is_female_x_male_male + .is_female_x_male_female)"
+  contrast <- ".member_contrast_female_x_male_arbitrary"
+  blocks <- list(summed_test_block(reversed), summed_test_block(contrast))
+
+  pairs <- match_supplied_exchangeable_residual_blocks(blocks, list(
+    shared_block = reversed,
+    shared_indicator = in_order,
+    difference_block = contrast,
+    difference_indicator = contrast
+  ))
+  expect_equal(pairs[[1L]]$shared_block_index, 1L)
+
+  # The fitted shared block is found, so it cannot be declared as omitted.
+  expect_error(
+    match_supplied_exchangeable_residual_blocks(blocks, list(
+      shared_block = NULL,
+      shared_indicator = in_order,
+      difference_block = contrast,
+      difference_indicator = contrast
+    )),
+    "but a compatible fitted block exists",
+    fixed = TRUE
+  )
+
+  # Only a sum is accepted, not another I() term.
+  expect_error(
+    match_supplied_exchangeable_residual_blocks(
+      list(summed_test_block("(Intercept)"), summed_test_block("I(c1 - c2)")),
+      list(
+        shared_block = "(Intercept)",
+        difference_block = "I(c1 - c2)",
+        difference_indicator = "I(c1 - c2)"
+      )
+    ),
+    "must identify every coefficient",
+    fixed = TRUE
+  )
 })
 
 test_that("a fitted role sum gives the same result in either order", {
@@ -391,7 +485,7 @@ test_that("a pooled sum with slopes pairs with an ordinary intercept block", {
       summed_test_block("(Intercept)"),
       summed_test_block(pooled, paste0(pooled, ":time"))
     )),
-    "or a shared block without an indicator",
+    "`, `1`.",
     fixed = TRUE
   )
 })

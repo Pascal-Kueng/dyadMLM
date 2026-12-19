@@ -32,8 +32,7 @@
 #'     composition. For `us(0 + .is_female_x_female | coupleID)`, it is
 #'     `".is_female_x_female"`. This column is 1 on the rows of the
 #'     composition and 0 elsewhere. If the shared block adds up indicator
-#'     columns, give the sum with the columns in the order of the model
-#'     formula and spaces around `+`, such as
+#'     columns, give the sum with spaces around `+`, such as
 #'     `"I(.is_female_x_male_female + .is_female_x_male_male)"`. The default
 #'     `"1"` is for a shared block with an ordinary intercept, such as
 #'     `us(1 | coupleID)`.
@@ -269,6 +268,12 @@ recover_exchangeable_covariance <- function(
       call. = FALSE
     )
   }
+  # Matching writes a sum in sorted order, so name the columns the same way.
+  names(model_frame) <- vapply(
+    names(model_frame),
+    sort_indicator_sum,
+    character(1L)
+  )
 
   # 3. Match each shared block to its member-difference block.
   if (is.null(block_pairings)) {
@@ -641,14 +646,14 @@ parse_exchangeable_coefficient <- function(coefficient) {
 
 # Check whether an indicator occurs anywhere in a random-effect block.
 block_contains_indicator <- function(block, indicator) {
-  # A sum such as I(a + b) is not a variable, so search for its text.
-  is_sum <- startsWith(indicator, "I(")
+  # A sum such as I(a + b) is not a variable, so look for all its columns.
+  columns <- sum_columns(indicator)
+  if (is.null(columns)) {
+    columns <- indicator
+  }
   for (coefficient in block$coefficients) {
     parsed_coefficient <- parse_exchangeable_coefficient(coefficient)
-    if (
-      indicator %in% parsed_coefficient$variables ||
-        (is_sum && grepl(indicator, coefficient, fixed = TRUE))
-    ) {
+    if (all(columns %in% parsed_coefficient$variables)) {
       return(TRUE)
     }
   }
@@ -680,7 +685,7 @@ split_exchangeable_interaction <- function(coefficient) {
     if (is.symbol(x)) {
       return(as.character(x))
     }
-    return(deparse1(x))
+    return(sort_indicator_sum(deparse1(x)))
   }
 
   return(flatten_interaction_parts(parsed_expression))
@@ -695,19 +700,11 @@ find_shared_indicators_to_try <- function(
   contrast_prefix,
   indicator_pattern
 ) {
-  # 1. Split a pooled indicator, such as I(c1 + c2), into its contrasts.
-  # find_exchangeable_difference_indicator() returns only this exact form.
-  contrasts <- difference_indicator
-  if (startsWith(difference_indicator, "I(")) {
-    contrasts <- sub("^I\\((.*)\\)$", "\\1", difference_indicator)
-    contrasts <- strsplit(contrasts, " + ", fixed = TRUE)[[1L]]
-  }
-
-  # 2. Find the composition indicator of each contrast, and the two role
-  # indicators of a distinguishable composition.
-  composition_indicators <- character()
-  role_indicators <- character()
-  for (contrast in contrasts) {
+  # 1. Each composition enters a shared sum by its composition indicator or by
+  # its role indicators. Start with an empty sum and add one composition at a
+  # time, both ways.
+  sums <- list(character())
+  for (contrast in sum_columns(difference_indicator)) {
     # .member_contrast_female_x_male_arbitrary belongs to female_x_male.
     composition <- sub(contrast_prefix, "", contrast, fixed = TRUE)
     composition <- sub("_arbitrary$", "", composition)
@@ -717,29 +714,34 @@ find_shared_indicators_to_try <- function(
       indicator_pattern,
       fixed = TRUE
     )
-    composition_indicators <- c(composition_indicators, composition_indicator)
 
     # prepare_dyad_data() checks role labels so that a label such as
     # female_x_male splits into its two roles at "_x_".
     roles <- strsplit(composition, dyad_composition_sep, fixed = TRUE)[[1L]]
+    role_indicators <- composition_indicator
     if (length(roles) == 2L && roles[[1L]] != roles[[2L]]) {
-      role_indicators <- c(
-        role_indicators,
-        paste0(composition_indicator, dyad_composition_role_sep, roles)
+      role_indicators <- paste0(
+        composition_indicator,
+        dyad_composition_role_sep,
+        roles
       )
-    } else {
-      role_indicators <- c(role_indicators, composition_indicator)
     }
+    sums <- c(
+      lapply(sums, c, composition_indicator),
+      lapply(sums, c, role_indicators)
+    )
   }
 
-  # 3. Try the composition indicators first. They were the only shared
-  # indicators before sums were supported, so models that use them keep their
-  # pairing. Without a distinguishable composition, both sums are the same, so
-  # keep it once.
-  return(unique(c(
-    format_indicator_sum(composition_indicators),
-    format_indicator_sum(role_indicators)
-  )))
+  # 2. Composition indicators come first. They were the only shared indicators
+  # before sums were supported, so models that use them keep their pairing.
+  shared_indicators <- character()
+  for (columns in sums) {
+    shared_indicators <- c(
+      shared_indicators,
+      sort_indicator_sum(format_indicator_sum(columns))
+    )
+  }
+  return(unique(shared_indicators))
 }
 
 # Split every coefficient into its parts: the pieces of an interaction, such as
@@ -765,42 +767,37 @@ format_indicator_sum <- function(columns) {
   return(paste0("I(", paste(columns, collapse = " + "), ")"))
 }
 
-# Spell a sum as the model does, so that I(b + a) in the model matches I(a + b).
-# Matching compares names, and the model frame names a column as it was
-# written in the formula.
-spell_sum_as_in_model <- function(indicator_sum, blocks) {
-  if (!startsWith(indicator_sum, "I(")) {
-    return(indicator_sum)
+# The columns of a sum as R prints it: c("a", "b") for I(a + b). A part
+# without I() is one column. Any other I() term, such as I(a - b), gives NULL.
+sum_columns <- function(part) {
+  if (!startsWith(part, "I(")) {
+    return(part)
   }
-  columns <- parse_exchangeable_coefficient(indicator_sum)$variables
-  for (block in blocks) {
-    for (part in split_exchangeable_terms(block$coefficients)) {
-      part_columns <- parse_exchangeable_coefficient(part)$variables
-      is_same_sum <- startsWith(part, "I(") &&
-        identical(part, format_indicator_sum(part_columns)) &&
-        identical(sort(part_columns), sort(columns))
-      if (is_same_sum) {
-        return(part)
-      }
-    }
+  columns <- parse_exchangeable_coefficient(part)$variables
+  if (!identical(part, format_indicator_sum(columns))) {
+    return(NULL)
   }
-  return(indicator_sum)
+  return(columns)
+}
+
+# Write a sum with its columns in sorted order, so that I(b + a) and I(a + b)
+# are the same term. Any other part is returned as it is.
+sort_indicator_sum <- function(part) {
+  columns <- sum_columns(part)
+  if (length(columns) < 2L) {
+    return(part)
+  }
+  return(format_indicator_sum(sort(columns)))
 }
 
 # TRUE for one generated member contrast, or for a sum of them as R prints it,
 # such as I(c1 + c2). Other expressions, such as I(c1 - c2), give FALSE.
-is_member_contrast_sum <- function(part) {
-  if (!startsWith(part, "I(")) {
-    return(is_generated_exchangeable_difference_indicator(part))
-  }
-  variables <- parse_exchangeable_coefficient(part)$variables
-  if (
-    length(variables) == 0L ||
-      !all(is_generated_exchangeable_difference_indicator(variables))
-  ) {
-    return(FALSE)
-  }
-  return(identical(part, format_indicator_sum(variables)))
+is_member_contrast_indicator <- function(part) {
+  columns <- sum_columns(part)
+  return(
+    length(columns) > 0L &&
+      all(is_generated_exchangeable_difference_indicator(columns))
+  )
 }
 
 # Remove the shared/difference indicator so both blocks use common term names.
@@ -839,7 +836,7 @@ exchangeable_underlying_terms <- function(coefficients, indicator = "1") {
         # Uses of the indicator inside any other expression are not
         # interpreted.
         term_parts <- split_exchangeable_interaction(coefficient)
-        is_sum_or_variable <- startsWith(indicator, "I(") ||
+        is_sum_or_variable <- length(sum_columns(indicator)) > 1L ||
           indicator %in% parsed_coefficient$variables
         if (
           is.null(term_parts) ||
@@ -939,7 +936,7 @@ find_exchangeable_difference_indicator <- function(block) {
   # 2. Find the one term part that is a contrast or a sum of contrasts.
   indicators <- character()
   for (part in unique(split_exchangeable_terms(block$coefficients))) {
-    if (is_member_contrast_sum(part)) {
+    if (is_member_contrast_indicator(part)) {
       indicators <- c(indicators, part)
     }
   }
@@ -1128,7 +1125,7 @@ validate_exchangeable_coding <- function(
   # dyad and keep each member's position by construction, so a one-sided group
   # only means a missing partner. A custom indicator can also give both members
   # the same code, so check it further.
-  if (is_member_contrast_sum(idiff)) {
+  if (is_member_contrast_indicator(idiff)) {
     return(invisible(NULL))
   }
   if (any(!has_both_positions)) {
@@ -1371,21 +1368,11 @@ match_blocks_for_exchangeable_indicator <- function(
       } else {
         "More than one"
       }
-      looked_for <- paste0(
-        "a shared block that uses `",
-        paste(setdiff(shared_indicators, "1"), collapse = "` or `"),
-        "`"
-      )
-      if ("1" %in% shared_indicators) {
-        looked_for <- paste0(
-          looked_for,
-          ", or a shared block without an indicator"
-        )
-      }
       stop(
         problem, " shared block matched difference block `",
         blocks[[difference_block_index]]$term,
-        "`. Automatic matching looks for ", looked_for, ".",
+        "`. Automatic matching tried the shared indicators `",
+        paste(shared_indicators, collapse = "`, `"), "`.",
         " Matching requires the same group and underlying terms.",
         " Supply `block_pairings` explicitly to select the intended blocks or to match ",
         "partial term sets.",
@@ -1470,8 +1457,9 @@ match_exchangeable_residual_blocks <- function(
 
   for (idiff in difference_indicators) {
     if (identical(idiff, short_member_contrast_name)) {
-      # A compact member contrast can only represent one exchangeable
-      # composition, whose compact shared indicator uses "exchangeable".
+      # Data with one composition get compact names. Its shared block is an
+      # ordinary intercept, tried below, or the compact composition indicator
+      # of an exchangeable composition.
       shared_indicators <- sub(
         "{role}",
         "exchangeable",
@@ -1484,12 +1472,6 @@ match_exchangeable_residual_blocks <- function(
         qualified_member_contrast_prefix,
         qualified_composition_indicator_pattern
       )
-      for (i in seq_along(shared_indicators)) {
-        shared_indicators[[i]] <- spell_sum_as_in_model(
-          shared_indicators[[i]],
-          blocks
-        )
-      }
     }
     if (length(difference_indicators) == 1L) {
       shared_indicators <- c(shared_indicators, "1")
@@ -2082,6 +2064,14 @@ match_supplied_exchangeable_residual_blocks <- function(
   # labels for selector lookup.
   pair_specs <- normalize_supplied_exchangeable_pairs(block_pairings)
   pair_labels <- attr(pair_specs, "pair_labels")
+  # A sum may be written in any order, as in the model formula.
+  for (i in seq_along(pair_specs)) {
+    for (field in c("shared_indicator", "difference_indicator")) {
+      if (!is.null(pair_specs[[i]][[field]])) {
+        pair_specs[[i]][[field]] <- sort_indicator_sum(pair_specs[[i]][[field]])
+      }
+    }
+  }
   term_labels <- vapply(blocks, `[[`, character(1L), "term")
   block_lookup <- list(
     term_labels = term_labels,

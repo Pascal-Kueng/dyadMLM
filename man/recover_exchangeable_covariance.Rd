@@ -34,8 +34,7 @@ column instead of an intercept, as mixed-dyad models do for each
 composition. For \code{us(0 + .is_female_x_female | coupleID)}, it is
 \code{".is_female_x_female"}. This column is 1 on the rows of the
 composition and 0 elsewhere. If the shared block adds up indicator
-columns, give the sum with the columns in the order of the model
-formula and spaces around \code{+}, such as
+columns, give the sum with spaces around \code{+}, such as
 \code{"I(.is_female_x_male_female + .is_female_x_male_male)"}. The default
 \code{"1"} is for a shared block with an ordinary intercept, such as
 \code{us(1 | coupleID)}.
