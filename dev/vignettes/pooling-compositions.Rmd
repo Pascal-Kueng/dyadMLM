@@ -122,23 +122,44 @@ prepared data, estimate the same parameters, apart from small numerical
 differences. Partial pooling would need a different model, such as a common
 effect plus random deviations per composition.
 
-Exchangeable compositions use the shared and difference blocks of
-@delrosarioPracticalGuideSpecifying2025. The approach adapts multiple-group
-models for dyads [@ledermannGroupCompositionMultimember2017;
-@Bolger2025Unified]. Joint multilevel APIMs for same- and different-gender
-couples also have methodological and applied precedents
-[@westGenderSexualOrientation2008; @spahrGossipCouples2025].
+The main benefits of estimating everything in one model instead of separate
+ones are that effects can be compared directly across compositions with
+statistical tests (for example with `marginaleffects::hypotheses()`), and that
+some parameters can be pooled across compositions and the constraints tested,
+as shown further down. Pooled parameters are estimated from more dyads, which
+can increase power.
 
-To pool compositions, use an indicator that is 1 in all of them. `I()` adds
-indicators up inside the formula, for example
-`I(.is_female_x_female + .is_male_x_male)`. Pooling every composition gives an
-indicator that is 1 on every row, which is the ordinary APIM again.
+To pool compositions, for example to estimate one APIM for all same-gender
+dyads instead of separate ones for female-female and male-male dyads, use an
+indicator that is 1 in all compositions that should be pooled. A simple way to
+do this without additional data preparation is `I()` in the model formula,
+which computes a column as if it were done on the data frame. For example,
+`I(.is_female_x_female + .is_male_x_male)` is 1 on every row where either
+indicator is 1, and 0 otherwise. If we pool all compositions, the indicator is
+1 on every row, and we are back at the ordinary APIM with one intercept.
+
+Exchangeable compositions use the shared and difference blocks of
+@delrosarioPracticalGuideSpecifying2025. Joint multilevel APIMs of same- and
+different-gender couples are common
+[@westGenderSexualOrientation2008; @spahrGossipCouples2025]. The models of
+@westGenderSexualOrientation2008 give all couples one exchangeable residual
+structure. @wickhamConflictStyleSameSex2016 gave each couple type its own
+exchangeable residual structure. Multiple-group structural equation models give
+each group of dyads its own parameters, and equality constraints can make
+selected parameters equal across groups
+[@ledermannGroupCompositionMultimember2017; @Bolger2025Unified]. For complete
+cross-sectional Gaussian data, the full model below matches the outcome model
+of a three-group structural equation model with exchangeable same-gender
+groups. This vignette sets up similar flexibility in one multilevel model, in
+which effects or covariance blocks can be pooled across compositions and the
+constraints tested.
 
 ## Prepare the data
 
 `dyads_cross` contains female-male, female-female and male-male dyads.
-`include_arbitrary_member_contrast = TRUE` adds a member contrast for the
-female-male composition as well, which we need to fit it as exchangeable.
+`include_arbitrary_member_contrast = TRUE` (the default) adds a member contrast
+for the female-male composition as well, which we need to fit it as
+exchangeable.
 
 ```{r prepare}
 mixed_data <- dyadMLM::prepare_dyad_data(
@@ -158,10 +179,13 @@ print(mixed_data, n = 4)
 
 ## Fit the full model
 
-Each composition has its own intercept, actor effect and partner effect. In
-female-male dyads, these differ by role, and the residual covariance is a free
-2 × 2 block. Each same-gender composition has an exchangeable residual
-covariance, written as a shared and a difference block.
+Each composition has its own intercept, actor effect, partner effect and
+residual covariance (random-effect blocks). In female-male dyads, the
+intercepts, effects and residual variances can differ by role, and the residual
+covariance is a free 2 × 2 block. Each same-gender
+composition has an exchangeable residual covariance, written as a shared and a
+difference block (see the
+[APIM vignette](apim.html#exchangeable-residual-structure)).
 
 ```{r full-model, eval = has_glmmTMB}
 full_model <- glmmTMB::glmmTMB(
@@ -205,8 +229,11 @@ full_model <- glmmTMB::glmmTMB(
 summary(full_model)
 ```
 
-`recover_exchangeable_covariance()` turns each shared and difference pair into
-the member covariance. The female-male block is already on the member scale.
+The shared and difference blocks of exchangeable compositions are rotated, so
+they can be hard to interpret and to compare with the female-male block, which
+is on the member scale. `recover_exchangeable_covariance()` transforms each
+shared and difference pair back to the member scale, so all blocks can be read
+the same way.
 
 ```{r full-recover, eval = has_glmmTMB}
 dyadMLM::recover_exchangeable_covariance(full_model)
