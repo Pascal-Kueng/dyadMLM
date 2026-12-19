@@ -45,10 +45,10 @@
 #'   default). As in DHARMa, they are fitted with the qgam package (Fasiolo et
 #'   al., 2021) and drawn on ranks of the axis values. Each dataset gets its
 #'   own lines.
-#'   Simulated datasets reuse the qgam tuning of the observed data, because
-#'   tuning each one would take too long. So the 95% coverage of the qgam
-#'   envelopes is approximate. `"qgam"` is much slower and may warn when fits
-#'   do not converge.
+#'   Tuning qgam for every dataset would take far too long, so simulated
+#'   datasets reuse the tuning chosen for the observed data. The 95% coverage
+#'   of the qgam envelopes is therefore approximate. `"qgam"` is much slower
+#'   and may warn when fits do not converge.
 #'
 #' @return Invisibly returns a `dyadMLM_residual_check` list with the `pit` matrix
 #'   (after any centring) and calculated summaries in `compositions`. `pit` has
@@ -89,7 +89,7 @@
 #' role means) and is not ordinal, PIT is centred automatically: each dataset's
 #' PIT is transformed to normal scores, centred on its median across all fitted
 #' rows, and transformed back. Panels then show residuals relative to this
-#' overall location, so an overall shift shows less in every panel. Centring
+#' overall location, so all panels can show less of an overall shift. Centring
 #' can hide too much spread in the QQ panel, such as overdispersed counts fitted
 #' as Poisson. Mean PIT distance still shows it.
 #'
@@ -418,7 +418,8 @@ print.dyadMLM_residual_check <- function(x, ...) {
 #' the observed PIT residuals. With four or more bins, PIT quartiles are
 #' smoothed across neighboring bins, using distances on the original scale.
 #' `quartile_lines = "qgam"` in [check_dyad_residuals()] replaces these smoothed
-#' quartiles with qgam lines, whose envelopes have approximate coverage.
+#' quartiles with qgam lines. Because simulated datasets reuse the qgam tuning
+#' of the observed data, the 95% coverage of these envelopes is approximate.
 #' Categories, and predicted outcomes or numeric predictors with up to eight
 #' distinct values, get a box per value, as in DHARMa: a red box spans the
 #' observed 25th to 75th percentile, with the median in bold. Red points mark
@@ -426,6 +427,7 @@ print.dyadMLM_residual_check <- function(x, ...) {
 #' right). Flags come from these points, not from the box lines. All PIT
 #' quartile panels show full-model residuals, not partial effects. Bins and
 #' separate predictors can hide local patterns and interactions.
+#'
 #'
 #' @section Views and compositions:
 #' Start with everyone pooled (`role = NULL`), then also inspect meaningful

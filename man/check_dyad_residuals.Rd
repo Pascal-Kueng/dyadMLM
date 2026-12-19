@@ -45,7 +45,7 @@ predictor pages.}
 state is restored afterwards. With \code{NULL}, use and advance the caller's
 random-number state.}
 
-\item{plot}{If \code{TRUE} (default), draw the comparison plots.
+\item{plot}{If \code{TRUE} (default), draw the comparison plots for visual checks.
 If \code{FALSE}, \code{ask} and \code{panels} are ignored.}
 
 \item{ask}{Whether to pause between figures on an interactive device.
@@ -67,10 +67,10 @@ near the ends of a numeric axis more clearly than smoothed bins (\code{"bins"},
 default). As in DHARMa, they are fitted with the qgam package (Fasiolo et
 al., 2021) and drawn on ranks of the axis values. Each dataset gets its
 own lines.
-Simulated datasets reuse the qgam tuning of the observed data, because
-tuning each one would take too long. So the 95\% coverage of the qgam
-envelopes is approximate. \code{"qgam"} is much slower and may warn when fits
-do not converge.}
+Tuning qgam for every dataset would take far too long, so simulated
+datasets reuse the tuning chosen for the observed data. The 95\% coverage
+of the qgam envelopes is therefore approximate. \code{"qgam"} is much slower
+and may warn when fits do not converge.}
 }
 \value{
 Invisibly returns a \code{dyadMLM_residual_check} list with the \code{pit} matrix
@@ -127,7 +127,7 @@ When the model freely estimates an overall location (an intercept or separate
 role means) and is not ordinal, PIT is centred automatically: each dataset's
 PIT is transformed to normal scores, centred on its median across all fitted
 rows, and transformed back. Panels then show residuals relative to this
-overall location, so an overall shift shows less in every panel. Centring
+overall location, so all panels can show less of an overall shift. Centring
 can hide too much spread in the QQ panel, such as overdispersed counts fitted
 as Poisson. Mean PIT distance still shows it.
 

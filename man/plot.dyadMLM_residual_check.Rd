@@ -49,7 +49,8 @@ the original values at the minimum, quartiles and maximum. Grey points show
 the observed PIT residuals. With four or more bins, PIT quartiles are
 smoothed across neighboring bins, using distances on the original scale.
 \code{quartile_lines = "qgam"} in \code{\link[=check_dyad_residuals]{check_dyad_residuals()}} replaces these smoothed
-quartiles with qgam lines, whose envelopes have approximate coverage.
+quartiles with qgam lines. Because simulated datasets reuse the qgam tuning
+of the observed data, the 95\% coverage of these envelopes is approximate.
 Categories, and predicted outcomes or numeric predictors with up to eight
 distinct values, get a box per value, as in DHARMa: a red box spans the
 observed 25th to 75th percentile, with the median in bold. Red points mark

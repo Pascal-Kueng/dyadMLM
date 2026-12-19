@@ -4,9 +4,9 @@
 #' If a model fits, data simulated from it should resemble the observed data.
 #' This function generates new response datasets for the same observations and
 #' predictors.
-#' Pass them to [check_partner_dependence()], [check_dyad_residuals()], or
-#' [check_dyad_outcomes()]. For a complete example see
-#' [check_partner_dependence()].
+#' Reuse them with [check_partner_dependence()], [check_dyad_residuals()], or
+#' [check_dyad_outcomes()] to check whether a fitted model reproduces features of
+#' the observed data. For a complete example see [check_partner_dependence()].
 #'
 #' @param model A fitted `glmmTMB` model.
 #' @param nsim Number of complete response datasets to simulate. Default: 1000.
@@ -54,12 +54,14 @@
 #' `REML = FALSE`.
 #'
 #' Zero-inflated and hurdle versions are supported where available. Checks
-#' describe the combined response, including zeros, so good agreement does not
-#' show that the zero and response components each fit well.
+#' describe the combined response, including zeros, rather than each model
+#' component separately. Good agreement does not establish that the zero and
+#' response components each fit well.
 #'
 #' Ordinal checks use category scores `1, 2, ..., K` in their fitted order,
-#' matching [glmmTMB's predictions][glmmTMB::family_glmmTMB]. These scores are
-#' not distances on an underlying continuous scale.
+#' matching [glmmTMB's predictions][glmmTMB::family_glmmTMB]. The checks compare
+#' observed and simulated scores. The scores do not measure
+#' distances on an underlying continuous scale.
 #'
 #' Because each dyad contains only two people, glmmTMB tends to underestimate
 #' the dyad variance in ordinal models, and also in zero-inflated and strongly

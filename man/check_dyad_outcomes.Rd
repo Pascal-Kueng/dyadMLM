@@ -31,7 +31,7 @@ ranges are wide, so its panels lack sensitivity.}
 \item{member}{Person ID column, with or without quotes. Required with \code{role}
 when dyads have repeated observations.}
 
-\item{plot}{If \code{TRUE} (default), draw the comparison plots.
+\item{plot}{If \code{TRUE} (default), draw the comparison plots for visual checks.
 If \code{FALSE}, \code{ask} and \code{panels} are ignored.}
 
 \item{ask}{Whether to pause between figures on an interactive device.
