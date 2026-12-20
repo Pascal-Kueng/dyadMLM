@@ -300,7 +300,7 @@ recover_exchangeable_covariance <- function(
     }
   }
   names(model_frame) <- sorted_names
-  validate_factor_levels_without_colons(model_frame, extracted$blocks)
+  validate_block_names_without_colons(model_frame, extracted$blocks)
 
   # 3. Match each shared block to its member-difference block.
   if (is.null(block_pairings)) {
@@ -636,7 +636,7 @@ format_exchangeable_block_inventory <- function(blocks) {
 # in a variable name, such as factor(day %in% 1:5), or in a factor level, such
 # as 08:30, would split one name into several parts. Stop when a block uses
 # such a variable or level.
-validate_factor_levels_without_colons <- function(model_frame, blocks) {
+validate_block_names_without_colons <- function(model_frame, blocks) {
   for (block in blocks) {
     # 1. Find the columns that the block's terms use, such as day_f or
     # factor(day), from the part before the bar. Read the term as R code, so
@@ -730,7 +730,7 @@ parse_coefficient_name <- function(coefficient) {
   # that does not parse, so .member_contrast_arbitrary:factor(day)0 keeps its
   # two parts. A double colon, as in splines::ns(x, 2)1, does not split. Colons
   # in variable names and factor levels are stopped by
-  # validate_factor_levels_without_colons().
+  # validate_block_names_without_colons().
   parts <- strsplit(coefficient, "(?<!:):(?!:)", perl = TRUE)[[1L]]
   for (i in seq_along(parts)) {
     parsed_part <- tryCatch(

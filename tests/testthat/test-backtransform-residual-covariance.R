@@ -2184,17 +2184,6 @@ test_that("factor levels with a colon in a block stop with an error", {
     )
   }
 
-  # Also a variable with a colon in its name.
-  model <- fit(c(
-    "ar1(0 + factor(diaryday %in% 1:2) | coupleID)",
-    "ar1(0 + .member_contrast_arbitrary:factor(diaryday %in% 1:2) | coupleID)"
-  ))
-  expect_error(
-    recover_exchangeable_covariance(model),
-    "`factor(diaryday %in% 1:2)` has one.",
-    fixed = TRUE
-  )
-
   # The fix that the error suggests works.
   data$slot_f <- factor(gsub(":", "_", data$slot, fixed = TRUE))
   model <- fit(c(
@@ -2208,7 +2197,7 @@ test_that("factor levels with a colon in a block stop with an error", {
   frame <- data.frame(slot_f = factor("10:00", levels = c("07:30", "10:00")))
   block <- list(term = "ar1(0 + slot_f | coupleID)")
   expect_error(
-    validate_factor_levels_without_colons(frame, list(block)),
+    validate_block_names_without_colons(frame, list(block)),
     "`slot_f` has the level `07:30`",
     fixed = TRUE
   )
@@ -2217,12 +2206,12 @@ test_that("factor levels with a colon in a block stop with an error", {
   frame <- data.frame(`my slot` = c("08:00", "09:00"), check.names = FALSE)
   block <- list(term = "(0 + `my slot` | coupleID)")
   expect_error(
-    validate_factor_levels_without_colons(frame, list(block)),
+    validate_block_names_without_colons(frame, list(block)),
     "`my slot` has the level `08:00`",
     fixed = TRUE
   )
   block <- list(term = "(0 + time + `my slot` - `my slot` | coupleID)")
-  expect_no_error(validate_factor_levels_without_colons(frame, list(block)))
+  expect_no_error(validate_block_names_without_colons(frame, list(block)))
 
   # A factor with such levels only in the fixed effects is fine, also when its
   # name and a level spell a numeric term of a block, as x1:z does here.

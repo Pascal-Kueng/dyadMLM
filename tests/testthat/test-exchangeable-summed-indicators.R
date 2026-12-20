@@ -1088,7 +1088,7 @@ test_that("a colon in a variable name of a block stops with an error", {
       "(0 + .member_contrast_arbitrary:", variable, ":factor(hour) | g)"
     ))
     expect_error(
-      validate_factor_levels_without_colons(frame, list(block)),
+      validate_block_names_without_colons(frame, list(block)),
       paste0("`", variable, "` has one. Create it as a column in the data"),
       fixed = TRUE
     )
@@ -1096,7 +1096,7 @@ test_that("a colon in a variable name of a block stops with an error", {
 
   # A double colon is fine.
   block <- list(term = "(0 + splines::ns(day, 2) | g)")
-  expect_no_error(validate_factor_levels_without_colons(frame, list(block)))
+  expect_no_error(validate_block_names_without_colons(frame, list(block)))
 })
 
 test_that("factor levels with brackets or quotes pair in both orders", {
