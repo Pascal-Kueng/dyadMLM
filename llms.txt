@@ -72,10 +72,9 @@ All models support cross-sectional and intensive longitudinal dyadic
 data (e.g., daily diary data). The package also supports datasets
 containing multiple dyad compositions.
 
-Preparation options include selecting and pooling compositions, and
-treating selected compositions as exchangeable. APIM/DIM/DSM predictors
-can be centered, decomposed into within-/between-person components, and
-lagged.
+Preparation options include selecting compositions and treating selected
+compositions as exchangeable. APIM/DIM/DSM predictors can be centered,
+decomposed into within-/between-person components, and lagged.
 
 Prepared data can be used with **glmmTMB**, **brms**, and other
 multilevel modeling packages that support the required model structure.
@@ -127,9 +126,8 @@ prepared_data <- prepare_dyad_data(
   dyad = coupleID,
   member = personID,
 
-  # by specifying a role and requesting the arbitrary contrast alongside it,
-  # we can fit both a distinguishable and an exchangeable model on the same
-  # prepared data.
+  # With a role, the member contrast is added by default, so we can fit both
+  # a distinguishable and an exchangeable model on the same prepared data.
   role = gender,
 
   predictors = provided_support,
@@ -424,8 +422,9 @@ reference](https://pascal-kueng.github.io/dyadMLM/reference/index.html).
 
 | Vignette | Focus |
 |----|----|
-| [Getting Started](https://pascal-kueng.github.io/dyadMLM/articles/getting-started.html) | Data structure, validation, dyad compositions, generated columns, and basic preparation |
+| [Getting Started](https://pascal-kueng.github.io/dyadMLM/articles/getting-started.html) | Data format, what [`prepare_dyad_data()`](https://pascal-kueng.github.io/dyadMLM/reference/prepare_dyad_data.md) does, the columns it adds, longitudinal options, and dyad compositions |
 | [Actor-Partner Interdependence Model](https://pascal-kueng.github.io/dyadMLM/articles/apim.html) | Cross-sectional and longitudinal APIMs, distinguishability checks, covariance recovery, random slopes, and AR(1) |
+| [Multiple Dyad Compositions](https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.html) | Distinguishable and exchangeable compositions in one APIM, comparing their effects, and pooling them with [`I()`](https://rdrr.io/r/base/AsIs.html) |
 | [Dyad-Individual Model](https://pascal-kueng.github.io/dyadMLM/articles/dim.html) | DIM predictor construction, longitudinal models, and an interactive demonstration of equivalence to the exchangeable APIM |
 | [Dyadic Score Model](https://pascal-kueng.github.io/dyadMLM/articles/dsm.html) | DSM predictor-score and contrast construction, longitudinal models, and the relationship to the distinguishable APIM |
 
@@ -528,18 +527,19 @@ dependence.
 
 ### Start here
 
-Core data requirements and the main preparation workflow.
+Data format and an overview of data preparation.
 
 - [Getting
   Started](https://pascal-kueng.github.io/dyadMLM/articles/getting-started.md):
 
-  Core workflow for validating dyadic data, identifying dyad
-  compositions, and preparing model-ready columns for dyadic multilevel
-  models.
+  Overview of data preparation: the data format, what
+  prepare_dyad_data() does, the columns it adds, and the options for
+  longitudinal data and dyad compositions.
 
-### Model-specific preparation
+### Models
 
-Details for specific dyadic model parameterizations.
+Fitting and interpreting the APIM, DIM and DSM, and several dyad
+compositions in one APIM.
 
 - [Actor-Partner Interdependence Model
   (APIM)](https://pascal-kueng.github.io/dyadMLM/articles/apim.md):
@@ -547,6 +547,9 @@ Details for specific dyadic model parameterizations.
   Specification and interpretation of Gaussian APIMs for distinguishable
   and exchangeable dyads in cross-sectional and intensive longitudinal
   data.
+
+- [Multiple Dyad Compositions in One
+  Model](https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.md):
 
 - [Dyad-Individual
   Model](https://pascal-kueng.github.io/dyadMLM/articles/dim.md):
@@ -561,14 +564,6 @@ Details for specific dyadic model parameterizations.
   Construction and interpretation of DSM predictor scores and contrasts,
   including their relationship to APIM effects for distinguishable
   dyads.
-
-### Multiple dyad compositions
-
-Distinguishable and exchangeable compositions in one model, pooled as
-needed.
-
-- [Multiple Dyad Compositions in One
-  Model](https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.md):
 
 ### Simulation studies
 

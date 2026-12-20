@@ -44,8 +44,10 @@ for negative-binomial examples.
 
 See
 [`vignette("getting-started", package = "dyadMLM")`](https://pascal-kueng.github.io/dyadMLM/articles/getting-started.md)
-for an overview. The APIM, DIM, and DSM vignettes provide model-specific
-examples.
+for an overview of data preparation. The APIM, DIM, and DSM vignettes
+provide model-specific examples, and
+[`vignette("multiple-compositions", package = "dyadMLM")`](https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.md)
+fits several dyad compositions in one APIM.
 
 ## See also
 

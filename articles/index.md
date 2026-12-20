@@ -2,18 +2,19 @@
 
 ### Start here
 
-Core data requirements and the main preparation workflow.
+Data format and an overview of data preparation.
 
 - [Getting
   Started](https://pascal-kueng.github.io/dyadMLM/articles/getting-started.md):
 
-  Core workflow for validating dyadic data, identifying dyad
-  compositions, and preparing model-ready columns for dyadic multilevel
-  models.
+  Overview of data preparation: the data format, what
+  prepare_dyad_data() does, the columns it adds, and the options for
+  longitudinal data and dyad compositions.
 
-### Model-specific preparation
+### Models
 
-Details for specific dyadic model parameterizations.
+Fitting and interpreting the APIM, DIM and DSM, and several dyad
+compositions in one APIM.
 
 - [Actor-Partner Interdependence Model
   (APIM)](https://pascal-kueng.github.io/dyadMLM/articles/apim.md):
@@ -21,6 +22,9 @@ Details for specific dyadic model parameterizations.
   Specification and interpretation of Gaussian APIMs for distinguishable
   and exchangeable dyads in cross-sectional and intensive longitudinal
   data.
+
+- [Multiple Dyad Compositions in One
+  Model](https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.md):
 
 - [Dyad-Individual
   Model](https://pascal-kueng.github.io/dyadMLM/articles/dim.md):
@@ -35,14 +39,6 @@ Details for specific dyadic model parameterizations.
   Construction and interpretation of DSM predictor scores and contrasts,
   including their relationship to APIM effects for distinguishable
   dyads.
-
-### Multiple dyad compositions
-
-Distinguishable and exchangeable compositions in one model, pooled as
-needed.
-
-- [Multiple Dyad Compositions in One
-  Model](https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.md):
 
 ### Simulation studies
 

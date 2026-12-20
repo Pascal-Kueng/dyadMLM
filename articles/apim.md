@@ -11,8 +11,10 @@ and exchangeable dyads. The intensive longitudinal examples cover
 concurrent associations, member-specific residual persistence, and a
 brief lagged-outcome extension.
 
-For the broader package workflow and an overview of the available
-model-specific vignettes, including the [Dyad-Individual
+For data preparation options, see the [Getting Started
+vignette](https://pascal-kueng.github.io/dyadMLM/articles/getting-started.md).
+For an overview of the available model-specific vignettes, including the
+[Dyad-Individual
 Model](https://pascal-kueng.github.io/dyadMLM/articles/dim.md) and
 [Dyadic Score
 Model](https://pascal-kueng.github.io/dyadMLM/articles/dsm.md), see the
@@ -475,9 +477,9 @@ concern the fixed intercepts, actor effects, partner effects, and
 residual variances.
 
 Both models use the same prepared data object. The full model uses its
-retained role indicators. The restricted model instead uses the opt-in
-arbitrary member contrast for the exchangeability-constrained residual
-structure.
+retained role indicators. The restricted model instead uses the
+arbitrary member contrast, which is added by default, for the
+exchangeability-constrained residual structure.
 
 [`dyadMLM::compare_nested_models()`](https://pascal-kueng.github.io/dyadMLM/reference/compare_nested_models.md)
 verifies that both models use equivalent original observations before

@@ -1,66 +1,38 @@
 # Getting Started
 
+## About this vignette
+
+`dyadMLM` helps researchers prepare cross-sectional and intensive
+longitudinal dyadic data for (generalized) multilevel models (MLMs). For
+a comparison of MLM and structural equation modeling (SEM) approaches to
+dyadic data, see Ledermann and Kenny (2017).
+
+**This vignette provides an overview of data preparation with
+[`dyadMLM::prepare_dyad_data()`](https://pascal-kueng.github.io/dyadMLM/reference/prepare_dyad_data.md).**
+It shows what the data must look like, what the function can do, and
+which columns it adds. The model vignettes show the full workflow from
+data preparation to model fitting and interpretation, using the
+`glmmTMB` package:
+
+| Vignette | Covers |
+|:---|:---|
+| [Actor-Partner Interdependence Model](https://pascal-kueng.github.io/dyadMLM/articles/apim.md) | Distinguishable and exchangeable APIMs for cross-sectional and diary data, testing distinguishability, recovering the exchangeable covariance, and model checks |
+| [Multiple dyad compositions](https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.md) | Distinguishable and exchangeable compositions in one APIM, comparing their effects, and pooling them |
+| [Dyad-Individual Model](https://pascal-kueng.github.io/dyadMLM/articles/dim.md) | The DIM and its equivalence to the exchangeable APIM |
+| [Dyadic Score Model](https://pascal-kueng.github.io/dyadMLM/articles/dsm.md) | The DSM and its equivalence to the distinguishable APIM |
+
+For installation and a short example from data preparation to model
+checks, see the [package
+overview](https://pascal-kueng.github.io/dyadMLM/), which also has the
+current online versions of these vignettes and the complete function
+reference.
+
 ``` r
 
 library(dyadMLM)
 ```
 
-## Installation
-
-Install the stable release from CRAN:
-
-``` r
-
-install.packages("dyadMLM")
-```
-
-To try the latest changes and help test upcoming features, install the
-development version from R-universe:
-
-``` r
-
-install.packages(
-  "dyadMLM",
-  repos = c(
-    "https://pascal-kueng.r-universe.dev",
-    "https://cloud.r-project.org"
-  )
-)
-```
-
-Development versions may change more frequently. Feedback is welcome
-through [GitHub issues](https://github.com/Pascal-Kueng/dyadMLM/issues).
-
-## About this vignette
-
-`dyadMLM` helps researchers prepare cross-sectional and intensive
-longitudinal dyadic data for (generalized) multilevel models.
-
-**This vignette focuses on automatic data preparation for multilevel
-models (MLMs).** For a comparison of MLM and structural equation
-modeling (SEM) approaches to dyadic data, see Ledermann and Kenny
-(2017).
-
-The model-fitting examples in the model-specific vignettes use the
-`glmmTMB` package.
-
-Post-estimation functions in `dyadMLM`, including model comparison and
-back-transformation of exchangeable random-effect covariance structures,
-are described in the [Actor-Partner Interdependence Model
-vignette](https://pascal-kueng.github.io/dyadMLM/articles/apim.html).
-
-Other vignettes cover the [Dyad-Individual
-Model](https://pascal-kueng.github.io/dyadMLM/articles/dim.md) and its
-equivalence to the *exchangeable APIM*, and the [Dyadic Score
-Model](https://pascal-kueng.github.io/dyadMLM/articles/dsm.md) and its
-equivalence to the *distinguishable APIM*. They also describe the
-corresponding coefficient and covariance transformations.
-
-The [online package overview](https://pascal-kueng.github.io/dyadMLM/)
-provides the current online versions of these vignettes and the complete
-function reference.
-
-## Prerequisites
+## Data format
 
 The basic data structure needed for `dyadMLM` is a long data frame where
 dyads are stacked on top of each other and both members of a dyad appear
@@ -97,15 +69,62 @@ pivoting vignette](https://tidyr.tidyverse.org/articles/pivot.html) or
 the [`pivot_longer()`
 reference](https://tidyr.tidyverse.org/reference/pivot_longer.html).
 
+Select the rows to analyze before preparing the data, for example with
+`keep_compositions` or by filtering the raw data. Centered and
+decomposed predictors are computed from the rows that are prepared, so
+filtering the prepared data afterwards leaves them centered on the wrong
+rows.
+
+## What `prepare_dyad_data()` does
+
+[`dyadMLM::prepare_dyad_data()`](https://pascal-kueng.github.io/dyadMLM/reference/prepare_dyad_data.md)
+works in these steps:
+
+1.  It checks the data. `dyad`, `member` and, if supplied, `time` must
+    be complete. Each dyad must have exactly two members. With `role`,
+    each member must have one consistent role. In longitudinal data, it
+    is enough to observe it on one row, and the function fills in the
+    other rows. By default, a dyad with only one observed member, or
+    with a member whose role is never observed (so the dyad’s
+    composition is unknown), stops with an error.
+    `incomplete_dyads = "drop"` and `missing_role = "drop"` remove such
+    dyads instead.
+2.  It recognizes each dyad’s composition from `role`, for example
+    female-male or female-female. Without `role`, all dyads are treated
+    as one exchangeable composition. `keep_compositions` can be used to
+    select which of these compositions to keep in the prepared data.
+    `set_exchangeable_compositions` and `pool_compositions` can be used
+    to recode them, for instance to treat a distinguishable composition
+    as exchangeable, or to combine female-female and male-male into a
+    single same-gender composition (see [Working with multiple dyad
+    compositions](#working-with-multiple-dyad-compositions)).
+3.  It adds the composition columns `.composition` and
+    `.composition_role`, the `.is_*` indicators for role-specific or
+    composition-specific effects, and the `.member_contrast_*` columns
+    for the exchangeable covariance structure.
+4.  In longitudinal data, it splits numeric `predictors` into
+    within-person and between-person components by default
+    (`temporal_decomposition`). Otherwise,
+    `add_apim_gmc_predictors = TRUE` adds grand-mean-centered versions
+    of numeric predictors. The two can’t be combined. Predictors that
+    are also named in `lag1_predictors` get lagged versions.
+5.  It adds the predictor columns for the requested `model_types`:
+    `"apim"`, `"dim"` or `"dsm"`. `"apim"` can be combined with `"dim"`
+    or `"dsm"` in one call, but `"dim"` and `"dsm"` can’t be combined.
+
+The added columns start with a dot.
+[`print()`](https://rdrr.io/r/base/print.html) lists them with a short
+description. The sections below show these steps with the example data.
+
+When only one composition is in the data (e.g., only opposite-gender
+couples), `short_colnames = TRUE` (the default) leaves the composition
+out of the `.is_*` and `.member_contrast_*` names, for example
+`.is_female` instead of `.is_female_x_male_female`.
+
 ## Data preparation for distinguishable dyads
 
 `dyads_cross` is a simulated cross-sectional dataset that contains three
 dyad compositions.
-
-Because these example data contain multiple compositions,
-`keep_compositions` selects the composition modeled below. It can be
-omitted when the supplied data already contain only the intended
-composition.
 
     #>   personID coupleID gender closeness provided_support
     #> 1        1        1 female  4.705258         4.494570
@@ -132,7 +151,8 @@ cross_distinguishable_data <- dyadMLM::prepare_dyad_data(
   # All three observed compositions in `dyads_cross` are detected and retained by
   # default. This example focuses on `female-male` dyads, so we restrict the
   # analysis here.
-  keep_compositions = "female-male"
+  keep_compositions = "female-male",
+  seed = 123
 )
 
 print(cross_distinguishable_data, n = 4)
@@ -181,7 +201,28 @@ print(cross_distinguishable_data, n = 4)
 ```
 
 The function retained 120 female-male dyads and created raw and
-grand-mean centered APIM variables (Kenny and Cook 1999).
+grand-mean centered APIM variables (Kenny and Cook 1999). For one
+couple, each member’s actor value is their own support and the partner
+value is the other member’s support:
+
+``` r
+
+as.data.frame(cross_distinguishable_data)[
+  1:2,
+  c("coupleID", "gender", "provided_support",
+    ".provided_support_actor", ".provided_support_partner")
+]
+#>   coupleID gender provided_support .provided_support_actor
+#> 1        1 female         4.494570                4.494570
+#> 2        1   male         4.757241                4.757241
+#>   .provided_support_partner
+#> 1                  4.757241
+#> 2                  4.494570
+```
+
+The member contrast `.member_contrast_arbitrary` is added for
+distinguishable dyads too, so the same data can also fit the
+exchangeable model.
 
 For fitted APIM examples using these columns, see the [Actor-Partner
 Interdependence Model
@@ -190,8 +231,13 @@ vignette](https://pascal-kueng.github.io/dyadMLM/articles/apim.md).
 ## Data preparation for exchangeable dyads
 
 For this example, we pretend that we have a dataset with no
-distinguishable variable (e.g., same-sex friend dyads). Then, we simply
-omit the `role` argument:
+distinguishing variable (e.g., same-gender friend dyads). Then, we
+simply omit the `role` argument. All 360 dyads in `dyads_cross` are then
+treated as one exchangeable composition. To fit only the 120 female-male
+dyads as exchangeable, use `cross_distinguishable_data` from above (see
+[testing distinguishability in the APIM
+vignette](https://pascal-kueng.github.io/dyadMLM/articles/apim.html#testing-distinguishability)).
+From here on, we show only the names of the added columns.
 
 ``` r
 
@@ -205,48 +251,12 @@ cross_exchangeable_data <- dyadMLM::prepare_dyad_data(
   seed = 123
 )
 
-print(cross_exchangeable_data, n = 4)
-#> # dyadMLM data
-#> # Rows: 720 | Dyads: 360 | Intensive longitudinal: no
-#> # Structure: dyad = coupleID, member = personID
-#> #
-#> # Dyad compositions:
-#> # assumed_exchangeable exchangeable 360 dyads
-#> #
-#> # Added columns:
-#> #   .composition                inferred dyad composition
-#> #   .composition_role           composition-specific member role
-#> #   .is_exchangeable            composition-role indicator columns
-#> #   .member_contrast_arbitrary  composition-specific member contrasts coded
-#> #                               -1/+1 in arbitrary direction for
-#> #                               exchangeability-constrained random effects.
-#> #                               Values are 0 for other compositions
-#> #   .{pred}_actor               APIM actor predictor: actor's original
-#> #                               predictor values
-#> #   .{pred}_partner             APIM partner predictor: partner's original
-#> #                               predictor values
-#> #   .{pred}_gmc                 APIM grand-mean-centered predictor source:
-#> #                               original values minus the mean across all
-#> #                               retained non-missing observations
-#> #   .{pred}_gmc_actor           APIM grand-mean-centered actor predictor:
-#> #                               actor's value relative to the mean across all
-#> #                               retained non-missing observations
-#> #   .{pred}_gmc_partner         APIM grand-mean-centered partner predictor:
-#> #                               partner's value relative to the mean across all
-#> #                               retained non-missing observations
-#> #
-#> # A tibble: 720 × 14
-#>   personID coupleID gender closeness provided_support .composition        
-#>      <int>    <int> <fct>      <dbl>            <dbl> <fct>               
-#> 1        1        1 female      4.71             4.49 assumed_exchangeable
-#> 2        2        1 male        4.61             4.76 assumed_exchangeable
-#> 3        3        2 female      6.69             4.09 assumed_exchangeable
-#> 4        4        2 male        5.98             6.20 assumed_exchangeable
-#> # ℹ 716 more rows
-#> # ℹ 8 more variables: .composition_role <fct>, .is_exchangeable <dbl>,
-#> #   .member_contrast_arbitrary <dbl>, .provided_support_gmc <dbl>,
-#> #   .provided_support_actor <dbl>, .provided_support_partner <dbl>,
-#> #   .provided_support_gmc_actor <dbl>, .provided_support_gmc_partner <dbl>
+grep("^\\.", names(cross_exchangeable_data), value = TRUE)
+#> [1] ".composition"                  ".composition_role"            
+#> [3] ".is_exchangeable"              ".member_contrast_arbitrary"   
+#> [5] ".provided_support_gmc"         ".provided_support_actor"      
+#> [7] ".provided_support_partner"     ".provided_support_gmc_actor"  
+#> [9] ".provided_support_gmc_partner"
 ```
 
 The generated `.member_contrast_arbitrary` contrast assigns `-1` and `1`
@@ -279,38 +289,10 @@ cross_dim_data <- dyadMLM::prepare_dyad_data(
   seed = 123
 )
 
-print(cross_dim_data, n = 4)
-#> # dyadMLM data
-#> # Rows: 720 | Dyads: 360 | Intensive longitudinal: no
-#> # Structure: dyad = coupleID, member = personID
-#> #
-#> # Dyad compositions:
-#> # assumed_exchangeable exchangeable 360 dyads
-#> #
-#> # Added columns:
-#> #   .composition                inferred dyad composition
-#> #   .composition_role           composition-specific member role
-#> #   .is_exchangeable            composition-role indicator columns
-#> #   .member_contrast_arbitrary  composition-specific member contrasts coded
-#> #                               -1/+1 in arbitrary direction for
-#> #                               exchangeability-constrained random effects.
-#> #                               Values are 0 for other compositions
-#> #   .{pred}_dyad_mean_gmc       dyad-mean predictor: dyad's average predictor
-#> #                               level, grand-mean centered
-#> #   .{pred}_within_dyad_dev     DIM within-dyad member-deviation predictor:
-#> #                               member's difference from the dyad mean
-#> #
-#> # A tibble: 720 × 11
-#>   personID coupleID gender closeness provided_support .composition        
-#>      <int>    <int> <fct>      <dbl>            <dbl> <fct>               
-#> 1        1        1 female      4.71             4.49 assumed_exchangeable
-#> 2        2        1 male        4.61             4.76 assumed_exchangeable
-#> 3        3        2 female      6.69             4.09 assumed_exchangeable
-#> 4        4        2 male        5.98             6.20 assumed_exchangeable
-#> # ℹ 716 more rows
-#> # ℹ 5 more variables: .composition_role <fct>, .is_exchangeable <dbl>,
-#> #   .member_contrast_arbitrary <dbl>, .provided_support_dyad_mean_gmc <dbl>,
-#> #   .provided_support_within_dyad_dev <dbl>
+grep("^\\.", names(cross_dim_data), value = TRUE)
+#> [1] ".composition"                      ".composition_role"                
+#> [3] ".is_exchangeable"                  ".member_contrast_arbitrary"       
+#> [5] ".provided_support_dyad_mean_gmc"   ".provided_support_within_dyad_dev"
 ```
 
 For distinguishable dyads, we can request DSM columns. **DSM preparation
@@ -329,53 +311,21 @@ cross_dsm_data <- dyadMLM::prepare_dyad_data(
   predictors = provided_support,
   model_types = "dsm",
   dsm_role_order = c("female", "male"),
-  keep_compositions = "female-male"
+  keep_compositions = "female-male",
+  seed = 123
 )
 
-print(cross_dsm_data, n = 4)
-#> # dyadMLM data
-#> # Rows: 240 | Dyads: 120 | Intensive longitudinal: no
-#> # Structure: dyad = coupleID, member = personID, role = gender
-#> # DSM direction: female - male
-#> #
-#> # Dyad compositions:
-#> # female_x_male distinguishable 120 dyads
-#> #
-#> # Added columns:
-#> #   .composition                inferred dyad composition
-#> #   .composition_role           composition-specific member role
-#> #   .is_{role}                  composition-role indicator columns
-#> #   .member_contrast_arbitrary  composition-specific member contrasts coded
-#> #                               -1/+1 in arbitrary direction for
-#> #                               exchangeability-constrained random effects.
-#> #                               Values are 0 for other compositions
-#> #   .dsm_role_contrast          DSM role contrast: +0.5 for the first declared
-#> #                               role and -0.5 for the second declared role
-#> #   .{pred}_dyad_mean_gmc       dyad-mean predictor: dyad's average predictor
-#> #                               level, grand-mean centered
-#> #   .{pred}_within_dyad_diff    DSM signed predictor difference: first declared
-#> #                               role minus second declared role
-#> #
-#> # A tibble: 240 × 13
-#>   personID coupleID gender closeness provided_support .composition 
-#>      <int>    <int> <fct>      <dbl>            <dbl> <fct>        
-#> 1        1        1 female      4.71             4.49 female_x_male
-#> 2        2        1 male        4.61             4.76 female_x_male
-#> 3        3        2 female      6.69             4.09 female_x_male
-#> 4        4        2 male        5.98             6.20 female_x_male
-#> # ℹ 236 more rows
-#> # ℹ 7 more variables: .composition_role <fct>, .is_female <dbl>,
-#> #   .is_male <dbl>, .member_contrast_arbitrary <dbl>, .dsm_role_contrast <dbl>,
-#> #   .provided_support_dyad_mean_gmc <dbl>,
-#> #   .provided_support_within_dyad_diff <dbl>
+grep("^\\.", names(cross_dsm_data), value = TRUE)
+#> [1] ".composition"                       ".composition_role"                 
+#> [3] ".is_female"                         ".is_male"                          
+#> [5] ".member_contrast_arbitrary"         ".dsm_role_contrast"                
+#> [7] ".provided_support_dyad_mean_gmc"    ".provided_support_within_dyad_diff"
 ```
 
-APIM GMC uses all retained non-missing values. DIM and DSM center
-complete-pair dyad means. The constants may differ with one-sided
-missingness.
-
-In DIM and DSM, mean predictors are grand-mean centered by convention;
-thus, no additional argument is required to request them.
+DIM and DSM dyad means are grand-mean centered automatically, using only
+dyads where both partners have a value. APIM centering uses every
+non-missing value, so the two centering constants can differ slightly
+when one partner’s value is missing.
 
 ## Intensive longitudinal dyadic data
 
@@ -463,15 +413,15 @@ print(ild_apim_data, n = 6)
 #> #   .provided_support_cbp_actor <dbl>, .provided_support_cbp_partner <dbl>
 ```
 
-By default, numeric predictors in longitudinal APIM preparation are
-decomposed into within-person and between-person components (Bolger and
-Laurenceau 2013). This temporal predictor decomposition is controlled by
+By default, numeric predictors in longitudinal data are decomposed into
+within-person and between-person components (Bolger and Laurenceau
+2013). This temporal predictor decomposition is controlled by
 `temporal_decomposition`. The default `"auto"` setting selects `"2l"`
 (2-level temporal decomposition).
 
-`add_apim_gmc_predictors = TRUE` requires resolved
+In longitudinal data, `add_apim_gmc_predictors = TRUE` only works with
 `temporal_decomposition = "none"`, since the between-person component is
-always already grand-mean centered by convention.
+already grand-mean centered.
 
 Note that observed person means used to construct the between-person
 (`cbp`) predictors can be unreliable when each member contributes few
@@ -486,7 +436,8 @@ section](https://pascal-kueng.github.io/dyadMLM/articles/apim.html#intensive-lon
 
 Lagged versions of variables, including an outcome that is also passed
 to `predictors` for dynamic models, can be obtained through the
-`lag1_predictors` argument.
+`lag1_predictors` argument. Each lagged variable must also be in
+`predictors`, and `time` must be an integer-valued index.
 
 Lagging respects the dyad and member structure, matches observations at
 exactly `time - 1`, and does not bridge missing occasions when rows are
@@ -507,70 +458,10 @@ ild_apim_data_dynamic <- dyadMLM::prepare_dyad_data(
   seed = 123
 )
 
-print(ild_apim_data_dynamic, n = 6)
-#> # dyadMLM data
-#> # Rows: 3360 | Dyads: 120 | Intensive longitudinal: yes
-#> # Structure: dyad = coupleID, member = personID, role = gender, time = diaryday
-#> #
-#> # Dyad compositions:
-#> # female_x_female exchangeable 120 dyads
-#> #
-#> # Added columns:
-#> #   .composition                inferred dyad composition
-#> #   .composition_role           composition-specific member role
-#> #   .is_exchangeable            composition-role indicator columns
-#> #   .member_contrast_arbitrary  composition-specific member contrasts coded
-#> #                               -1/+1 in arbitrary direction for
-#> #                               exchangeability-constrained random effects.
-#> #                               Values are 0 for other compositions
-#> #   .{pred}_lag1                lag-1 raw predictor values
-#> #   .{pred}_cwp                 within-person predictor: momentary deviations
-#> #                               from each person's usual level
-#> #   .{pred}_cwp_lag1            lag-1 within-person predictor: momentary
-#> #                               deviations from each person's usual level
-#> #   .{pred}_cbp                 between-person predictor: stable differences
-#> #                               from the average person's usual level
-#> #   .{pred}_actor               APIM actor predictor: actor's original
-#> #                               predictor values
-#> #   .{pred}_actor_lag1          lag-1 APIM actor predictor: actor's original
-#> #                               predictor values
-#> #   .{pred}_partner             APIM partner predictor: partner's original
-#> #                               predictor values
-#> #   .{pred}_partner_lag1        lag-1 APIM partner predictor: partner's
-#> #                               original predictor values
-#> #   .{pred}_cwp_actor           APIM within-person actor predictor: actor's
-#> #                               momentary deviations from their usual level
-#> #   .{pred}_cwp_actor_lag1      lag-1 APIM within-person actor predictor:
-#> #                               actor's momentary deviations from their usual
-#> #                               level
-#> #   .{pred}_cwp_partner         APIM within-person partner predictor: partner's
-#> #                               momentary deviations from their usual level
-#> #   .{pred}_cwp_partner_lag1    lag-1 APIM within-person partner predictor:
-#> #                               partner's momentary deviations from their usual
-#> #                               level
-#> #   .{pred}_cbp_actor           APIM between-person actor predictor: actor's
-#> #                               stable difference from the average person's
-#> #                               usual level
-#> #   .{pred}_cbp_partner         APIM between-person partner predictor:
-#> #                               partner's stable difference from the average
-#> #                               person's usual level
-#> #
-#> # A tibble: 3,360 × 24
-#>   personID coupleID diaryday gender closeness provided_support .composition   
-#>      <int>    <int>    <int> <fct>      <dbl>            <dbl> <fct>          
-#> 1      241      121        0 female      6.60             6.18 female_x_female
-#> 2      242      121        0 female      5.22             5.70 female_x_female
-#> 3      241      121        1 female      8.33             4.57 female_x_female
-#> 4      242      121        1 female      5.24             5.30 female_x_female
-#> 5      241      121        2 female      6.55             5.19 female_x_female
-#> 6      242      121        2 female      6.85             3.89 female_x_female
-#> # ℹ 3,354 more rows
-#> # ℹ 17 more variables: .composition_role <fct>, .is_exchangeable <dbl>,
-#> #   .member_contrast_arbitrary <dbl>, .closeness_cwp <dbl>,
-#> #   .closeness_cbp <dbl>, .closeness_lag1 <dbl>, .closeness_cwp_lag1 <dbl>,
-#> #   .closeness_actor <dbl>, .closeness_partner <dbl>,
-#> #   .closeness_cwp_actor <dbl>, .closeness_cwp_partner <dbl>,
-#> #   .closeness_cbp_actor <dbl>, .closeness_cbp_partner <dbl>, …
+grep("lag1", names(ild_apim_data_dynamic), value = TRUE)
+#> [1] ".closeness_lag1"             ".closeness_cwp_lag1"        
+#> [3] ".closeness_actor_lag1"       ".closeness_partner_lag1"    
+#> [5] ".closeness_cwp_actor_lag1"   ".closeness_cwp_partner_lag1"
 ```
 
 **Note:** Whether to use the prepared raw or within-person-centered
@@ -632,13 +523,13 @@ print(mixed_cross_data, n = 4)
 #> #   .member_contrast_male_x_male_arbitrary <dbl>
 ```
 
-Note that when role compositions are available, each *exchangeable*
-composition receives its own difference contrast, such as
-`.member_contrast_female_x_female_arbitrary`, which is `0` for all other
+With several compositions, each one gets its own member contrast, such
+as `.member_contrast_female_x_female_arbitrary`, which is `0` for all
+other compositions. By default, this includes distinguishable
 compositions.
 
-We can use this data to model these dyad types as separate or in the
-same model. The [vignette on multiple dyad
+We can use this data to model these dyad types separately or in one
+model. The [vignette on multiple dyad
 compositions](https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.md)
 shows how to fit them in one model and pool them step by step.
 
@@ -662,36 +553,8 @@ mixed_cross_data_included <- dyadMLM::prepare_dyad_data(
   seed = 123
 )
 
-print(mixed_cross_data_included, n = 4)
-#> # dyadMLM data
-#> # Rows: 480 | Dyads: 240 | Intensive longitudinal: no
-#> # Structure: dyad = coupleID, member = personID, role = gender
-#> #
-#> # Dyad compositions:
-#> # female_x_female exchangeable 120 dyads
-#> # male_x_male     exchangeable 120 dyads
-#> #
-#> # Added columns:
-#> #   .composition                       inferred dyad composition
-#> #   .composition_role                  composition-specific member role
-#> #   .is_{comp-role}                    composition-role indicator columns
-#> #   .member_contrast_{comp}_arbitrary  composition-specific member contrasts
-#> #                                      coded -1/+1 in arbitrary direction for
-#> #                                      exchangeability-constrained random
-#> #                                      effects. Values are 0 for other
-#> #                                      compositions
-#> #
-#> # A tibble: 480 × 11
-#>   personID coupleID gender closeness provided_support .composition   
-#>      <int>    <int> <fct>      <dbl>            <dbl> <fct>          
-#> 1      241      121 female      7.34             5.41 female_x_female
-#> 2      242      121 female      6.43             5.19 female_x_female
-#> 3      243      122 female      8.18             5.89 female_x_female
-#> 4      244      122 female      8.48             5.57 female_x_female
-#> # ℹ 476 more rows
-#> # ℹ 5 more variables: .composition_role <fct>, .is_female_x_female <dbl>,
-#> #   .is_male_x_male <dbl>, .member_contrast_female_x_female_arbitrary <dbl>,
-#> #   .member_contrast_male_x_male_arbitrary <dbl>
+levels(mixed_cross_data_included$.composition)
+#> [1] "female_x_female" "male_x_male"
 ```
 
 *Note* that whenever you need to refer to a dyad type, the order of
@@ -701,71 +564,42 @@ work), and you can use different separators like `male_female`,
 
 ### Setting distinguishable dyads to be treated as exchangeable
 
-`set_exchangeable_compositions` changes how selected role-defined
-compositions are modeled while preserving their composition labels. By
-contrast, omitting `role` indicates that no distinguishing variable is
-available, so all dyads are treated as one exchangeable composition with
-a single global arbitrary-member contrast.
+A distinguishable composition can be fitted as an exchangeable one
+without having to prepare the data again. Its `.member_contrast_*`
+column is added by default (`include_arbitrary_member_contrast = TRUE`),
+so the same data can be used to fit both the distinguishable and the
+exchangeable model in separate APIMs (see [testing distinguishability in
+the APIM
+vignette](https://pascal-kueng.github.io/dyadMLM/articles/apim.html#testing-distinguishability)).
 
-``` r
+`set_exchangeable_compositions` reclassifies a distinguishable
+composition as exchangeable in the data itself. This is only needed to
+pool it with `pool_compositions`, or to prepare DIM columns for it while
+`role` is supplied.
 
-mixed_cross_exchangeable_data <- dyadMLM::prepare_dyad_data(
-  dyads_cross,
-  dyad = coupleID,
-  member = personID,
-  role = gender,
-  set_exchangeable_compositions = c("male-female"),
-  seed = 123
-)
+### Pooling dyad compositions
 
-print(mixed_cross_exchangeable_data, n = 4)
-#> # dyadMLM data
-#> # Rows: 720 | Dyads: 360 | Intensive longitudinal: no
-#> # Structure: dyad = coupleID, member = personID, role = gender
-#> #
-#> # Dyad compositions:
-#> # female_x_female exchangeable               120 dyads
-#> # female_x_male   exchangeable (set by user) 120 dyads
-#> # male_x_male     exchangeable               120 dyads
-#> #
-#> # Added columns:
-#> #   .composition                       inferred dyad composition
-#> #   .composition_role                  composition-specific member role
-#> #   .is_{comp-role}                    composition-role indicator columns
-#> #   .member_contrast_{comp}_arbitrary  composition-specific member contrasts
-#> #                                      coded -1/+1 in arbitrary direction for
-#> #                                      exchangeability-constrained random
-#> #                                      effects. Values are 0 for other
-#> #                                      compositions
-#> #
-#> # A tibble: 720 × 13
-#>   personID coupleID gender closeness provided_support .composition 
-#>      <int>    <int> <fct>      <dbl>            <dbl> <fct>        
-#> 1        1        1 female      4.71             4.49 female_x_male
-#> 2        2        1 male        4.61             4.76 female_x_male
-#> 3        3        2 female      6.69             4.09 female_x_male
-#> 4        4        2 male        5.98             6.20 female_x_male
-#> # ℹ 716 more rows
-#> # ℹ 7 more variables: .composition_role <fct>, .is_female_x_female <dbl>,
-#> #   .is_female_x_male <dbl>, .is_male_x_male <dbl>,
-#> #   .member_contrast_female_x_female_arbitrary <dbl>,
-#> #   .member_contrast_female_x_male_arbitrary <dbl>,
-#> #   .member_contrast_male_x_male_arbitrary <dbl>
-```
+Pooled compositions share some or all parameters. Usually, it is best to
+pool in the model formula, by adding up the compositions’ indicators and
+member contrasts with [`I()`](https://rdrr.io/r/base/AsIs.html). One
+prepared dataset can then fit both the pooled and the unpooled model,
+and
+[`dyadMLM::compare_nested_models()`](https://pascal-kueng.github.io/dyadMLM/reference/compare_nested_models.md)
+can test the pooling. The fixed effects and the covariance can also be
+pooled separately. The [vignette on multiple dyad
+compositions](https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.html#pool-parameters-across-compositions)
+shows this step by step.
 
-### Pooling different dyad compositions
-
-Sometimes, we may want to pool selected *exchangeable* dyad compositions
-and analyze them as if they were one. Pooling can impose equality
-constraints among compositions. After fitting nested pooled and unpooled
-models to the same observations, these constraints can be tested with
-[`dyadMLM::compare_nested_models()`](https://pascal-kueng.github.io/dyadMLM/reference/compare_nested_models.md);
-see [testing distinguishability in the APIM
-vignette](https://pascal-kueng.github.io/dyadMLM/articles/apim.html#testing-distinguishability)
-for the model-comparison workflow.
-
-For instance, let’s pool `male-male` and `female-female` dyads and name
-them `same-sex` dyads:
+When the pooling is decided in advance, for example on theoretical
+considerations, `pool_compositions` provides an alternative (though the
+[`I()`](https://rdrr.io/r/base/AsIs.html) syntax is still recommended).
+It pools exchangeable compositions in the data instead. A model fitted
+to the pooled data is the same model as the
+[`I()`](https://rdrr.io/r/base/AsIs.html) version. `pool_compositions`
+is also needed to prepare DIM columns for several compositions while
+`role` is supplied, because DIM requires one exchangeable composition.
+Here, `male-male` and `female-female` dyads become one `same-gender`
+composition:
 
 ``` r
 
@@ -775,110 +609,27 @@ mixed_cross_data_pooled <- dyadMLM::prepare_dyad_data(
   member = personID,
   role = gender,
   pool_compositions = list(
-    "same-sex" = c("male-male", "female_female")
+    "same-gender" = c("male-male", "female-female")
   ),
   seed = 123
 )
 
-print(mixed_cross_data_pooled)
-#> # dyadMLM data
-#> # Rows: 720 | Dyads: 360 | Intensive longitudinal: no
-#> # Structure: dyad = coupleID, member = personID, role = gender
-#> #
-#> # Dyad compositions:
-#> # female_x_male          distinguishable 120 dyads
-#> # same-sex (pooled)      exchangeable    240 dyads
-#> #   female_x_female
-#> #   male_x_male
-#> #
-#> # Added columns:
-#> #   .composition                       inferred dyad composition
-#> #   .composition_role                  composition-specific member role
-#> #   .is_{comp-role}                    composition-role indicator columns
-#> #   .member_contrast_{comp}_arbitrary  composition-specific member contrasts
-#> #                                      coded -1/+1 in arbitrary direction for
-#> #                                      exchangeability-constrained random
-#> #                                      effects. Values are 0 for other
-#> #                                      compositions
-#> #
-#> # A tibble: 720 × 12
-#>    personID coupleID gender closeness provided_support .composition 
-#>       <int>    <int> <fct>      <dbl>            <dbl> <fct>        
-#>  1        1        1 female      4.71             4.49 female_x_male
-#>  2        2        1 male        4.61             4.76 female_x_male
-#>  3        3        2 female      6.69             4.09 female_x_male
-#>  4        4        2 male        5.98             6.20 female_x_male
-#>  5        5        3 female      5.27             4.22 female_x_male
-#>  6        6        3 male        4.37             5.03 female_x_male
-#>  7        7        4 female      7.85             5.36 female_x_male
-#>  8        8        4 male        5.42             5.25 female_x_male
-#>  9        9        5 female      7.54             5.78 female_x_male
-#> 10       10        5 male        5.19             4.98 female_x_male
-#> # ℹ 710 more rows
-#> # ℹ 6 more variables: .composition_role <fct>, .is_female_x_male_female <dbl>,
-#> #   .is_female_x_male_male <dbl>, .is_same_sex <dbl>,
-#> #   .member_contrast_female_x_male_arbitrary <dbl>,
-#> #   .member_contrast_same_sex_arbitrary <dbl>
+grep("^\\.(is|member_contrast)_", names(mixed_cross_data_pooled), value = TRUE)
+#> [1] ".is_female_x_male_female"                
+#> [2] ".is_female_x_male_male"                  
+#> [3] ".is_same_gender"                         
+#> [4] ".member_contrast_female_x_male_arbitrary"
+#> [5] ".member_contrast_same_gender_arbitrary"
 ```
 
-Note that you cannot pool distinguishable dyads. If we wanted to pool
-`female-male` with `male-male`, we would first have to treat
-`female-male` as exchangeable:
+Only exchangeable compositions can be pooled. To pool `female-male` with
+other compositions, first reclassify it with
+`set_exchangeable_compositions`.
 
-``` r
+## Next steps
 
-mixed_cross_data_pooled_constrained <- dyadMLM::prepare_dyad_data(
-  dyads_cross,
-  dyad = coupleID,
-  member = personID,
-  role = gender,
-  set_exchangeable_compositions = "male female",
-  pool_compositions = list(
-    "pooled_exchangeable" = c("male-male", "male_female")
-  ),
-  seed = 123
-)
-
-print(mixed_cross_data_pooled_constrained)
-#> # dyadMLM data
-#> # Rows: 720 | Dyads: 360 | Intensive longitudinal: no
-#> # Structure: dyad = coupleID, member = personID, role = gender
-#> #
-#> # Dyad compositions:
-#> # female_x_female              exchangeable 120 dyads
-#> # pooled_exchangeable (pooled) exchangeable 240 dyads
-#> #   female_x_male
-#> #   male_x_male
-#> #
-#> # Added columns:
-#> #   .composition                       inferred dyad composition
-#> #   .composition_role                  composition-specific member role
-#> #   .is_{comp-role}                    composition-role indicator columns
-#> #   .member_contrast_{comp}_arbitrary  composition-specific member contrasts
-#> #                                      coded -1/+1 in arbitrary direction for
-#> #                                      exchangeability-constrained random
-#> #                                      effects. Values are 0 for other
-#> #                                      compositions
-#> #
-#> # A tibble: 720 × 11
-#>    personID coupleID gender closeness provided_support .composition       
-#>       <int>    <int> <fct>      <dbl>            <dbl> <fct>              
-#>  1        1        1 female      4.71             4.49 pooled_exchangeable
-#>  2        2        1 male        4.61             4.76 pooled_exchangeable
-#>  3        3        2 female      6.69             4.09 pooled_exchangeable
-#>  4        4        2 male        5.98             6.20 pooled_exchangeable
-#>  5        5        3 female      5.27             4.22 pooled_exchangeable
-#>  6        6        3 male        4.37             5.03 pooled_exchangeable
-#>  7        7        4 female      7.85             5.36 pooled_exchangeable
-#>  8        8        4 male        5.42             5.25 pooled_exchangeable
-#>  9        9        5 female      7.54             5.78 pooled_exchangeable
-#> 10       10        5 male        5.19             4.98 pooled_exchangeable
-#> # ℹ 710 more rows
-#> # ℹ 5 more variables: .composition_role <fct>, .is_female_x_female <dbl>,
-#> #   .is_pooled_exchangeable <dbl>,
-#> #   .member_contrast_female_x_female_arbitrary <dbl>,
-#> #   .member_contrast_pooled_exchangeable_arbitrary <dbl>
-```
+Continue with the [Actor-Partner Interdependence Model (APIM)
+vignette](https://pascal-kueng.github.io/dyadMLM/articles/apim.md).
 
 ## Citation
 
@@ -904,20 +655,6 @@ citation("dyadMLM")
 #>     doi = {10.5281/zenodo.21481720},
 #>   }
 ```
-
-------------------------------------------------------------------------
-
-**Continue** with the [Actor-Partner Interdependence Model (APIM)
-vignette](https://pascal-kueng.github.io/dyadMLM/articles/apim.md).
-
-Related model-specific vignettes:
-
-- [Dyad-Individual Model
-  vignette](https://pascal-kueng.github.io/dyadMLM/articles/dim.md),
-- [Dyadic Score Model
-  vignette](https://pascal-kueng.github.io/dyadMLM/articles/dsm.md),
-
-or return to [About this vignette](#about-this-vignette).
 
 ## References
 

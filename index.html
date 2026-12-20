@@ -57,9 +57,9 @@
   <ul class="dropdown-menu" aria-labelledby="dropdown-vignettes">
 <li><a class="dropdown-item" href="articles/getting-started.html">Getting Started</a></li>
     <li><a class="dropdown-item" href="articles/apim.html">Actor-Partner Interdependence Model</a></li>
+    <li><a class="dropdown-item" href="articles/multiple-compositions.html">Multiple Dyad Compositions</a></li>
     <li><a class="dropdown-item" href="articles/dim.html">Dyad-Individual Model</a></li>
     <li><a class="dropdown-item" href="articles/dsm.html">Dyadic Score Model</a></li>
-    <li><a class="dropdown-item" href="articles/multiple-compositions.html">Multiple Dyad Compositions</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="workshop/">Workshop</a></li>
@@ -128,7 +128,7 @@
 <li>✅ <strong>Dyadic Score Model (DSM):</strong> distinguishable dyads (<a href="https://pascal-kueng.github.io/dyadMLM/articles/dsm.html">vignette</a>).</li>
 </ul>
 <p>All models support cross-sectional and intensive longitudinal dyadic data (e.g., daily diary data). The package also supports datasets containing multiple dyad compositions.</p>
-<p>Preparation options include selecting and pooling compositions, and treating selected compositions as exchangeable. APIM/DIM/DSM predictors can be centered, decomposed into within-/between-person components, and lagged.</p>
+<p>Preparation options include selecting compositions and treating selected compositions as exchangeable. APIM/DIM/DSM predictors can be centered, decomposed into within-/between-person components, and lagged.</p>
 <p>Prepared data can be used with <strong>glmmTMB</strong>, <strong>brms</strong>, and other multilevel modeling packages that support the required model structure. See the <a href="https://pascal-kueng.github.io/dyadMLM/articles/getting-started.html">Getting Started vignette</a> for data requirements and examples of data preparation workflows.</p>
 </div>
 <div class="section level2">
@@ -202,9 +202,8 @@
 <span>  dyad <span class="op">=</span> <span class="va">coupleID</span>,</span>
 <span>  member <span class="op">=</span> <span class="va">personID</span>,</span>
 <span></span>
-<span>  <span class="co"># by specifying a role and requesting the arbitrary contrast alongside it,</span></span>
-<span>  <span class="co"># we can fit both a distinguishable and an exchangeable model on the same</span></span>
-<span>  <span class="co"># prepared data.</span></span>
+<span>  <span class="co"># With a role, the member contrast is added by default, so we can fit both</span></span>
+<span>  <span class="co"># a distinguishable and an exchangeable model on the same prepared data.</span></span>
 <span>  role <span class="op">=</span> <span class="va">gender</span>,</span>
 <span></span>
 <span>  predictors <span class="op">=</span> <span class="va">provided_support</span>,</span>
@@ -422,11 +421,16 @@
 <tbody>
 <tr>
 <td><a href="https://pascal-kueng.github.io/dyadMLM/articles/getting-started.html">Getting Started</a></td>
-<td>Data structure, validation, dyad compositions, generated columns, and basic preparation</td>
+<td>Data format, what <code><a href="reference/prepare_dyad_data.html">prepare_dyad_data()</a></code> does, the columns it adds, longitudinal options, and dyad compositions</td>
 </tr>
 <tr>
 <td><a href="https://pascal-kueng.github.io/dyadMLM/articles/apim.html">Actor-Partner Interdependence Model</a></td>
 <td>Cross-sectional and longitudinal APIMs, distinguishability checks, covariance recovery, random slopes, and AR(1)</td>
+</tr>
+<tr>
+<td><a href="https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.html">Multiple Dyad Compositions</a></td>
+<td>Distinguishable and exchangeable compositions in one APIM, comparing their effects, and pooling them with <code><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I()</a></code>
+</td>
 </tr>
 <tr>
 <td><a href="https://pascal-kueng.github.io/dyadMLM/articles/dim.html">Dyad-Individual Model</a></td>

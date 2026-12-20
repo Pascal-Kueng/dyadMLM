@@ -46,9 +46,9 @@
   <ul class="dropdown-menu" aria-labelledby="dropdown-vignettes">
 <li><a class="dropdown-item" href="../articles/getting-started.html">Getting Started</a></li>
     <li><a class="dropdown-item" href="../articles/apim.html">Actor-Partner Interdependence Model</a></li>
+    <li><a class="dropdown-item" href="../articles/multiple-compositions.html">Multiple Dyad Compositions</a></li>
     <li><a class="dropdown-item" href="../articles/dim.html">Dyad-Individual Model</a></li>
     <li><a class="dropdown-item" href="../articles/dsm.html">Dyadic Score Model</a></li>
-    <li><a class="dropdown-item" href="../articles/multiple-compositions.html">Multiple Dyad Compositions</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../workshop/">Workshop</a></li>
@@ -97,8 +97,8 @@ longitudinal Actor-Partner Interdependence Models for distinguishable
 and exchangeable dyads. The intensive longitudinal examples cover
 concurrent associations, member-specific residual persistence, and a
 brief lagged-outcome extension.</p>
-<p>For the broader package workflow and an overview of the available
-model-specific vignettes, including the <a href="dim.html">Dyad-Individual Model</a> and <a href="dsm.html">Dyadic
+<p>For data preparation options, see the <a href="getting-started.html">Getting Started vignette</a>. For an
+overview of the available model-specific vignettes, including the <a href="dim.html">Dyad-Individual Model</a> and <a href="dsm.html">Dyadic
 Score Model</a>, see the <a href="https://pascal-kueng.github.io/dyadMLM/">online package
 overview</a>. To fit distinguishable and exchangeable compositions in
 one APIM and pool them, see the <a href="multiple-compositions.html">vignette on multiple dyad
@@ -519,8 +519,8 @@ they concern the fixed intercepts, actor effects, partner effects, and
 residual variances.</p>
 <p>Both models use the same prepared data object. The full model uses
 its retained role indicators. The restricted model instead uses the
-opt-in arbitrary member contrast for the exchangeability-constrained
-residual structure.</p>
+arbitrary member contrast, which is added by default, for the
+exchangeability-constrained residual structure.</p>
 <p><code><a href="../reference/compare_nested_models.html">dyadMLM::compare_nested_models()</a></code> verifies that both
 models use equivalent original observations before performing the
 likelihood-ratio test:</p>

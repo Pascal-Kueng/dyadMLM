@@ -2,6 +2,22 @@
 
 ## dyadMLM (development version)
 
+- `pool_compositions` in
+  [`prepare_dyad_data()`](https://pascal-kueng.github.io/dyadMLM/reference/prepare_dyad_data.md)
+  is superseded for APIMs. It still works. The fit is equivalent to a
+  model adding up the compositions’ indicators and member contrasts with
+  [`I()`](https://rdrr.io/r/base/AsIs.html) in the formula.
+  [`I()`](https://rdrr.io/r/base/AsIs.html) is recommended, because one
+  prepared dataset can then fit and compare the pooled and unpooled
+  models. The [vignette on multiple dyad
+  compositions](https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.html)
+  shows this step by step. `pool_compositions` is still needed to
+  prepare DIM columns for several compositions while `role` is supplied.
+
+- The Getting Started vignette is now an overview of data preparation.
+  The detailed pooling workflow is in the vignette on multiple dyad
+  compositions.
+
 - New vignette
   [`vignette("multiple-compositions")`](https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.md)
   shows how to fit distinguishable and exchangeable dyad compositions in
