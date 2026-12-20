@@ -2656,6 +2656,23 @@ test_that("exchangeable covariance results print structured pairings", {
   expect_equal(sum(multiple_printed == "Pair `family`"), 1L)
   expect_false(any(grepl("Only in the", multiple_printed, fixed = TRUE)))
 
+  # A subset keeps the class and prints like the full result.
+  expect_s3_class(multiple[2], "exchangeable_covariance")
+  expect_identical(multiple["family"], multiple[2])
+  subset_printed <- capture.output(print(multiple[2], "sdcor"))
+  expect_true(any(subset_printed == "Pair `family`"))
+  expect_false(any(subset_printed == "Pair `dyad`"))
+  expect_error(
+    multiple["dayd"],
+    paste(
+      "The selection includes pairs that are not in the result.",
+      "Its pairs are `dyad`, `family`."
+    ),
+    fixed = TRUE
+  )
+  expect_error(multiple[3], "not in the result", fixed = TRUE)
+  expect_error(multiple[NA], "not in the result", fixed = TRUE)
+
   # Each block gets one line for the terms fitted only there.
   one_sided <- result
   one_sided$dyad$shared_only_terms <- c("time", "support")

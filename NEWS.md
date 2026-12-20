@@ -7,6 +7,10 @@
   them instead, and `print()` lists them under each pair
   ([#176](https://github.com/Pascal-Kueng/dyadMLM/issues/176)).
 
+* A subset of a `recover_exchangeable_covariance()` result, such as
+  `result[2]`, keeps its class and prints like the full result
+  ([#241](https://github.com/Pascal-Kueng/dyadMLM/issues/241)).
+
 * New vignette `vignette("multiple-compositions")` shows how to fit
   distinguishable and exchangeable dyad compositions in one APIM, compare their
   effects, and pool them step by step, in cross-sectional and diary data.

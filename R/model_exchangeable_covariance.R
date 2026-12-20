@@ -614,6 +614,33 @@ print.exchangeable_covariance <- function(
   invisible(x)
 }
 
+#' Subset recovered exchangeable member-level covariance
+#'
+#' Keeps the class, so that a subset such as `result[2]` prints like the full
+#' result.
+#'
+#' @param x An object returned by [recover_exchangeable_covariance()].
+#' @param i The pairs to keep, by position or name.
+#'
+#' @return An `exchangeable_covariance` object with the selected pairs.
+#'
+#' @keywords internal
+#'
+#' @export
+`[.exchangeable_covariance` <- function(x, i) {
+  selected_pairs <- unclass(x)[i]
+  # An unknown name or a position past the end gives a pair named NA.
+  if (anyNA(names(selected_pairs))) {
+    stop(
+      "The selection includes pairs that are not in the result. Its pairs ",
+      "are ", paste0("`", names(x), "`", collapse = ", "), ".",
+      call. = FALSE
+    )
+  }
+  class(selected_pairs) <- class(x)
+  return(selected_pairs)
+}
+
 # Backend dispatch ------------------------------------------------------------
 
 #' Extract exchangeable random-effect blocks from a fitted model
