@@ -262,11 +262,6 @@ test_that("literal idiff products match in glmmTMB and brms", {
   )
 
   for (model_blocks in list(glmm_blocks, brms_blocks)) {
-    automatic <- match_blocks_for_exchangeable_indicator(
-      model_blocks$blocks,
-      idiff = "idiff",
-      shared_indicator = "1"
-    )[[1L]]
     supplied <- match_supplied_exchangeable_residual_blocks(
       model_blocks$blocks,
       list(
@@ -276,8 +271,10 @@ test_that("literal idiff products match in glmmTMB and brms", {
       )
     )[[1L]]
 
-    expect_equal(supplied, automatic)
-    expect_equal(automatic$underlying_terms, c("(Intercept)", "day"))
+    expect_equal(supplied$shared_block_index, 1L)
+    expect_equal(supplied$difference_block_index, 2L)
+    expect_identical(supplied$difference_term_indices, 1:2)
+    expect_equal(supplied$underlying_terms, c("(Intercept)", "day"))
   }
 })
 
@@ -516,11 +513,15 @@ test_that("automatic matching is conservative about missing and ambiguous blocks
   )
 
   expect_error(
-    find_exchangeable_difference_indicator(c(
-      ".member_contrast_friends_arbitrary",
-      ".member_contrast_coworkers_arbitrary"
+    find_exchangeable_difference_indicator(rescov_test_block(
+      "coupleID",
+      c(
+        ".member_contrast_friends_arbitrary",
+        ".member_contrast_coworkers_arbitrary"
+      ),
+      "difference"
     )),
-    "more than one generated difference indicator",
+    "Automatic matching can't find one contrast or one sum of contrasts",
     fixed = TRUE
   )
 
@@ -546,7 +547,7 @@ test_that("automatic matching is conservative about missing and ambiguous blocks
   )
   expect_error(
     match_exchangeable_residual_blocks(incomplete),
-    "Supply `block_pairings` explicitly to select the intended blocks",
+    "No shared block matches difference block `difference`",
     fixed = TRUE
   )
 
@@ -557,7 +558,9 @@ test_that("automatic matching is conservative about missing and ambiguous blocks
   )
   expect_error(
     match_exchangeable_residual_blocks(ambiguous),
-    "Supply `block_pairings` explicitly to select the intended blocks",
+    paste0("Shared blocks [1], [2] match difference block `difference`. To ",
+      "choose one, copy its term into `block_pairings`. If two blocks have ",
+      "the same term, refit without the duplicate."),
     fixed = TRUE
   )
 
@@ -567,7 +570,7 @@ test_that("automatic matching is conservative about missing and ambiguous blocks
   )
   expect_error(
     match_exchangeable_residual_blocks(partial),
-    "must identify every coefficient in its difference block",
+    "Can't match `time` in difference block `partial difference`",
     fixed = TRUE
   )
 
@@ -1293,7 +1296,7 @@ test_that("supplied pair specifications fail clearly", {
         difference_indicator = "IDIFF"
       )
     ),
-    "must identify every coefficient",
+    "Can't match `I(IDIFF * time^2)` in difference block `difference`",
     fixed = TRUE
   )
 
@@ -1386,7 +1389,7 @@ test_that("named supplied pairs retain their labels in downstream diagnostics", 
         difference_indicator = "IDIFF"
       ))
     ),
-    "`block_pairings[[\"stable\"]]`: Difference indicator `IDIFF` must identify every coefficient",
+    "`block_pairings[[\"stable\"]]`: Can't match `I(IDIFF * time^2)`",
     fixed = TRUE
   )
 
@@ -1998,6 +2001,230 @@ test_that("a time-structured term outside the pairs is flagged", {
     "The model also has `ar1(0 + factor(day) | personID)`",
     fixed = TRUE
   )
+})
+
+# Fit the same AR(1) terms twice, with the factor column day_f and with
+# factor(diaryday) in the formula. Five diary days keep the fits fast.
+fit_ar1_day_factor_models <- function(ar1_terms, keep_compositions) {
+  data <- prepare_dyad_data(
+    dyads_ild[dyads_ild$diaryday < 5, ],
+    dyad = coupleID,
+    member = personID,
+    role = gender,
+    time = diaryday,
+    keep_compositions = keep_compositions,
+    seed = 123
+  )
+  data$day_f <- factor(data$diaryday)
+
+  models <- list()
+  for (day_term in c("day_f", "factor(diaryday)")) {
+    formula <- stats::as.formula(paste(
+      "closeness ~ 1 +",
+      gsub("day_f", day_term, ar1_terms, fixed = TRUE)
+    ))
+    models[[day_term]] <- glmmTMB::glmmTMB(
+      formula,
+      dispformula = ~0,
+      control = glmmTMB::glmmTMBControl(
+        zerodisp_val = log(0.001 * stats::sd(data$closeness))
+      ),
+      data = data
+    )
+  }
+  return(models)
+}
+
+test_that("a coefficient name with a function call keeps its parts", {
+  contrast <- ".member_contrast_arbitrary"
+  expect_identical(
+    split_exchangeable_interaction(paste0(contrast, ":factor(day)0")),
+    c(contrast, "factor(day)0")
+  )
+  expect_identical(
+    split_exchangeable_interaction(paste0("factor(day)0:", contrast)),
+    c("factor(day)0", contrast)
+  )
+  expect_identical(
+    split_exchangeable_interaction(paste0(contrast, ":splines::ns(x, 2)1")),
+    c(contrast, "splines::ns(x, 2)1")
+  )
+  expect_identical(
+    split_exchangeable_interaction("I(a + b):factor(day)1"),
+    c("I(a + b)", "factor(day)1")
+  )
+  # A name that still cannot be parsed is not interpreted.
+  expect_null(parse_coefficient_name("`a:b`:factor(day)0"))
+})
+
+test_that("AR(1) terms with factor() in the formula pair like a factor column", {
+  skip_if_not_installed("glmmTMB")
+  models <- fit_ar1_day_factor_models(
+    "ar1(0 + day_f | coupleID) +
+      ar1(0 + .member_contrast_arbitrary:day_f | coupleID)",
+    keep_compositions = "female-female"
+  )
+
+  column_result <- recover_exchangeable_covariance(models[["day_f"]])
+  inline_result <- recover_exchangeable_covariance(
+    models[["factor(diaryday)"]]
+  )
+  expect_identical(dim(inline_result$pair_1$varcov), c(10L, 10L))
+  expect_equal(
+    unname(inline_result$pair_1$varcov),
+    unname(column_result$pair_1$varcov),
+    tolerance = 1e-6
+  )
+
+  supplied_result <- recover_exchangeable_covariance(
+    models[["factor(diaryday)"]],
+    block_pairings = list(
+      shared_block = "ar1(0 + factor(diaryday) | coupleID)",
+      difference_block =
+        "ar1(0 + .member_contrast_arbitrary:factor(diaryday) | coupleID)",
+      difference_indicator = ".member_contrast_arbitrary"
+    )
+  )
+  expect_equal(supplied_result, inline_result)
+})
+
+test_that("composition AR(1) terms with factor() in the formula are paired", {
+  skip_if_not_installed("glmmTMB")
+  female_sum <- "I(.is_female_x_male_female + .is_female_x_male_male)"
+  models <- fit_ar1_day_factor_models(
+    paste0(
+      "ar1(0 + .is_female_x_female:day_f | coupleID) +
+        ar1(0 + .member_contrast_female_x_female_arbitrary:day_f | coupleID) +
+        ar1(0 + ", female_sum, ":day_f | coupleID) +
+        ar1(0 + .member_contrast_female_x_male_arbitrary:day_f | coupleID)"
+    ),
+    keep_compositions = c("female-female", "female-male")
+  )
+
+  column_result <- recover_exchangeable_covariance(models[["day_f"]])
+  inline_result <- recover_exchangeable_covariance(
+    models[["factor(diaryday)"]]
+  )
+  expect_named(inline_result, c("pair_1", "pair_2"))
+  for (pair_name in names(inline_result)) {
+    expect_equal(
+      unname(inline_result[[pair_name]]$varcov),
+      unname(column_result[[pair_name]]$varcov),
+      tolerance = 1e-6
+    )
+  }
+
+  supplied_result <- recover_exchangeable_covariance(
+    models[["factor(diaryday)"]],
+    block_pairings = list(
+      list(
+        shared_block =
+          "ar1(0 + .is_female_x_female:factor(diaryday) | coupleID)",
+        difference_block = paste0(
+          "ar1(0 + .member_contrast_female_x_female_arbitrary:",
+          "factor(diaryday) | coupleID)"
+        ),
+        difference_indicator = ".member_contrast_female_x_female_arbitrary",
+        shared_indicator = ".is_female_x_female"
+      ),
+      list(
+        shared_block = paste0(
+          "ar1(0 + ", female_sum, ":factor(diaryday) | coupleID)"
+        ),
+        difference_block = paste0(
+          "ar1(0 + .member_contrast_female_x_male_arbitrary:",
+          "factor(diaryday) | coupleID)"
+        ),
+        difference_indicator = ".member_contrast_female_x_male_arbitrary",
+        shared_indicator = female_sum
+      )
+    )
+  )
+  expect_equal(supplied_result, inline_result)
+})
+
+test_that("factor levels with a colon in a block stop with an error", {
+  skip_if_not_installed("glmmTMB")
+  data <- prepare_dyad_data(
+    dyads_ild[dyads_ild$diaryday < 4, ],
+    dyad = coupleID,
+    member = personID,
+    role = gender,
+    time = diaryday,
+    keep_compositions = "female-female",
+    seed = 123
+  )
+  data$slot <- sprintf("%02d:00", data$diaryday + 8)
+  data$slot_f <- factor(data$slot)
+  data$slot_am <- paste0(data$slot, "am")
+  fit <- function(terms) {
+    return(suppressWarnings(glmmTMB::glmmTMB(
+      stats::reformulate(terms, response = "closeness"),
+      dispformula = ~0,
+      control = glmmTMB::glmmTMBControl(
+        zerodisp_val = log(0.001 * stats::sd(data$closeness))
+      ),
+      data = data
+    )))
+  }
+
+  # A factor column and a factor written in the formula, also with a bar
+  # inside the call.
+  day_terms <- c("slot_f", "factor(slot)", 'factor(sub("am|pm", "", slot_am))')
+  for (day in day_terms) {
+    model <- fit(c(
+      paste0("ar1(0 + ", day, " | coupleID)"),
+      paste0("ar1(0 + .member_contrast_arbitrary:", day, " | coupleID)")
+    ))
+    expect_error(
+      recover_exchangeable_covariance(model),
+      paste0("`", day, "` has the level `08:00`. Replace the colons in its ",
+        "levels, for example with `_`, and refit the model."),
+      fixed = TRUE
+    )
+  }
+
+  # The fix that the error suggests works.
+  data$slot_f <- factor(gsub(":", "_", data$slot, fixed = TRUE))
+  model <- fit(c(
+    "ar1(0 + slot_f | coupleID)",
+    "ar1(0 + .member_contrast_arbitrary:slot_f | coupleID)"
+  ))
+  expect_no_error(suppressWarnings(recover_exchangeable_covariance(model)))
+
+  # Also for a level that no row uses. glmmTMB keeps it with
+  # drop_unused_levels = FALSE.
+  frame <- data.frame(slot_f = factor("10:00", levels = c("07:30", "10:00")))
+  block <- list(term = "ar1(0 + slot_f | coupleID)")
+  expect_error(
+    validate_factor_levels_without_colons(frame, list(block)),
+    "`slot_f` has the level `07:30`",
+    fixed = TRUE
+  )
+
+  # A name with backticks, and not a term removed with `-`.
+  frame <- data.frame(`my slot` = c("08:00", "09:00"), check.names = FALSE)
+  block <- list(term = "(0 + `my slot` | coupleID)")
+  expect_error(
+    validate_factor_levels_without_colons(frame, list(block)),
+    "`my slot` has the level `08:00`",
+    fixed = TRUE
+  )
+  block <- list(term = "(0 + time + `my slot` - `my slot` | coupleID)")
+  expect_no_error(validate_factor_levels_without_colons(frame, list(block)))
+
+  # A factor with such levels only in the fixed effects is fine, also when its
+  # name and a level spell a numeric term of a block, as x1:z does here.
+  data$x <- factor(rep_len(c("1:z", "2"), nrow(data)))
+  data$x1 <- stats::rnorm(nrow(data))
+  data$z <- stats::rnorm(nrow(data))
+  model <- fit(c(
+    "slot_f",
+    "x",
+    "diag(0 + x1:z | coupleID)",
+    "diag(0 + .member_contrast_arbitrary:x1:z | coupleID)"
+  ))
+  expect_no_error(suppressWarnings(recover_exchangeable_covariance(model)))
 })
 
 test_that("the public function returns fitted link-scale covariance for Poisson models", {
