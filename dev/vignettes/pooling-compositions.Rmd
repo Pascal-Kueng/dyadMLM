@@ -250,7 +250,7 @@ To test which fixed effects differ across compositions, one straightforward
 approach is to use `marginaleffects::hypotheses()` to test contrasts between
 coefficients. In the hypotheses, `conditional_` refers to coefficients of the
 mean model. With the grand-mean centered predictors, an intercept is the
-expected closeness when both partners report the average support. A positive
+expected closeness when both members report the average support. A positive
 estimate means the left side is higher. The names in the hypothesis have to be
 written exactly the way `summary(full_model)` prints them. Names that contain
 `:` have to be written in backticks. `re.form = NA` does not change these
@@ -395,7 +395,7 @@ dyadMLM::check_partner_dependence(
 :::
 
 The observed partner correlation lies above the range the model simulates, and
-partner differences vary less than simulated. So the model's partner
+differences between members vary less than simulated. So the model's partner
 correlation is too low. The residual check shows why:
 
 ::: {.no-invert-dark-mode}
@@ -463,7 +463,7 @@ composition before (0.95 and 0.92, and 0.28 and 0.34). At average
 support, predicted closeness is higher for female-female than for male-male
 dyads (5.43 against 4.30). With one shared intercept, that difference moves
 into the shared block, which raises both
-partners' SD and their correlation. This model also fits worse than the
+members' SD and their correlation. This model also fits worse than the
 previous one (p < 0.001). Yet, for the sake of this example, we will keep
 simplifying.
 
@@ -654,24 +654,68 @@ support.
 
 ### Persistence across days
 
-The same indicators work for a VAR(1) in the mean (see
-[the APIM vignette](apim.html#dynamic-models)) and for AR(1) processes in the
-residuals.
+The generated indicators can be used for a VAR(1) in the mean (see
+[the APIM vignette](apim.html#dynamic-models)) and for latent autoregressive
+processes in the residuals, with `ar1()`, or `ou()` for unequally spaced
+occasions. In either case, the effects or processes can be specified per
+composition or pooled as needed.
 
-For exchangeable dyads, give each composition a mean and a difference AR(1)
-process. Together, the two processes are the full latent VAR(1) for
-exchangeable partners. The mean process carries the partners' joint
-persistence, and the difference process carries persistence in how they differ.
+For the full model, give each exchangeable composition an autoregressive
+dyad-mean process and an autoregressive dyad-difference process. The mean
+process carries the members' joint persistence, and the difference process
+carries persistence in how they differ. Together, the two processes are the
+full latent VAR(1) for exchangeable dyads. `recover_exchangeable_covariance()`
+gives the member-level covariance of the two processes. It returns the full
+matrix, with one row and column per member and day (28 × 28 here), which can be
+very large.
 
-glmmTMB has no full VAR(1) for distinguishable dyads. Instead, each role gets
-its own AR(1) process:
+Unfortunately, glmmTMB has no full VAR(1) for distinguishable dyads'
+residuals. Instead, there are several options to get something similar, each
+with its own drawbacks.
+
+One option is to use an exchangeable VAR(1) structure, as for the same-gender
+dyads. The roles then share the same AR variance, persistence and carryover.
+For female-male dyads, the mean process uses the sum of the role indicators,
+and the difference process uses the female-male member contrast. The model
+below uses this structure for every composition:
 
 ```{r ild-ar, eval = has_glmmTMB}
 ild_ar_model <- update(
   ild_same_day_model,
   . ~ . +
 
-    # Same-gender dyads: mean and difference AR processes (full VAR(1))
+    # Mean and difference AR processes for each composition (full VAR(1))
+    ar1(0 + .is_female_x_female:factor(diaryday) | coupleID) +
+    ar1(0 + .member_contrast_female_x_female_arbitrary:factor(diaryday) |
+          coupleID) +
+    ar1(0 + .is_male_x_male:factor(diaryday) | coupleID) +
+    ar1(0 + .member_contrast_male_x_male_arbitrary:factor(diaryday) |
+          coupleID) +
+    ar1(0 + I(.is_female_x_male_female + .is_female_x_male_male):
+          factor(diaryday) | coupleID) +
+    ar1(0 + .member_contrast_female_x_male_arbitrary:factor(diaryday) |
+          coupleID)
+)
+
+dyadMLM::compare_nested_models(ild_ar_model, ild_same_day_model)
+```
+
+The AR processes improve the fit (p < 0.001). Interpret this p-value with
+caution, because the test sets AR variances to zero. The same-day blocks keep
+their role-specific variances and their own partner correlations.
+
+Alternatively, give each female-male role its own AR(1) process. The roles
+then keep their own AR variance and persistence, but their persistent parts
+are unrelated, so there is no carryover between members. Both models have four
+AR parameters for the female-male dyads and are not nested, so compare their
+log-likelihoods directly:
+
+```{r ild-ar-roles, eval = has_glmmTMB}
+ild_ar_roles_model <- update(
+  ild_same_day_model,
+  . ~ . +
+
+    # Same-gender dyads: as before
     ar1(0 + .is_female_x_female:factor(diaryday) | coupleID) +
     ar1(0 + .member_contrast_female_x_female_arbitrary:factor(diaryday) |
           coupleID) +
@@ -684,20 +728,24 @@ ild_ar_model <- update(
     ar1(0 + .is_female_x_male_male:factor(diaryday) | coupleID)
 )
 
-dyadMLM::compare_nested_models(ild_ar_model, ild_same_day_model)
+sapply(list(exchangeable = ild_ar_model, roles = ild_ar_roles_model), logLik)
 ```
 
-The two role processes are unrelated. To let the partners' persistent parts
-move together, add a shared process for the couple:
+Here, the two fit about equally well. The data were simulated with the same AR
+variance and similar persistence for women and men.
+
+To let the members' persistent parts move together, add a shared process for
+the couple to the role processes. Any carryover between members is then the
+same in both directions:
 
 ```{r ild-ar-shared, eval = FALSE}
 ild_ar_shared_model <- update(
-  ild_ar_model,
+  ild_ar_roles_model,
   . ~ . + ar1(0 + I(.is_female_x_male_female + .is_female_x_male_male):
                 factor(diaryday) | coupleID)
 )
 
-dyadMLM::compare_nested_models(ild_ar_shared_model, ild_ar_model)
+dyadMLM::compare_nested_models(ild_ar_shared_model, ild_ar_roles_model)
 ```
 
 To let them move apart instead, use `.member_contrast_female_x_male_arbitrary`
@@ -705,50 +753,19 @@ in place of the sum. Do not add both couple processes. Shared plus contrast
 has the same pattern as female plus male. If all four correlations are equal,
 their variances cannot be told apart. If the correlations are close, variance
 can move between the processes, and glmmTMB may still converge without a
-warning. If a model's
-log-likelihood is lower than that of a smaller model nested in it, the fit has
-failed.
+warning. If a model's log-likelihood is lower than that of a smaller model
+nested in it, the fit has failed.
 
-Here, the AR processes improve the fit (p < 0.001). Interpret this p-value
-with caution, because the test sets AR variances to zero. The data were
-simulated with one AR process per person and none for the couple. Accordingly,
-the SD of the shared process is estimated at about zero, glmmTMB warns about a
-non-positive-definite Hessian, and `compare_nested_models()` stops with an
-error. In such a case, drop the process.
+The data were simulated with one AR process per person and none for the
+couple. Accordingly, the SD of the shared process is estimated at about zero
+here, glmmTMB warns about a non-positive-definite Hessian, and
+`compare_nested_models()` stops with an error. In such a case, drop the
+process.
 
-The AR part can also be pooled across roles, like the fixed and random parts
-above. Replace the two role processes with a mean and a difference process, as
-for the same-gender dyads. The roles then share one latent VAR(1), with the
-same AR variance, persistence and carryover. Their persistent parts can now be
-related. The same-day block keeps role-specific variances and its own partner
-correlation. Both models have four AR parameters for the female-male
-dyads and are not nested, so compare their log-likelihoods directly:
-
-```{r ild-ar-pooled, eval = has_glmmTMB}
-ild_ar_pooled_model <- update(
-  ild_same_day_model,
-  . ~ . +
-
-    # Same-gender dyads: as before
-    ar1(0 + .is_female_x_female:factor(diaryday) | coupleID) +
-    ar1(0 + .member_contrast_female_x_female_arbitrary:factor(diaryday) |
-          coupleID) +
-    ar1(0 + .is_male_x_male:factor(diaryday) | coupleID) +
-    ar1(0 + .member_contrast_male_x_male_arbitrary:factor(diaryday) |
-          coupleID) +
-
-    # Female-male dyads: mean and difference AR processes, pooled across roles
-    ar1(0 + I(.is_female_x_male_female + .is_female_x_male_male):
-          factor(diaryday) | coupleID) +
-    ar1(0 + .member_contrast_female_x_male_arbitrary:factor(diaryday) |
-          coupleID)
-)
-
-sapply(list(roles = ild_ar_model, pooled = ild_ar_pooled_model), logLik)
-```
-
-Here, the two fit about equally well. The data were simulated with the same AR
-variance and similar persistence for women and men.
+A last option is to model carryover in the mean with lagged outcomes. This is
+then a full VAR(1) in the mean. Carryover can differ by direction, but this
+model answers a different question and can be biased in short panels (see
+[the APIM vignette](apim.html#dynamic-models)).
 
 `factor(diaryday)` works here because every day appears in the data. With real
 data, use a time factor column with every scheduled day as a level, and set
@@ -759,8 +776,8 @@ With unequally spaced occasions, replace each `ar1()` term with `ou()` and a
 time column made with `glmmTMB::numFactor()`, such as
 `ou(0 + .is_female_x_male_female:elapsed_time | coupleID)` (see
 [the APIM vignette](apim.html#unequal-spacing-ou)). `ou()` correlations cannot
-be negative. A difference process with `ou()` therefore cannot show a latent
-partner carryover larger than the own carryover.
+be negative. A difference process with `ou()` therefore cannot show a
+carryover between members larger than the own carryover.
 
 ## Summary
 
