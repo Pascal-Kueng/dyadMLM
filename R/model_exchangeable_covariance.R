@@ -1349,14 +1349,14 @@ find_exchangeable_shared_candidates <- function(
 
 # Find the model-frame columns that add up two compact composition indicators
 # and are 1 on every fitted row, such as I(.is_female + .is_male) in data with
-# one distinguishable composition. Unrelated sums of `.is_*` columns are not 1
-# on every row.
+# one distinguishable composition.
 find_compact_role_sums <- function(model_frame, indicator_prefix) {
   role_sums <- character()
   for (column in unique(names(model_frame))) {
-    columns <- split_indicator_sum(column)
-    is_role_sum <- length(columns) == 2L &&
-      all(startsWith(columns, indicator_prefix)) &&
+    summed_columns <- split_indicator_sum(column)
+    # `%in%` also rejects missing values.
+    is_role_sum <- length(summed_columns) == 2L &&
+      all(startsWith(summed_columns, indicator_prefix)) &&
       all(model_frame[[column]] %in% 1)
     if (is_role_sum) {
       role_sums <- c(role_sums, column)
@@ -1451,7 +1451,8 @@ match_exchangeable_residual_blocks <- function(
       )
     }
 
-    if (identical(idiff, short_member_contrast_name)) {
+    is_compact_contrast <- identical(idiff, short_member_contrast_name)
+    if (is_compact_contrast) {
       # Data with one composition get compact names. Its shared block is an
       # ordinary intercept, tried below, or the compact composition indicator
       # of an exchangeable composition.
@@ -1474,8 +1475,9 @@ match_exchangeable_residual_blocks <- function(
     contrast_values <- model_frame[[idiff]]
     contrast_covers_every_row <- is.numeric(contrast_values) &&
       all(contrast_values %in% c(-1, 1))
-    can_use_intercept_here <- can_use_intercept || contrast_covers_every_row
-    if (can_use_intercept_here) {
+    can_use_intercept_for_block <- can_use_intercept ||
+      contrast_covers_every_row
+    if (can_use_intercept_for_block) {
       shared_indicators <- c(shared_indicators, "1")
     }
 
@@ -1499,16 +1501,16 @@ match_exchangeable_residual_blocks <- function(
     # indicators, such as I(.is_female + .is_male). Such a sum is 1 on every
     # row, so it is the intercept in another form. Search all such sums
     # together, so that two matching blocks are ambiguous.
-    is_compact_contrast <- identical(idiff, short_member_contrast_name)
     if (
       length(shared_candidate_indices) == 0L &&
         is_compact_contrast &&
-        can_use_intercept_here
+        can_use_intercept_for_block
     ) {
       role_sums <- find_compact_role_sums(
         model_frame,
         short_composition_indicator_prefix
       )
+      # Name the sums in the error below if none or several match.
       shared_indicators <- c(shared_indicators, role_sums)
       for (role_sum in role_sums) {
         role_sum_indices <- find_exchangeable_shared_candidates(

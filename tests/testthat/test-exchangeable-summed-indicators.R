@@ -672,6 +672,39 @@ test_that("a reversed sum in a supplied block matches the fitted block", {
   ))
   expect_equal(pairs[[1L]]$shared_block_index, 1L)
   expect_equal(pairs[[1L]]$underlying_terms, c("(Intercept)", "time"))
+
+  # The same for a pooled difference block.
+  pooled_shared <- "I(.is_female_x_female + .is_male_x_male)"
+  pooled_contrast <- paste0(
+    "I(.member_contrast_female_x_female_arbitrary + ",
+    ".member_contrast_male_x_male_arbitrary)"
+  )
+  reversed_contrast <- paste0(
+    "I(.member_contrast_male_x_male_arbitrary + ",
+    ".member_contrast_female_x_female_arbitrary)"
+  )
+  pooled_blocks <- list(
+    list(
+      group = "coupleID",
+      term = paste0("us(0 + ", pooled_shared, " | coupleID)"),
+      coefficients = pooled_shared
+    ),
+    list(
+      group = "coupleID",
+      term = paste0("us(0 + ", pooled_contrast, " | coupleID)"),
+      coefficients = pooled_contrast
+    )
+  )
+  pooled_pairs <- match_supplied_exchangeable_residual_blocks(
+    pooled_blocks,
+    list(
+      shared_block = pooled_blocks[[1L]]$term,
+      shared_indicator = pooled_shared,
+      difference_block = paste0("us(0 + ", reversed_contrast, " | coupleID)"),
+      difference_indicator = reversed_contrast
+    )
+  )
+  expect_equal(pooled_pairs[[1L]]$difference_block_index, 2L)
 })
 
 test_that("a reversed sum in a supplied block gives the fitted result", {
@@ -734,7 +767,8 @@ test_that("a compact sum of role indicators matches like an intercept", {
   }
 })
 
-test_that("compact role sums are searched only after the intercept", {
+# A model frame of one female-male couple observed twice, with compact names.
+compact_test_frame <- function() {
   frame <- data.frame(
     .is_female = c(1, 0, 1, 0),
     .is_male = c(0, 1, 0, 1),
@@ -746,16 +780,19 @@ test_that("compact role sums are searched only after the intercept", {
   frame[["I(.is_female + .is_male)"]] <- 1
   frame[["I(.is_a + .is_b)"]] <- 1
   frame[["I(.is_a + .is_female)"]] <- c(2, 0, 2, 0)
+  return(frame)
+}
+
+test_that("a compact role sum is matched, but after an intercept", {
+  frame <- compact_test_frame()
   contrast_block <- summed_test_block(".member_contrast_arbitrary")
 
-  # The sum alone is matched.
   pairs <- match_exchangeable_residual_blocks(
     list(summed_test_block("I(.is_female + .is_male)"), contrast_block),
     model_frame = frame
   )
   expect_equal(pairs[[1L]]$shared_block_index, 1L)
 
-  # An ordinary intercept keeps its priority.
   pairs <- match_exchangeable_residual_blocks(
     list(
       summed_test_block("I(.is_female + .is_male)"),
@@ -765,8 +802,10 @@ test_that("compact role sums are searched only after the intercept", {
     model_frame = frame
   )
   expect_equal(pairs[[1L]]$shared_block_index, 2L)
+})
 
-  # Two sums that are both 1 on every row are ambiguous, in either order.
+test_that("two compact role sums that are 1 on every row are ambiguous", {
+  frame <- compact_test_frame()
   for (sums in list(
     c("I(.is_female + .is_male)", "I(.is_a + .is_b)"),
     c("I(.is_a + .is_b)", "I(.is_female + .is_male)")
@@ -776,7 +815,7 @@ test_that("compact role sums are searched only after the intercept", {
         list(
           summed_test_block(sums[[1L]]),
           summed_test_block(sums[[2L]]),
-          contrast_block
+          summed_test_block(".member_contrast_arbitrary")
         ),
         model_frame = frame
       ),
@@ -784,11 +823,42 @@ test_that("compact role sums are searched only after the intercept", {
       fixed = TRUE
     )
   }
+})
 
-  # A sum that is not 1 on every row is not an intercept.
+test_that("other compact shared blocks are not matched like an intercept", {
+  frame <- compact_test_frame()
+  # Not 1 on every row, one role only, or the same role twice.
+  for (shared_term in c(
+    "I(.is_a + .is_female)",
+    ".is_female",
+    "I(.is_female + .is_female)"
+  )) {
+    expect_error(
+      match_exchangeable_residual_blocks(
+        list(
+          summed_test_block(shared_term),
+          summed_test_block(".member_contrast_arbitrary")
+        ),
+        model_frame = frame
+      ),
+      "No shared block matched",
+      fixed = TRUE
+    )
+  }
+
+  # A compact contrast that is 0 on some rows, next to another contrast, can't
+  # use an intercept, so it can't use a role sum either.
+  frame$.member_contrast_arbitrary <- c(-1, 1, 0, 0)
+  frame$.member_contrast_male_x_male_arbitrary <- c(0, 0, -1, 1)
+  frame$.is_male_x_male <- c(0, 0, 1, 1)
   expect_error(
     match_exchangeable_residual_blocks(
-      list(summed_test_block("I(.is_a + .is_female)"), contrast_block),
+      list(
+        summed_test_block("I(.is_female + .is_male)"),
+        summed_test_block(".member_contrast_arbitrary"),
+        summed_test_block(".is_male_x_male"),
+        summed_test_block(".member_contrast_male_x_male_arbitrary")
+      ),
       model_frame = frame
     ),
     "No shared block matched",
