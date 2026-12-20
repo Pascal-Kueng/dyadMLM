@@ -530,9 +530,9 @@ converges without problems.
 
 ## Diary data
 
-`dyads_ild` has the same three compositions, observed on 14 days. Each residual
-block now appears twice: at `coupleID` for stable differences between dyads,
-and at `coupleID:diaryday` for the same day.
+`dyads_ild` has the same three compositions as before, but now observed across
+14 days with diaries. We now estimate the APIMs on both the within-person level
+and the between-person level.
 
 ```{r prepare-ild}
 ild_data <- dyadMLM::prepare_dyad_data(
@@ -544,16 +544,19 @@ ild_data <- dyadMLM::prepare_dyad_data(
   predictors = provided_support,
   include_arbitrary_member_contrast = TRUE,
   seed = 123
-)
+) |>
+  dplyr::mutate(diaryday_gmc = diaryday - mean(diaryday))
 
 print(ild_data, n = 4)
 ```
 
 ### Same-day covariance
 
-To keep the model short, it has only intercepts and within-person actor
-effects. Add partner effects, between-person effects and a time trend as in the
-[APIM vignette](apim.html#intensive-longitudinal-apims).
+As in the distinguishable diary APIM of the
+[APIM vignette](apim.html#concurrent-ild-gaussian-apim-for-distinguishable-dyads),
+each composition and role has its own intercept, time trend, and within- and
+between-person actor and partner effects. Centering `diaryday` makes the
+intercepts refer to the middle of the study (day 6.5).
 
 ```{r ild-same-day, eval = has_glmmTMB}
 ild_same_day_model <- glmmTMB::glmmTMB(
@@ -565,11 +568,20 @@ ild_same_day_model <- glmmTMB::glmmTMB(
     .is_female_x_male_female +
     .is_female_x_male_male +
 
-    # Within-person actor effects
-    .is_female_x_female:.provided_support_cwp_actor +
-    .is_male_x_male:.provided_support_cwp_actor +
-    .is_female_x_male_female:.provided_support_cwp_actor +
-    .is_female_x_male_male:.provided_support_cwp_actor +
+    # Time trend and within- and between-person actor and partner effects.
+    # a:(x + y) is short for a:x + a:y.
+    .is_female_x_female:(diaryday_gmc +
+      .provided_support_cwp_actor + .provided_support_cwp_partner +
+      .provided_support_cbp_actor + .provided_support_cbp_partner) +
+    .is_male_x_male:(diaryday_gmc +
+      .provided_support_cwp_actor + .provided_support_cwp_partner +
+      .provided_support_cbp_actor + .provided_support_cbp_partner) +
+    .is_female_x_male_female:(diaryday_gmc +
+      .provided_support_cwp_actor + .provided_support_cwp_partner +
+      .provided_support_cbp_actor + .provided_support_cbp_partner) +
+    .is_female_x_male_male:(diaryday_gmc +
+      .provided_support_cwp_actor + .provided_support_cwp_partner +
+      .provided_support_cbp_actor + .provided_support_cbp_partner) +
 
     # Stable covariance between dyads
     us(0 + .is_female_x_female | coupleID) +
@@ -602,11 +614,12 @@ print(
 ```
 
 `recover_exchangeable_covariance()` returns the exchangeable pairs. The
-female-male blocks are already on the member scale, so read them from
-`summary(ild_same_day_model)`.
+female-male blocks are already on the member scale, so obtain them directly
+from `summary(ild_same_day_model)`.
 
-To add random actor slopes, include the slope in every stable block of a
-composition. For example, replace the stable blocks with:
+To add random slopes, include the slope in every stable block of a
+composition. For example, to include an actor slope in this example, replace
+the stable blocks with:
 
 ```{r ild-random-slopes, eval = FALSE}
 # Female-male dyads: role-specific random intercepts and actor slopes
@@ -677,7 +690,7 @@ dyadMLM::compare_nested_models(ild_ar_model, ild_same_day_model)
 The two role processes are unrelated. To let the partners' persistent parts
 move together, add a shared process for the couple:
 
-```{r ild-ar-shared, eval = has_glmmTMB}
+```{r ild-ar-shared, eval = FALSE}
 ild_ar_shared_model <- update(
   ild_ar_model,
   . ~ . + ar1(0 + I(.is_female_x_male_female + .is_female_x_male_male):
@@ -696,10 +709,12 @@ warning. If a model's
 log-likelihood is lower than that of a smaller model nested in it, the fit has
 failed.
 
-Here, the AR processes improve the fit (p < 0.001), and the shared process
-gives no clear improvement (p = 0.19). Interpret both p-values with caution,
-because the tests set AR variances to zero. The data were simulated with one AR
-process per person and none for the couple.
+Here, the AR processes improve the fit (p < 0.001). Interpret this p-value
+with caution, because the test sets AR variances to zero. The data were
+simulated with one AR process per person and none for the couple. Accordingly,
+the SD of the shared process is estimated at about zero, glmmTMB warns about a
+non-positive-definite Hessian, and `compare_nested_models()` stops with an
+error. In such a case, drop the process.
 
 The AR part can also be pooled across roles, like the fixed and random parts
 above. Replace the two role processes with a mean and a difference process, as
