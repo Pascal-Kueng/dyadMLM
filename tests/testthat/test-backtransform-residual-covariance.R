@@ -2001,6 +2001,124 @@ test_that("a time-structured term outside the pairs is flagged", {
   )
 })
 
+# Fit the same AR(1) terms twice, with the factor column day_f and with
+# factor(diaryday) in the formula. Five diary days keep the fits fast.
+fit_ar1_day_factor_models <- function(ar1_terms, keep_compositions) {
+  data <- prepare_dyad_data(
+    dyads_ild[dyads_ild$diaryday < 5, ],
+    dyad = coupleID,
+    member = personID,
+    role = gender,
+    time = diaryday,
+    keep_compositions = keep_compositions,
+    seed = 123
+  )
+  data$day_f <- factor(data$diaryday)
+
+  models <- list()
+  for (day in c("day_f", "factor(diaryday)")) {
+    formula <- stats::as.formula(paste(
+      "closeness ~ 1 +",
+      gsub("day_f", day, ar1_terms, fixed = TRUE)
+    ))
+    models[[day]] <- glmmTMB::glmmTMB(
+      formula,
+      dispformula = ~0,
+      control = glmmTMB::glmmTMBControl(
+        zerodisp_val = log(0.001 * stats::sd(data$closeness))
+      ),
+      data = data
+    )
+  }
+  return(models)
+}
+
+test_that("AR(1) terms with factor() in the formula pair like a factor column", {
+  skip_if_not_installed("glmmTMB")
+  models <- fit_ar1_day_factor_models(
+    "ar1(0 + day_f | coupleID) +
+      ar1(0 + .member_contrast_arbitrary:day_f | coupleID)",
+    keep_compositions = "female-female"
+  )
+
+  column_result <- recover_exchangeable_covariance(models[["day_f"]])
+  inline_result <- recover_exchangeable_covariance(
+    models[["factor(diaryday)"]]
+  )
+  expect_identical(dim(inline_result$pair_1$varcov), c(10L, 10L))
+  expect_equal(
+    unname(inline_result$pair_1$varcov),
+    unname(column_result$pair_1$varcov),
+    tolerance = 1e-6
+  )
+
+  supplied_result <- recover_exchangeable_covariance(
+    models[["factor(diaryday)"]],
+    block_pairings = list(
+      shared_block = "ar1(0 + factor(diaryday) | coupleID)",
+      difference_block =
+        "ar1(0 + .member_contrast_arbitrary:factor(diaryday) | coupleID)",
+      difference_indicator = ".member_contrast_arbitrary"
+    )
+  )
+  expect_equal(supplied_result, inline_result)
+})
+
+test_that("composition AR(1) terms with factor() in the formula are paired", {
+  skip_if_not_installed("glmmTMB")
+  female_sum <- "I(.is_female_x_male_female + .is_female_x_male_male)"
+  models <- fit_ar1_day_factor_models(
+    paste0(
+      "ar1(0 + .is_female_x_female:day_f | coupleID) +
+        ar1(0 + .member_contrast_female_x_female_arbitrary:day_f | coupleID) +
+        ar1(0 + ", female_sum, ":day_f | coupleID) +
+        ar1(0 + .member_contrast_female_x_male_arbitrary:day_f | coupleID)"
+    ),
+    keep_compositions = c("female-female", "female-male")
+  )
+
+  column_result <- recover_exchangeable_covariance(models[["day_f"]])
+  inline_result <- recover_exchangeable_covariance(
+    models[["factor(diaryday)"]]
+  )
+  expect_named(inline_result, c("pair_1", "pair_2"))
+  for (pair_name in names(inline_result)) {
+    expect_equal(
+      unname(inline_result[[pair_name]]$varcov),
+      unname(column_result[[pair_name]]$varcov),
+      tolerance = 1e-6
+    )
+  }
+
+  supplied_result <- recover_exchangeable_covariance(
+    models[["factor(diaryday)"]],
+    block_pairings = list(
+      list(
+        shared_block =
+          "ar1(0 + .is_female_x_female:factor(diaryday) | coupleID)",
+        difference_block = paste0(
+          "ar1(0 + .member_contrast_female_x_female_arbitrary:",
+          "factor(diaryday) | coupleID)"
+        ),
+        difference_indicator = ".member_contrast_female_x_female_arbitrary",
+        shared_indicator = ".is_female_x_female"
+      ),
+      list(
+        shared_block = paste0(
+          "ar1(0 + ", female_sum, ":factor(diaryday) | coupleID)"
+        ),
+        difference_block = paste0(
+          "ar1(0 + .member_contrast_female_x_male_arbitrary:",
+          "factor(diaryday) | coupleID)"
+        ),
+        difference_indicator = ".member_contrast_female_x_male_arbitrary",
+        shared_indicator = female_sum
+      )
+    )
+  )
+  expect_equal(supplied_result, inline_result)
+})
+
 test_that("the public function returns fitted link-scale covariance for Poisson models", {
   skip_if_not_installed("glmmTMB")
 

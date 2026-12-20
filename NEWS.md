@@ -18,6 +18,12 @@
   and the shared block adds up their indicators. The terms of a sum can come
   in any order.
 
+* `recover_exchangeable_covariance()` now pairs blocks with a factor written in
+  the formula, such as `ar1(0 + factor(day) | coupleID)` and
+  `ar1(0 + .member_contrast_arbitrary:factor(day) | coupleID)`. Before, it
+  left them out, and supplying them in `block_pairings` stopped with an error.
+  A factor column, such as `day_f <- factor(day)`, already worked.
+
 # dyadMLM 0.3.1
 
 * `recover_exchangeable_covariance()` now warns when a `glmmTMB` model also has

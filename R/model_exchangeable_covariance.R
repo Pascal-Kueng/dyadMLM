@@ -603,15 +603,44 @@ format_exchangeable_block_inventory <- function(blocks) {
   ))
 }
 
+# Parse a coefficient name without evaluating it. A factor written in the
+# formula gives names such as factor(day)0, with the level after the term,
+# which R cannot parse. Backticks make such a part one name. NULL when the name
+# still cannot be parsed.
+parse_coefficient_name <- function(coefficient) {
+  # 1. Most names, such as support:time or I(a + b), parse as they are.
+  parsed_expression <- tryCatch(
+    str2lang(coefficient),
+    error = function(e) return(NULL)
+  )
+  if (!is.null(parsed_expression)) {
+    return(parsed_expression)
+  }
+
+  # 2. Put backticks around each part of an interaction that does not parse,
+  # so .member_contrast_arbitrary:factor(day)0 keeps its two parts.
+  parts <- strsplit(coefficient, ":", fixed = TRUE)[[1L]]
+  for (i in seq_along(parts)) {
+    parsed_part <- tryCatch(
+      str2lang(parts[[i]]),
+      error = function(e) return(NULL)
+    )
+    if (is.null(parsed_part)) {
+      parts[[i]] <- paste0("`", parts[[i]], "`")
+    }
+  }
+  return(tryCatch(
+    str2lang(paste(parts, collapse = ":")),
+    error = function(e) return(NULL)
+  ))
+}
+
 # Parse a coefficient without evaluating it. In addition to all variable names,
 # recognize the exact form `I(a * b)` because it represents one literal product.
 parse_exchangeable_coefficient <- function(coefficient) {
   # 1. Convert the printed coefficient to a language object without evaluating
   # it. Invalid expressions simply cannot be interpreted for matching.
-  parsed_expression <- tryCatch(
-    str2lang(coefficient),
-    error = function(e) NULL
-  )
+  parsed_expression <- parse_coefficient_name(coefficient)
   if (is.null(parsed_expression)) {
     return(list(variables = character(), literal_product = NULL))
   }
@@ -651,10 +680,7 @@ has_block_indicator <- function(block, indicator) {
   sum_columns <- sort(split_indicator_sum(indicator), method = "radix")
   is_sum <- length(sum_columns) > 1L
   for (coefficient in block$coefficients) {
-    parsed_coefficient <- tryCatch(
-      str2lang(coefficient),
-      error = function(e) return(NULL)
-    )
+    parsed_coefficient <- parse_coefficient_name(coefficient)
     if (indicator %in% all.vars(parsed_coefficient)) {
       return(TRUE)
     }
@@ -709,10 +735,7 @@ has_indicator_sum <- function(x, columns) {
 # Split only formula interactions. Backticked symbols are returned as their
 # exact column names, while expressions such as `log(time)` remain intact.
 split_exchangeable_interaction <- function(coefficient) {
-  parsed_expression <- tryCatch(
-    str2lang(coefficient),
-    error = function(e) NULL
-  )
+  parsed_expression <- parse_coefficient_name(coefficient)
   if (is.null(parsed_expression)) {
     return(NULL)
   }
