@@ -617,9 +617,11 @@ parse_coefficient_name <- function(coefficient) {
     return(parsed_expression)
   }
 
-  # 2. Put backticks around each part of an interaction that does not parse,
-  # so .member_contrast_arbitrary:factor(day)0 keeps its two parts.
-  parts <- strsplit(coefficient, ":", fixed = TRUE)[[1L]]
+  # 2. Split the name at each single colon and put backticks around each part
+  # that does not parse, so .member_contrast_arbitrary:factor(day)0 keeps its
+  # two parts. A double colon, as in splines::ns(x, 2)1, does not split. A colon
+  # in a factor level splits the name, as it does for a factor column.
+  parts <- strsplit(coefficient, "(?<!:):(?!:)", perl = TRUE)[[1L]]
   for (i in seq_along(parts)) {
     parsed_part <- tryCatch(
       str2lang(parts[[i]]),

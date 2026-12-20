@@ -20,9 +20,10 @@
 
 * `recover_exchangeable_covariance()` now pairs blocks with a factor written in
   the formula, such as `ar1(0 + factor(day) | coupleID)` and
-  `ar1(0 + .member_contrast_arbitrary:factor(day) | coupleID)`. Before, it
-  left them out, and supplying them in `block_pairings` stopped with an error.
-  A factor column, such as `day_f <- factor(day)`, already worked.
+  `ar1(0 + .member_contrast_arbitrary:factor(day) | coupleID)`. Before,
+  automatic matching missed them, and supplying them in `block_pairings` stopped
+  with an error. A factor column, such as `day_f <- factor(day)`, already
+  worked.
 
 # dyadMLM 0.3.1
 

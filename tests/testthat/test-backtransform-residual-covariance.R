@@ -2033,6 +2033,28 @@ fit_ar1_day_factor_models <- function(ar1_terms, keep_compositions) {
   return(models)
 }
 
+test_that("a coefficient name with a function call keeps its parts", {
+  contrast <- ".member_contrast_arbitrary"
+  expect_identical(
+    split_exchangeable_interaction(paste0(contrast, ":factor(day)0")),
+    c(contrast, "factor(day)0")
+  )
+  expect_identical(
+    split_exchangeable_interaction(paste0("factor(day)0:", contrast)),
+    c("factor(day)0", contrast)
+  )
+  expect_identical(
+    split_exchangeable_interaction(paste0(contrast, ":splines::ns(x, 2)1")),
+    c(contrast, "splines::ns(x, 2)1")
+  )
+  expect_identical(
+    split_exchangeable_interaction("I(a + b):factor(day)1"),
+    c("I(a + b)", "factor(day)1")
+  )
+  # A name that still cannot be parsed is not interpreted.
+  expect_null(parse_coefficient_name("`a:b`:factor(day)0"))
+})
+
 test_that("AR(1) terms with factor() in the formula pair like a factor column", {
   skip_if_not_installed("glmmTMB")
   models <- fit_ar1_day_factor_models(
