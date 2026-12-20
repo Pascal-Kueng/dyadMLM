@@ -33,7 +33,7 @@ summed_test_fit <- function(shared_term, data) {
 }
 
 # The covariance matrix of each pair in a result.
-summed_test_varcov <- function(result) {
+extract_pair_varcov <- function(result) {
   varcov <- list()
   for (pair_name in names(result)) {
     varcov[[pair_name]] <- result[[pair_name]]$varcov
@@ -64,8 +64,8 @@ test_that("a sum of role indicators is matched like a composition indicator", {
     recover_exchangeable_covariance(summed_model)
   )
   expect_equal(
-    summed_test_varcov(summed_result),
-    summed_test_varcov(column_result),
+    extract_pair_varcov(summed_result),
+    extract_pair_varcov(column_result),
     tolerance = 1e-6
   )
 
@@ -167,8 +167,8 @@ test_that("pooled compositions are matched automatically", {
     recover_exchangeable_covariance(pooled_model)
   )
   expect_equal(
-    summed_test_varcov(pooled_result),
-    summed_test_varcov(recover_exchangeable_covariance(column_model)),
+    extract_pair_varcov(pooled_result),
+    extract_pair_varcov(recover_exchangeable_covariance(column_model)),
     tolerance = 1e-6
   )
 })
@@ -460,8 +460,8 @@ test_that("a fitted role sum gives the same result in either order", {
     recover_exchangeable_covariance(male_first)
   )
   expect_equal(
-    summed_test_varcov(male_first_result),
-    summed_test_varcov(recover_exchangeable_covariance(female_first)),
+    extract_pair_varcov(male_first_result),
+    extract_pair_varcov(recover_exchangeable_covariance(female_first)),
     tolerance = 1e-6
   )
 

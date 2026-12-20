@@ -653,7 +653,7 @@ has_block_indicator <- function(block, indicator) {
   for (coefficient in block$coefficients) {
     parsed_coefficient <- tryCatch(
       str2lang(coefficient),
-      error = function(e) NULL
+      error = function(e) return(NULL)
     )
     if (indicator %in% all.vars(parsed_coefficient)) {
       return(TRUE)
@@ -689,9 +689,9 @@ find_parsed_sum_columns <- function(x) {
 # TRUE when an expression has a sum of exactly these sorted columns in it.
 # A larger sum such as a + b + c does not contain a + b, and a - b is no sum.
 has_indicator_sum <- function(x, columns) {
-  sum_columns <- find_parsed_sum_columns(x)
-  if (length(sum_columns) > 1L) {
-    return(identical(sort(sum_columns, method = "radix"), columns))
+  parsed_columns <- find_parsed_sum_columns(x)
+  if (length(parsed_columns) > 1L) {
+    return(identical(sort(parsed_columns, method = "radix"), columns))
   }
   if (!is.call(x)) {
     return(FALSE)
