@@ -269,12 +269,18 @@ recover_exchangeable_covariance <- function(
     )
   }
   # Matching writes a sum in sorted order, so name the columns the same way.
-  # Two columns that then have the same name must hold the same values.
+  # Two columns that then have the same name and that a random-effect block
+  # uses must hold the same values.
   sorted_names <- character(length(model_frame))
   for (i in seq_along(model_frame)) {
     sorted_names[[i]] <- sort_indicator_sum(names(model_frame)[[i]])
   }
-  for (name in unique(sorted_names[duplicated(sorted_names)])) {
+  block_parts <- character()
+  for (block in extracted$blocks) {
+    block_parts <- c(block_parts, split_exchangeable_terms(block$coefficients))
+  }
+  repeated_names <- unique(sorted_names[duplicated(sorted_names)])
+  for (name in intersect(repeated_names, block_parts)) {
     same_name <- which(sorted_names == name)
     for (i in same_name[-1L]) {
       # Compare the values only, with a tolerance for rounding.
@@ -706,21 +712,11 @@ parse_coefficient_name <- function(coefficient) {
     return(parsed_expression)
   }
 
-  # 2. Split the name at each single colon and put backticks around each part
-  # that does not parse, so .member_contrast_arbitrary:factor(day)0 keeps its
-  # two parts. A double colon, as in splines::ns(x, 2)1, does not split. Factor
-  # levels with a colon are stopped by validate_factor_levels_without_colons().
-  parts <- strsplit(coefficient, "(?<!:):(?!:)", perl = TRUE)[[1L]]
-  # A colon inside a call, such as factor(day %in% 1:5), leaves a part with
-  # unclosed brackets. It can't be told apart from an interaction, so such a
-  # name is not read.
-  for (part in parts) {
-    n_open <- nchar(gsub("[^([]", "", part))
-    n_close <- nchar(gsub("[^])]", "", part))
-    if (n_open != n_close) {
-      return(NULL)
-    }
-  }
+  # 2. Split the name at its interaction colons and put backticks around each
+  # part that does not parse, so .member_contrast_arbitrary:factor(day)0 keeps
+  # its two parts. Factor levels with a colon are stopped by
+  # validate_factor_levels_without_colons().
+  parts <- split_at_outer_colons(coefficient)
   for (i in seq_along(parts)) {
     parsed_part <- tryCatch(
       str2lang(parts[[i]]),
@@ -734,6 +730,40 @@ parse_coefficient_name <- function(coefficient) {
     str2lang(paste(parts, collapse = ":")),
     error = function(e) return(NULL)
   ))
+}
+
+# Split a coefficient name at the single colons outside brackets and quotes. A
+# colon inside a call, as in factor(day %in% 1:5)TRUE, stays in its part, and a
+# double colon, as in splines::ns(x, 2)1, does not split.
+split_at_outer_colons <- function(name) {
+  characters <- strsplit(name, "", fixed = TRUE)[[1L]]
+  parts <- character()
+  part_start <- 1L
+  depth <- 0L
+  open_quote <- ""
+  for (i in seq_along(characters)) {
+    character <- characters[[i]]
+    if (nzchar(open_quote)) {
+      if (character == open_quote) {
+        open_quote <- ""
+      }
+    } else if (character %in% c("\"", "'")) {
+      open_quote <- character
+    } else if (character %in% c("(", "[")) {
+      depth <- depth + 1L
+    } else if (character %in% c(")", "]")) {
+      depth <- depth - 1L
+    } else if (character == ":" && depth <= 0L) {
+      is_double_colon <- (i > 1L && characters[[i - 1L]] == ":") ||
+        (i < length(characters) && characters[[i + 1L]] == ":")
+      if (!is_double_colon) {
+        parts <- c(parts, substr(name, part_start, i - 1L))
+        part_start <- i + 1L
+      }
+    }
+  }
+  parts <- c(parts, substr(name, part_start, nchar(name)))
+  return(parts)
 }
 
 # Parse a coefficient without evaluating it. In addition to all variable names,
@@ -1632,14 +1662,17 @@ match_exchangeable_residual_blocks <- function(
       all(contrast_values %in% c(-1, 1))
     can_use_intercept_for_block <- can_use_intercept ||
       contrast_covers_every_row
-    # When the contrast covers every row, try a block without an indicator
-    # right after the composition indicators and before any role sums, as
-    # before sums were supported. So a model that has both keeps its earlier
-    # pairing. Otherwise such a block can only pass the coding check when no
-    # other block fits, so try it last.
-    if (contrast_covers_every_row) {
+    # Try a block without an indicator right after the composition
+    # indicators and before any role sums, as before sums were supported, so a
+    # model that has both keeps its earlier pairing. When the contrast is 0 on
+    # some rows, such a block can only pass the coding check if no other block
+    # fits, so try it last. A contrast that is only in a product, such as
+    # I(contrast * day), has no column, so its rows are unknown.
+    contrast_misses_rows <- is.numeric(contrast_values) &&
+      !contrast_covers_every_row
+    if (can_use_intercept_for_block && !contrast_misses_rows) {
       shared_indicators <- append(shared_indicators, "1", after = 1L)
-    } else if (can_use_intercept) {
+    } else if (can_use_intercept_for_block) {
       shared_indicators <- c(shared_indicators, "1")
     }
 

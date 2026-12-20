@@ -1060,50 +1060,66 @@ test_that("a block without an indicator is tried before a role sum", {
     summed_test_block(contrast)
   )
 
-  # With a contrast on every row, as main paired it before role sums.
-  frame <- data.frame(c(-1, 1), check.names = FALSE)
-  names(frame) <- contrast
+  # With a contrast on every row, as main paired it before role sums. Also
+  # when the contrast has no column, so its rows are unknown.
+  frame <- data.frame(c(-1, 1), 1, check.names = FALSE)
+  names(frame) <- c(contrast, role_sum)
   pairs <- match_exchangeable_residual_blocks(blocks, model_frame = frame)
+  expect_equal(pairs[[1L]]$shared_block_index, 1L)
+  pairs <- match_exchangeable_residual_blocks(blocks)
   expect_equal(pairs[[1L]]$shared_block_index, 1L)
 
   # With other compositions, the block without an indicator can't fit.
-  frame <- data.frame(c(-1, 1, 0, 0), check.names = FALSE)
-  names(frame) <- contrast
+  frame <- data.frame(c(-1, 1, 0, 0), c(1, 1, 0, 0), check.names = FALSE)
+  names(frame) <- c(contrast, role_sum)
   pairs <- match_exchangeable_residual_blocks(blocks, model_frame = frame)
   expect_equal(pairs[[1L]]$shared_block_index, 2L)
 })
 
-test_that("a coefficient name with a colon inside a call is not read", {
-  # Split at their colons, each pair of names would have the same parts.
-  shared_terms <- list(
-    'factor(grepl("a:b:c:d", slot))TRUE',
-    c(
-      "factor(day %in% 1:5)TRUE:factor(hour %in% 1:3)TRUE",
-      "factor(day %in% 1:3)TRUE:factor(hour %in% 1:5)TRUE"
-    )
-  )
-  difference_terms <- list(
-    '.member_contrast_arbitrary:factor(grepl("a:c:b:d", slot))TRUE',
-    paste0(".member_contrast_arbitrary:", rev(shared_terms[[2L]]))
-  )
-  for (i in seq_along(shared_terms)) {
+test_that("a colon inside a call or quotes stays in its part", {
+  contrast <- ".member_contrast_arbitrary"
+  # Split at every colon, each pair of names would have the same parts.
+  for (texts in list(c("a:b:c:d", "a:c:b:d"), c("a):b:c:(d", "a):c:b:(d"))) {
     expect_error(
       match_exchangeable_residual_blocks(list(
-        do.call(summed_test_block, as.list(shared_terms[[i]])),
-        do.call(summed_test_block, as.list(difference_terms[[i]]))
+        summed_test_block(paste0('factor(slot == "', texts[[1L]], '")TRUE')),
+        summed_test_block(
+          paste0(contrast, ':factor(slot == "', texts[[2L]], '")TRUE')
+        )
       )),
-      "No supported `.member_contrast_arbitrary`",
+      "No shared block matches",
       fixed = TRUE
     )
   }
 
-  # Quotes without a colon in them are fine.
-  labelled <- 'factor(day, labels = c("a", "b"))b'
+  # Each term keeps its own name, so terms in another order pair by name.
+  shared_terms <- c(
+    "factor(day %in% 1:5)TRUE:factor(hour %in% 1:3)TRUE",
+    "factor(day %in% 1:3)TRUE:factor(hour %in% 1:5)TRUE"
+  )
   pairs <- match_exchangeable_residual_blocks(list(
-    summed_test_block(labelled),
-    summed_test_block(paste0(".member_contrast_arbitrary:", labelled))
+    do.call(summed_test_block, as.list(shared_terms)),
+    do.call(
+      summed_test_block,
+      as.list(paste0(contrast, ":", rev(shared_terms)))
+    )
   ))
-  expect_equal(pairs[[1L]]$shared_block_index, 1L)
+  expect_equal(pairs[[1L]]$difference_term_indices, c(2L, 1L))
+
+  # The same names in both blocks match, also with quotes and brackets in
+  # them.
+  for (term in c(
+    "factor(day %in% 1:3)TRUE",
+    'factor(day, labels = c("a", "b"))b',
+    "day_f1) Monday",
+    "condit's"
+  )) {
+    pairs <- match_exchangeable_residual_blocks(list(
+      summed_test_block(term),
+      summed_test_block(paste0(contrast, ":", term))
+    ))
+    expect_equal(pairs[[1L]]$shared_block_index, 1L)
+  }
 })
 
 test_that("two columns that sort to the same sum must hold the same values", {
