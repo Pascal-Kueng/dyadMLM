@@ -104,15 +104,16 @@
 #'   two distinct observed compositions after composition references are
 #'   resolved.
 #'
-#'   A model fitted to the pooled data is the same model as one that adds up
-#'   the compositions' columns with `I()` in the formula, such as
+#'   A model fitted to the pooled data is equivalent to one that adds up the
+#'   compositions' columns with `I()` in the formula, such as
 #'   `I(.is_female_x_female + .is_male_x_male)` and the sum of their
-#'   `.member_contrast_*` columns. Pooling with `I()` is recommended. One
-#'   prepared dataset can then fit both the pooled and the unpooled model, so
-#'   [compare_nested_models()] can test the pooling. The fixed effects and the
-#'   covariance can also be pooled separately. `pool_compositions` is a
-#'   shortcut when the pooling is decided in advance, for example on
-#'   theoretical grounds. See the
+#'   `.member_contrast_*` columns. Pooling with `I()` is recommended because
+#'   both models can then be fitted on the same dataset, and it's easy to use
+#'   [compare_nested_models()] to test the pooling. Another advantage is
+#'   greater flexibility and control: The fixed effects and the covariance can
+#'   also be pooled separately. `pool_compositions` can be a convenient
+#'   alternative when the pooling is decided in advance, for example based on
+#'   theory. See the
 #'   [vignette on multiple dyad compositions](https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.html).
 #' @param incomplete_dyads How to handle dyads with fewer than two unique
 #'   members across all rows in `data`. `"error"` stops with an error and

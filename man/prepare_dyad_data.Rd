@@ -126,15 +126,16 @@ exchangeable compositions can be pooled. Each pool must contain at least
 two distinct observed compositions after composition references are
 resolved.
 
-A model fitted to the pooled data is the same model as one that adds up
-the compositions' columns with \code{I()} in the formula, such as
+A model fitted to the pooled data is equivalent to one that adds up the
+compositions' columns with \code{I()} in the formula, such as
 \code{I(.is_female_x_female + .is_male_x_male)} and the sum of their
-\verb{.member_contrast_*} columns. Pooling with \code{I()} is recommended. One
-prepared dataset can then fit both the pooled and the unpooled model, so
-\code{\link[=compare_nested_models]{compare_nested_models()}} can test the pooling. The fixed effects and the
-covariance can also be pooled separately. \code{pool_compositions} is a
-shortcut when the pooling is decided in advance, for example on
-theoretical grounds. See the
+\verb{.member_contrast_*} columns. Pooling with \code{I()} is recommended because
+both models can then be fitted on the same dataset, and it's easy to use
+\code{\link[=compare_nested_models]{compare_nested_models()}} to test the pooling. Another advantage is
+greater flexibility and control: The fixed effects and the covariance can
+also be pooled separately. \code{pool_compositions} can be a convenient
+alternative when the pooling is decided in advance, for example based on
+theory. See the
 \href{https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.html}{vignette on multiple dyad compositions}.}
 
 \item{incomplete_dyads}{How to handle dyads with fewer than two unique

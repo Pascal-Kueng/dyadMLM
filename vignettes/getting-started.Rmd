@@ -51,12 +51,15 @@ Development versions may change more frequently. Feedback is welcome through
 ## About this vignette
 
 `dyadMLM` helps researchers prepare cross-sectional and intensive longitudinal
-dyadic data for (generalized) multilevel models.
+dyadic data for (generalized) multilevel models (MLMs). For a comparison of
+MLM and structural equation modeling (SEM) approaches to dyadic data, see
+@ledermannAnalyzingDyadicData2017.
 
-**This vignette gives an overview of data preparation with
+**This vignette provides an overview of data preparation with
 `dyadMLM::prepare_dyad_data()`.** It shows what the data must look like, what
-the function does, and which columns it adds. The model vignettes show how to
-fit models with these columns, using the `glmmTMB` package:
+the function can do, and which columns it adds. The model vignettes show the
+full workflow from data preparation to model fitting and interpretation, using
+the `glmmTMB` package:
 
 | Vignette | Covers |
 |:--|:--|
@@ -64,9 +67,6 @@ fit models with these columns, using the `glmmTMB` package:
 | [Multiple dyad compositions](multiple-compositions.html) | Distinguishable and exchangeable compositions in one APIM, comparing their effects, and pooling them |
 | [Dyad-Individual Model](dim.html) | The DIM and its equivalence to the exchangeable APIM |
 | [Dyadic Score Model](dsm.html) | The DSM and its equivalence to the distinguishable APIM |
-
-For a comparison of MLM and structural equation modeling (SEM) approaches to
-dyadic data, see @ledermannAnalyzingDyadicData2017.
 
 The [online package overview](https://pascal-kueng.github.io/dyadMLM/)
 provides the current online versions of these vignettes and the complete
@@ -111,40 +111,36 @@ the [`pivot_longer()` reference](https://tidyr.tidyverse.org/reference/pivot_lon
 
 `dyadMLM::prepare_dyad_data()` works in these steps:
 
-1. It checks the data. `dyad`, `member`, `role` and `time` must be complete,
-   each dyad must have two members, and with `role`, each member must have
-   one role.
-   `incomplete_dyads` and `missing_role` choose whether dyads with a missing
-   member or role stop with an error (the default) or are dropped.
-2. It finds each dyad's composition from `role`, for example female-male or
-   female-female. `keep_compositions` keeps only some of them, and
-   `set_exchangeable_compositions` and `pool_compositions` recode them (see
+1. It checks the data. `dyad` and `member` must always be complete. `role`
+   and `time` can be supplied when appropriate, and must then also be
+   complete. Each dyad must have two members, and with `role`, each member
+   must have exactly one role. `incomplete_dyads` and `missing_role` choose
+   whether dyads with a missing member or role stop with an error (the
+   default) or are dropped (e.g., a dyad with only one observed partner, or
+   where it is unknown whether that partner is, for instance, male or female,
+   and thus the dyad's composition is unknown).
+2. It recognizes each dyad's composition from `role`, for example female-male
+   or female-female. `keep_compositions` can be used to select which of these
+   compositions to keep in the prepared data. `set_exchangeable_compositions`
+   and `pool_compositions` can be used to recode them, for instance to treat
+   them as exchangeable instead, or to combine female-female and male-male
+   into a single same-gender composition (see
    [Working with multiple dyad compositions](#working-with-multiple-dyad-compositions)).
-3. It adds composition indicators and member contrasts.
-4. With `add_apim_gmc_predictors = TRUE`, it grand-mean centers the
-   `predictors`. In longitudinal data, it instead splits them into
+3. It adds composition indicators and member contrasts, which are required to
+   fit exchangeable APIMs in MLM.
+4. With `add_apim_gmc_predictors = TRUE`, the function grand-mean centers all
+   `predictors` supplied. In longitudinal data, the function splits them into
    within-person and between-person components by default
-   (`temporal_decomposition`). It adds lagged versions of the
-   `lag1_predictors`.
+   (`temporal_decomposition`). It adds lagged versions of any predictors
+   specified under `lag1_predictors`.
 5. It adds the predictor columns for the requested `model_types`: `"apim"`,
    `"dim"` or `"dsm"`.
 
-The added columns start with a dot. For a predictor `x`:
+The added columns start with a dot. `print()` lists them with a short
+description, as in the examples below.
 
-| Column | Content |
-|:--|:--|
-| `.composition`, `.composition_role` | The dyad's composition, and the member's role within it |
-| `.is_*` | 1 for members of a composition, or of a role within a distinguishable composition, 0 otherwise. Used for intercepts, in interactions, and in random effects. |
-| `.member_contrast_*_arbitrary` | -1 and 1 for the two members of a dyad, in a random direction set by `seed`. Used in the difference block of an exchangeable covariance. |
-| `.x_actor`, `.x_partner` | APIM actor and partner predictors |
-| `.x_gmc`, `.x_gmc_actor`, `.x_gmc_partner` | Grand-mean-centered APIM predictors, with `add_apim_gmc_predictors = TRUE` |
-| `.x_cwp`, `.x_cbp` and their actor and partner versions | Within-person and between-person components in longitudinal data |
-| `*_lag1` | Lagged predictors |
-| `.x_dyad_mean_gmc`, `.x_within_dyad_dev` | DIM dyad mean and member deviation |
-| `.x_dyad_mean_gmc`, `.x_within_dyad_diff`, `.dsm_role_contrast` | DSM dyad mean, role difference and role contrast |
-
-With one composition, `short_colnames = TRUE` (the default) leaves the
-composition out of the `.is_*` and `.member_contrast_*` names, for example
+When only one composition is in the data (e.g., only opposite-gender
+couples), `short_colnames = TRUE` (the default) leaves the composition out of the `.is_*` and `.member_contrast_*` names, for example
 `.is_female` instead of `.is_female_x_male_female`. The sections below show
 these steps with the example data.
 
@@ -405,32 +401,16 @@ use different separators like `male_female`, `male_x_female`, or `male female`.
 
 ### Setting distinguishable dyads to be treated as exchangeable
 
-A distinguishable composition can be fitted as exchangeable without preparing
-the data again. Its `.member_contrast_*` column is added by default
-(`include_arbitrary_member_contrast = TRUE`), so the same data fit both the
-distinguishable and the exchangeable model (see
+A distinguishable composition can be fitted as an exchangeable one without
+having to prepare the data again. Its `.member_contrast_*` column is added by
+default (`include_arbitrary_member_contrast = TRUE`), so the same data can be
+used to fit both the distinguishable and the exchangeable model in separate
+APIMs (see
 [testing distinguishability in the APIM vignette](apim.html#testing-distinguishability)).
 
-`set_exchangeable_compositions` instead reclassifies selected compositions as
-exchangeable in the data, while preserving their composition labels. DIM
-columns with `role`, and `pool_compositions`, need this. By contrast, omitting
-`role` indicates that no distinguishing variable is available, so all dyads are
-treated as one exchangeable composition with a single global arbitrary-member
-contrast.
-
-```{r prepare-mixed-cross-sectional-exchangeable}
-mixed_cross_exchangeable_data <- dyadMLM::prepare_dyad_data(
-  dyads_cross,
-  dyad = coupleID,
-  member = personID,
-  role = gender,
-  set_exchangeable_compositions = c("male-female"),
-  seed = 123
-)
-
-print(mixed_cross_exchangeable_data, n = 4)
-```
-
+`set_exchangeable_compositions` reclassifies a distinguishable composition as
+exchangeable in the data itself. This is only needed to pool it with
+`pool_compositions`, or to prepare DIM columns for it while `role` is supplied.
 
 ### Pooling dyad compositions
 
@@ -442,9 +422,10 @@ The fixed effects and the covariance can also be pooled separately. The
 [vignette on multiple dyad compositions](multiple-compositions.html#pool-parameters-across-compositions)
 shows this step by step.
 
-When the pooling is decided in advance, for example on theoretical grounds,
-`pool_compositions` pools exchangeable compositions in the data instead. A
-model fitted to the pooled data is the same model as the `I()` version. Here,
+When the pooling is decided in advance, for example on theoretical
+considerations, `pool_compositions` provides an alternative (though the `I()`
+syntax is still recommended). It pools exchangeable compositions in the data
+instead. A model fitted to the pooled data is the same model as the `I()` version. Here,
 `male-male` and `female-female` dyads become one `same-sex` composition:
 
 ```{r prepare-mixed-cross-sectional_pooled}
