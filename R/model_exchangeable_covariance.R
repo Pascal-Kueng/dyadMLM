@@ -277,7 +277,12 @@ recover_exchangeable_covariance <- function(
   for (name in unique(sorted_names[duplicated(sorted_names)])) {
     same_name <- which(sorted_names == name)
     for (i in same_name[-1L]) {
-      if (!identical(model_frame[[same_name[[1L]]]], model_frame[[i]])) {
+      # Compare the values only, with a tolerance for rounding.
+      is_same_column <- isTRUE(all.equal(
+        as.vector(model_frame[[same_name[[1L]]]]),
+        as.vector(model_frame[[i]])
+      ))
+      if (!is_same_column) {
         stop(
           "The model-frame columns `", names(model_frame)[[same_name[[1L]]]],
           "` and `", names(model_frame)[[i]], "` hold different values, but ",
@@ -705,11 +710,17 @@ parse_coefficient_name <- function(coefficient) {
   # that does not parse, so .member_contrast_arbitrary:factor(day)0 keeps its
   # two parts. A double colon, as in splines::ns(x, 2)1, does not split. Factor
   # levels with a colon are stopped by validate_factor_levels_without_colons().
-  # A colon inside quotes can't be told apart, so such a name is not read.
-  if (grepl("[\"']", coefficient)) {
-    return(NULL)
-  }
   parts <- strsplit(coefficient, "(?<!:):(?!:)", perl = TRUE)[[1L]]
+  # A colon inside a call, such as factor(day %in% 1:5), leaves a part with
+  # unclosed brackets. It can't be told apart from an interaction, so such a
+  # name is not read.
+  for (part in parts) {
+    n_open <- nchar(gsub("[^([]", "", part))
+    n_close <- nchar(gsub("[^])]", "", part))
+    if (n_open != n_close) {
+      return(NULL)
+    }
+  }
   for (i in seq_along(parts)) {
     parsed_part <- tryCatch(
       str2lang(parts[[i]]),
@@ -1621,11 +1632,15 @@ match_exchangeable_residual_blocks <- function(
       all(contrast_values %in% c(-1, 1))
     can_use_intercept_for_block <- can_use_intercept ||
       contrast_covers_every_row
-    # Try a block without an indicator right after the composition
-    # indicators, before any role sums, as before sums were supported. So a
-    # model that has both keeps its earlier pairing.
-    if (can_use_intercept_for_block) {
+    # When the contrast covers every row, try a block without an indicator
+    # right after the composition indicators and before any role sums, as
+    # before sums were supported. So a model that has both keeps its earlier
+    # pairing. Otherwise such a block can only pass the coding check when no
+    # other block fits, so try it last.
+    if (contrast_covers_every_row) {
       shared_indicators <- append(shared_indicators, "1", after = 1L)
+    } else if (can_use_intercept) {
+      shared_indicators <- c(shared_indicators, "1")
     }
 
     # Try the shared indicators in order and keep the first one that has a
