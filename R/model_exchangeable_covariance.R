@@ -610,17 +610,22 @@ format_exchangeable_block_inventory <- function(blocks) {
 validate_factor_levels_without_colons <- function(model_frame, blocks) {
   for (block in blocks) {
     # 1. Find the columns that the block's terms use, such as day_f or
-    # factor(day), from the text before the bar.
-    bar_term <- sub("^[[:alnum:]_.]*\\(", "", block$term)
-    bar_term <- sub("\\)[[:space:]]*$", "", bar_term)
-    lhs <- strsplit(bar_term, "|", fixed = TRUE)[[1L]][[1L]]
-    lhs_terms <- tryCatch(
-      stats::terms(stats::as.formula(paste("~", lhs))),
-      error = function(e) return(NULL)
-    )
-    if (is.null(lhs_terms)) {
-      next
+    # factor(day), from the part before the bar. Read the term as R code, so
+    # that a bar inside a call, such as sub("a|b", "", x), is not taken for the
+    # block's bar.
+    bar_call <- str2lang(block$term)
+    while (is.call(bar_call) && length(bar_call) > 1L && !is_bar_call(bar_call)) {
+      bar_call <- bar_call[[2L]]
     }
+    if (!is_bar_call(bar_call)) {
+      stop("Can't read the random-effect term `", block$term, "`.", call. = FALSE)
+    }
+    # In a brms term such as (1 | p | g), the terms are left of the first bar.
+    lhs <- bar_call[[2L]]
+    while (is_bar_call(lhs)) {
+      lhs <- lhs[[2L]]
+    }
+    lhs_terms <- stats::terms(stats::as.formula(call("~", lhs)))
     # Use the rows of the factor table, which leave out removed terms such as
     # `- x`. A name that needs backticks has them there.
     term_factors <- attr(lhs_terms, "factors")
@@ -654,6 +659,15 @@ validate_factor_levels_without_colons <- function(model_frame, blocks) {
     }
   }
   return(invisible(model_frame))
+}
+
+# Whether a parsed expression is a random-effect bar, `|` or `||`.
+is_bar_call <- function(expression) {
+  if (!is.call(expression)) {
+    return(FALSE)
+  }
+  operator <- expression[[1L]]
+  return(identical(operator, as.name("|")) || identical(operator, as.name("||")))
 }
 
 # Parse a coefficient name without evaluating it. A factor written in the

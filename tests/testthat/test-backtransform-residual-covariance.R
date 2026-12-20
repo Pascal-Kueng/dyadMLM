@@ -2154,6 +2154,7 @@ test_that("factor levels with a colon in a block stop with an error", {
   )
   data$slot <- sprintf("%02d:00", data$diaryday + 8)
   data$slot_f <- factor(data$slot)
+  data$slot_am <- paste0(data$slot, "am")
   fit <- function(terms) {
     return(suppressWarnings(glmmTMB::glmmTMB(
       stats::reformulate(terms, response = "closeness"),
@@ -2165,8 +2166,10 @@ test_that("factor levels with a colon in a block stop with an error", {
     )))
   }
 
-  # A factor column and a factor written in the formula.
-  for (day in c("slot_f", "factor(slot)")) {
+  # A factor column and a factor written in the formula, also with a bar
+  # inside the call.
+  day_terms <- c("slot_f", "factor(slot)", 'factor(sub("am|pm", "", slot_am))')
+  for (day in day_terms) {
     model <- fit(c(
       paste0("ar1(0 + ", day, " | coupleID)"),
       paste0("ar1(0 + .member_contrast_arbitrary:", day, " | coupleID)")
