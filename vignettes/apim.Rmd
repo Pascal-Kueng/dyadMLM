@@ -54,7 +54,9 @@ For the broader package workflow and an overview of the available
 model-specific vignettes, including the
 [Dyad-Individual Model](dim.html) and
 [Dyadic Score Model](dsm.html), see the
-[online package overview](https://pascal-kueng.github.io/dyadMLM/).
+[online package overview](https://pascal-kueng.github.io/dyadMLM/). To fit
+distinguishable and exchangeable compositions in one APIM and pool them, see
+the [vignette on multiple dyad compositions](multiple-compositions.html).
 
 A vignette with non-Gaussian APIM examples is planned.
 
@@ -586,7 +588,7 @@ ild_distinguishable_data <- dyadMLM::prepare_dyad_data(
 The following model allows the intercepts, time trends, and within- and
 between-person actor and partner effects to differ between female and male
 members. Centering `diaryday` makes the role-specific intercepts refer to the
-average study day:
+middle of the study (day 6.5):
 
 ```{r fit-ild-distinguishable-apim, eval = has_glmmTMB}
 ild_distinguishable_model <- glmmTMB::glmmTMB(

@@ -85,6 +85,7 @@ install.packages(
 validates dyadic data and creates model-ready columns for:
 
 - ✅ **Actor-Partner Interdependence Model (APIM):** distinguishable and exchangeable dyads ([vignette](https://pascal-kueng.github.io/dyadMLM/articles/apim.html)).
+  - ✅ **Multiple compositions in one model:** distinguishable and exchangeable dyads together, so effects can be compared and, where appropriate, pooled across compositions ([vignette](https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.html)).
 - ✅ **Dyad-Individual Model (DIM):** exchangeable dyads ([vignette](https://pascal-kueng.github.io/dyadMLM/articles/dim.html)).
 - ✅ **Dyadic Score Model (DSM):** distinguishable dyads ([vignette](https://pascal-kueng.github.io/dyadMLM/articles/dsm.html)).
 

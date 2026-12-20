@@ -38,6 +38,7 @@ Suggests:
     knitr,
     lavaan,
     lifecycle,
+    marginaleffects,
     qgam,
     rmarkdown,
     spelling,
