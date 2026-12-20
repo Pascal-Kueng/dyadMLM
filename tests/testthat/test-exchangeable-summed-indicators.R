@@ -1052,28 +1052,72 @@ test_that("matching errors give the advice that fits the blocks", {
 })
 
 test_that("a block without an indicator is tried before a role sum", {
-  # Main paired the ordinary block before role sums were supported.
   role_sum <- "I(.is_female_x_male_female + .is_female_x_male_male)"
-  pairs <- match_exchangeable_residual_blocks(list(
+  contrast <- ".member_contrast_female_x_male_arbitrary"
+  blocks <- list(
     summed_test_block("(Intercept)"),
     summed_test_block(role_sum),
-    summed_test_block(".member_contrast_female_x_male_arbitrary")
-  ))
+    summed_test_block(contrast)
+  )
+
+  # With a contrast on every row, as main paired it before role sums. Also
+  # when the contrast has no column, so its rows are unknown.
+  frame <- data.frame(c(-1, 1), 1, check.names = FALSE)
+  names(frame) <- c(contrast, role_sum)
+  pairs <- match_exchangeable_residual_blocks(blocks, model_frame = frame)
   expect_equal(pairs[[1L]]$shared_block_index, 1L)
+  pairs <- match_exchangeable_residual_blocks(blocks)
+  expect_equal(pairs[[1L]]$shared_block_index, 1L)
+
+  # With other compositions, the block without an indicator can't fit.
+  frame <- data.frame(c(-1, 1, 0, 0), c(1, 1, 0, 0), check.names = FALSE)
+  names(frame) <- c(contrast, role_sum)
+  pairs <- match_exchangeable_residual_blocks(blocks, model_frame = frame)
+  expect_equal(pairs[[1L]]$shared_block_index, 2L)
 })
 
-test_that("a coefficient name with a colon inside quotes is not read", {
-  # Split at their colons, these two names would have the same parts.
-  expect_error(
-    match_exchangeable_residual_blocks(list(
-      summed_test_block('factor(grepl("a:b:c:d", slot))TRUE'),
-      summed_test_block(
-        '.member_contrast_arbitrary:factor(grepl("a:c:b:d", slot))TRUE'
-      )
-    )),
-    "No supported `.member_contrast_arbitrary`",
-    fixed = TRUE
-  )
+test_that("a colon in a variable name of a block stops with an error", {
+  # Split at every colon, the names of such variables would break apart.
+  frame <- data.frame(slot = "a", day = 1, hour = 1)
+  for (variable in c(
+    'factor(grepl("a:b", slot))',
+    'factor(slot == "a):b:(c")',
+    "factor(day %in% 1:5)"
+  )) {
+    block <- list(term = paste0(
+      "(0 + .member_contrast_arbitrary:", variable, ":factor(hour) | g)"
+    ))
+    expect_error(
+      validate_block_names_without_colons(frame, list(block)),
+      paste0("`", variable, "` has one. Create it as a column in the data"),
+      fixed = TRUE
+    )
+  }
+
+  # A double colon is fine.
+  block <- list(term = "(0 + splines::ns(day, 2) | g)")
+  expect_no_error(validate_block_names_without_colons(frame, list(block)))
+})
+
+test_that("factor levels with brackets or quotes pair in both orders", {
+  contrast <- ".member_contrast_arbitrary"
+  for (term in c(
+    'factor(day, labels = c("a", "b"))b',
+    "day_f1) Monday",
+    "day_f[0, 1[",
+    "conditMother's Day"
+  )) {
+    for (difference_term in c(
+      paste0(contrast, ":", term),
+      paste0(term, ":", contrast)
+    )) {
+      pairs <- match_exchangeable_residual_blocks(list(
+        summed_test_block(term),
+        summed_test_block(difference_term)
+      ))
+      expect_equal(pairs[[1L]]$shared_block_index, 1L)
+    }
+  }
 })
 
 test_that("two columns that sort to the same sum must hold the same values", {
@@ -1105,4 +1149,16 @@ test_that("two columns that sort to the same sum must hold the same values", {
       "values, but matching reads them as the same sum."),
     fixed = TRUE
   )
+
+  # Columns with the same values, apart from rounding, are fine.
+  set.seed(1)
+  data$x1 <- stats::rnorm(nrow(data))
+  data$x2 <- stats::rnorm(nrow(data))
+  data$x3 <- stats::rnorm(nrow(data))
+  model <- suppressWarnings(glmmTMB::glmmTMB(
+    closeness ~ I(x1 + x2 + x3) + I(x3 + x2 + x1):diaryday + (1 | coupleID) +
+      (0 + .member_contrast_arbitrary | coupleID),
+    data = data
+  ))
+  expect_no_error(suppressWarnings(recover_exchangeable_covariance(model)))
 })

@@ -269,15 +269,26 @@ recover_exchangeable_covariance <- function(
     )
   }
   # Matching writes a sum in sorted order, so name the columns the same way.
-  # Two columns that then have the same name must hold the same values.
+  # Two columns that then have the same name and that a random-effect block
+  # uses must hold the same values.
   sorted_names <- character(length(model_frame))
   for (i in seq_along(model_frame)) {
     sorted_names[[i]] <- sort_indicator_sum(names(model_frame)[[i]])
   }
-  for (name in unique(sorted_names[duplicated(sorted_names)])) {
+  block_parts <- character()
+  for (block in extracted$blocks) {
+    block_parts <- c(block_parts, split_exchangeable_terms(block$coefficients))
+  }
+  repeated_names <- unique(sorted_names[duplicated(sorted_names)])
+  for (name in intersect(repeated_names, block_parts)) {
     same_name <- which(sorted_names == name)
     for (i in same_name[-1L]) {
-      if (!identical(model_frame[[same_name[[1L]]]], model_frame[[i]])) {
+      # Compare the values only, with a tolerance for rounding.
+      is_same_column <- isTRUE(all.equal(
+        as.vector(model_frame[[same_name[[1L]]]]),
+        as.vector(model_frame[[i]])
+      ))
+      if (!is_same_column) {
         stop(
           "The model-frame columns `", names(model_frame)[[same_name[[1L]]]],
           "` and `", names(model_frame)[[i]], "` hold different values, but ",
@@ -289,7 +300,7 @@ recover_exchangeable_covariance <- function(
     }
   }
   names(model_frame) <- sorted_names
-  validate_factor_levels_without_colons(model_frame, extracted$blocks)
+  validate_block_names_without_colons(model_frame, extracted$blocks)
 
   # 3. Match each shared block to its member-difference block.
   if (is.null(block_pairings)) {
@@ -621,10 +632,11 @@ format_exchangeable_block_inventory <- function(blocks) {
   ))
 }
 
-# Matching splits coefficient names at colons to find interactions, so a factor
-# level with a colon, such as 08:30, would split one name into several parts.
-# Stop when a block uses a factor or text column with such a level.
-validate_factor_levels_without_colons <- function(model_frame, blocks) {
+# Matching splits coefficient names at colons to find interactions, so a colon
+# in a variable name, such as factor(day %in% 1:5), or in a factor level, such
+# as 08:30, would split one name into several parts. Stop when a block uses
+# such a variable or level.
+validate_block_names_without_colons <- function(model_frame, blocks) {
   for (block in blocks) {
     # 1. Find the columns that the block's terms use, such as day_f or
     # factor(day), from the part before the bar. Read the term as R code, so
@@ -652,7 +664,20 @@ validate_factor_levels_without_colons <- function(model_frame, blocks) {
       columns <- sub("^`(.*)`$", "\\1", columns)
     }
 
-    # 2. Stop for a factor or text column with a colon in a level.
+    # 2. Stop for a variable with a single colon in its name. A double colon,
+    # as in splines::ns(x, 2), is fine.
+    for (column in columns) {
+      if (grepl("(?<!:):(?!:)", column, perl = TRUE)) {
+        stop(
+          "Variables in random-effect blocks must not contain a colon. `",
+          column, "` has one. Create it as a column in the data, and refit ",
+          "the model.",
+          call. = FALSE
+        )
+      }
+    }
+
+    # 3. Stop for a factor or text column with a colon in a level.
     for (column in columns) {
       values <- model_frame[[column]]
       if (is.factor(values)) {
@@ -703,12 +728,9 @@ parse_coefficient_name <- function(coefficient) {
 
   # 2. Split the name at each single colon and put backticks around each part
   # that does not parse, so .member_contrast_arbitrary:factor(day)0 keeps its
-  # two parts. A double colon, as in splines::ns(x, 2)1, does not split. Factor
-  # levels with a colon are stopped by validate_factor_levels_without_colons().
-  # A colon inside quotes can't be told apart, so such a name is not read.
-  if (grepl("[\"']", coefficient)) {
-    return(NULL)
-  }
+  # two parts. A double colon, as in splines::ns(x, 2)1, does not split. Colons
+  # in variable names and factor levels are stopped by
+  # validate_block_names_without_colons().
   parts <- strsplit(coefficient, "(?<!:):(?!:)", perl = TRUE)[[1L]]
   for (i in seq_along(parts)) {
     parsed_part <- tryCatch(
@@ -1622,10 +1644,17 @@ match_exchangeable_residual_blocks <- function(
     can_use_intercept_for_block <- can_use_intercept ||
       contrast_covers_every_row
     # Try a block without an indicator right after the composition
-    # indicators, before any role sums, as before sums were supported. So a
-    # model that has both keeps its earlier pairing.
-    if (can_use_intercept_for_block) {
+    # indicators and before any role sums, as before sums were supported, so a
+    # model that has both keeps its earlier pairing. When the contrast is 0 on
+    # some rows, such a block can only pass the coding check if no other block
+    # fits, so try it last. A contrast that is only in a product, such as
+    # I(contrast * day), has no column, so its rows are unknown.
+    contrast_misses_rows <- is.numeric(contrast_values) &&
+      !contrast_covers_every_row
+    if (can_use_intercept_for_block && !contrast_misses_rows) {
       shared_indicators <- append(shared_indicators, "1", after = 1L)
+    } else if (can_use_intercept_for_block) {
+      shared_indicators <- c(shared_indicators, "1")
     }
 
     # Try the shared indicators in order and keep the first one that has a

@@ -2197,7 +2197,7 @@ test_that("factor levels with a colon in a block stop with an error", {
   frame <- data.frame(slot_f = factor("10:00", levels = c("07:30", "10:00")))
   block <- list(term = "ar1(0 + slot_f | coupleID)")
   expect_error(
-    validate_factor_levels_without_colons(frame, list(block)),
+    validate_block_names_without_colons(frame, list(block)),
     "`slot_f` has the level `07:30`",
     fixed = TRUE
   )
@@ -2206,12 +2206,12 @@ test_that("factor levels with a colon in a block stop with an error", {
   frame <- data.frame(`my slot` = c("08:00", "09:00"), check.names = FALSE)
   block <- list(term = "(0 + `my slot` | coupleID)")
   expect_error(
-    validate_factor_levels_without_colons(frame, list(block)),
+    validate_block_names_without_colons(frame, list(block)),
     "`my slot` has the level `08:00`",
     fixed = TRUE
   )
   block <- list(term = "(0 + time + `my slot` - `my slot` | coupleID)")
-  expect_no_error(validate_factor_levels_without_colons(frame, list(block)))
+  expect_no_error(validate_block_names_without_colons(frame, list(block)))
 
   # A factor with such levels only in the fixed effects is fine, also when its
   # name and a level spell a numeric term of a block, as x1:z does here.
