@@ -623,9 +623,19 @@ validate_factor_levels_without_colons <- function(model_frame, blocks) {
     }
     variables <- as.list(attr(lhs_terms, "variables"))[-1L]
 
-    # 2. Stop for a factor or text variable with a colon in a level.
+    # 2. Find their columns in the model frame. glmmTMB keeps factor(day) as
+    # a column, brms keeps day.
+    columns <- character()
     for (variable in variables) {
-      column <- deparse1(variable)
+      variable_columns <- deparse1(variable)
+      if (!variable_columns %in% names(model_frame)) {
+        variable_columns <- all.vars(variable)
+      }
+      columns <- c(columns, variable_columns)
+    }
+
+    # 3. Stop for a factor or text column with a colon in a level.
+    for (column in unique(columns)) {
       values <- model_frame[[column]]
       if (is.factor(values)) {
         column_levels <- levels(values)

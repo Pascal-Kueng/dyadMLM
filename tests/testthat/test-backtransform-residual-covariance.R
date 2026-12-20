@@ -2188,6 +2188,15 @@ test_that("factor levels with a colon in a block stop with an error", {
     fixed = TRUE
   )
 
+  # brms keeps the raw column of factor(slot) in its model frame.
+  frame <- data.frame(slot = c("08:00", "09:00"))
+  block <- list(term = "(0 + factor(slot) | coupleID)")
+  expect_error(
+    validate_factor_levels_without_colons(frame, list(block)),
+    "`slot` has the level `08:00`",
+    fixed = TRUE
+  )
+
   # A factor with such levels only in the fixed effects is fine, also when its
   # name and a level spell a numeric term of a block, as x1:z does here.
   data$x <- factor(rep_len(c("1:z", "2"), nrow(data)))
