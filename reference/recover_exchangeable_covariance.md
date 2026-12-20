@@ -42,15 +42,20 @@ recover_exchangeable_covariance(
     entire difference block was omitted;
 
   - `difference_indicator`: the exact name of the difference-indicator
-    column used in `difference_block`. It is required when
-    `difference_block` selects a block and optional when
+    column used in `difference_block`, or the sum as R prints it, such
+    as `I(c1 + c2)`, when the block adds up member contrasts. It is
+    required when `difference_block` selects a block and optional when
     `difference_block = NULL`;
 
-  - `shared_indicator`: the exact shared composition-indicator column,
-    coded 1 on the rows of this composition and 0 elsewhere, needed only
-    for composition-specific blocks in mixed-dyad models. It defaults to
-    `"1"`, meaning that every fitted row belongs to the pair and an
-    ordinary intercept is the shared intercept coordinate.
+  - `shared_indicator`: needed when the shared block uses an indicator
+    column instead of an intercept, as mixed-dyad models do for each
+    composition. For `us(0 + .is_female_x_female | coupleID)`, it is
+    `".is_female_x_female"`. This column is 1 on the rows of the
+    composition and 0 elsewhere. If the shared block adds up indicator
+    columns, give the sum with spaces around `+`, such as
+    `"I(.is_female_x_male_female + .is_female_x_male_male)"`. The
+    default `"1"` is for a shared block with an ordinary intercept, such
+    as `us(1 | coupleID)`.
 
 - posterior:
 
@@ -88,6 +93,23 @@ Most models fitted with `dyadMLM`-generated columns therefore need only:
 
     result <- dyadMLM::recover_exchangeable_covariance(model)
     print(result)
+
+To fit a distinguishable composition as exchangeable, for example to
+test whether it is distinguishable with
+[`compare_nested_models()`](https://pascal-kueng.github.io/dyadMLM/reference/compare_nested_models.md),
+add up its role indicators in the shared block and use its member
+contrast in the difference block:
+
+    us(0 + I(.is_female_x_male_female + .is_female_x_male_male) | coupleID) +
+      us(0 + .member_contrast_female_x_male_arbitrary | coupleID)
+
+To pool compositions, add up their indicators in the shared block and
+their member contrasts in the difference block. The order of the terms
+in a sum does not matter:
+
+    us(0 + I(.is_female_x_female + .is_male_x_male) | coupleID) +
+      us(0 + I(.member_contrast_female_x_female_arbitrary +
+               .member_contrast_male_x_male_arbitrary) | coupleID)
 
 Supply `block_pairings` when automatic matching is ambiguous or when a
 model uses custom indicators or deliberately omitted blocks or terms. To
@@ -138,7 +160,8 @@ Equivalent backend syntax is also recognized, such as
 and `diag(0 + x | group)`. A custom difference-indicator name is
 supplied literally. Difference slopes may be written in either
 interaction order or as a simple product inside
-[`I()`](https://rdrr.io/r/base/AsIs.html).
+[`I()`](https://rdrr.io/r/base/AsIs.html). For a sum, write slopes as
+`I(c1 + c2):time`.
 
 When a difference block is supplied and the fitted model frame retains
 the indicator columns, `difference_indicator` must assign `-1` and `+1`
