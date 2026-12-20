@@ -36,6 +36,14 @@ Details for specific dyadic model parameterizations.
   including their relationship to APIM effects for distinguishable
   dyads.
 
+### Multiple dyad compositions
+
+Distinguishable and exchangeable compositions in one model, pooled as
+needed.
+
+- [Multiple Dyad Compositions in One
+  Model](https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.md):
+
 ### Simulation studies
 
 How often predictive checks detect mismatches and raise false alarms.

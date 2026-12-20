@@ -48,6 +48,7 @@
     <li><a class="dropdown-item" href="../articles/apim.html">Actor-Partner Interdependence Model</a></li>
     <li><a class="dropdown-item" href="../articles/dim.html">Dyad-Individual Model</a></li>
     <li><a class="dropdown-item" href="../articles/dsm.html">Dyadic Score Model</a></li>
+    <li><a class="dropdown-item" href="../articles/multiple-compositions.html">Multiple Dyad Compositions</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../workshop/">Workshop</a></li>
@@ -99,7 +100,9 @@ brief lagged-outcome extension.</p>
 <p>For the broader package workflow and an overview of the available
 model-specific vignettes, including the <a href="dim.html">Dyad-Individual Model</a> and <a href="dsm.html">Dyadic
 Score Model</a>, see the <a href="https://pascal-kueng.github.io/dyadMLM/">online package
-overview</a>.</p>
+overview</a>. To fit distinguishable and exchangeable compositions in
+one APIM and pool them, see the <a href="multiple-compositions.html">vignette on multiple dyad
+compositions</a>.</p>
 <p>A vignette with non-Gaussian APIM examples is planned.</p>
 <div class="section level2">
 <h2 id="cross-sectional-apims">Cross-sectional APIMs<a class="anchor" aria-label="anchor" href="#cross-sectional-apims"></a>
@@ -709,7 +712,7 @@ We first retain the female-male distinction when preparing the data:</p>
 <p>The following model allows the intercepts, time trends, and within-
 and between-person actor and partner effects to differ between female
 and male members. Centering <code>diaryday</code> makes the
-role-specific intercepts refer to the average study day:</p>
+role-specific intercepts refer to the middle of the study (day 6.5):</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ild_distinguishable_model</span> <span class="op">&lt;-</span> <span class="fu">glmmTMB</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/glmmTMB/man/glmmTMB.html" class="external-link">glmmTMB</a></span><span class="op">(</span></span>
 <span>  <span class="va">closeness</span> <span class="op">~</span></span>
@@ -826,8 +829,8 @@ so the concurrent and persistent components are visible together.</p>
 <span><span class="co">#&gt; Conditional model:</span></span>
 <span><span class="co">#&gt;  Groups            Name                         Std.Dev. Corr        </span></span>
 <span><span class="co">#&gt;  coupleID          .is_female                   0.88813              </span></span>
-<span><span class="co">#&gt;                    .is_male                     0.83006  0.334       </span></span>
-<span><span class="co">#&gt;  coupleID.diaryday .is_female                   0.83203              </span></span>
+<span><span class="co">#&gt;                    .is_male                     0.83007  0.334       </span></span>
+<span><span class="co">#&gt;  coupleID.diaryday .is_female                   0.83204              </span></span>
 <span><span class="co">#&gt;                    .is_male                     0.81486  0.253       </span></span>
 <span><span class="co">#&gt;  coupleID.1        .is_female:factor(diaryday)0 0.49445  0.592 (ar1) </span></span>
 <span><span class="co">#&gt;  coupleID.2        .is_male:factor(diaryday)0   0.57570  0.658 (ar1)</span></span></code></pre></div>
@@ -1070,7 +1073,7 @@ term grouped by the member nested within the dyad:</p>
 <span><span class="co">#&gt;  coupleID            (Intercept)                0.71486             </span></span>
 <span><span class="co">#&gt;  coupleID.1          .member_contrast_arbitrary 0.52485             </span></span>
 <span><span class="co">#&gt;  coupleID.diaryday   (Intercept)                0.67201             </span></span>
-<span><span class="co">#&gt;  coupleID.diaryday.1 .member_contrast_arbitrary 0.49488             </span></span>
+<span><span class="co">#&gt;  coupleID.diaryday.1 .member_contrast_arbitrary 0.49489             </span></span>
 <span><span class="co">#&gt;  coupleID.personID   factor(diaryday)0          0.55221  0.598 (ar1)</span></span></code></pre></div>
 <p>The pooled AR parameters describe the persistent within-member
 component. The dyad-day blocks continue to describe same-day partner
@@ -1141,11 +1144,11 @@ unrelated, so the covariance stays the same:</p>
 <span><span class="va">whole_same_day</span> <span class="op">&lt;-</span> <span class="va">recovered_covariance</span><span class="op">$</span><span class="va">pair_2</span><span class="op">$</span><span class="va">varcov</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="va">ar1_variance</span>, <span class="fl">2</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="va">whole_same_day</span><span class="op">)</span><span class="op">)</span> <span class="co"># SDs</span></span>
 <span><span class="co">#&gt; member_1: (Intercept) member_2: (Intercept) </span></span>
-<span><span class="co">#&gt;              1.000721              1.000721</span></span>
+<span><span class="co">#&gt;              1.000722              1.000722</span></span>
 <span><span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/cor.html" class="external-link">cov2cor</a></span><span class="op">(</span><span class="va">whole_same_day</span><span class="op">)</span> <span class="co"># partner correlation</span></span>
 <span><span class="co">#&gt;                       member_1: (Intercept) member_2: (Intercept)</span></span>
-<span><span class="co">#&gt; member_1: (Intercept)             1.0000000             0.2063889</span></span>
-<span><span class="co">#&gt; member_2: (Intercept)             0.2063889             1.0000000</span></span></code></pre></div>
+<span><span class="co">#&gt; member_1: (Intercept)             1.0000000             0.2063903</span></span>
+<span><span class="co">#&gt; member_2: (Intercept)             0.2063903             1.0000000</span></span></code></pre></div>
 <p>Report this value as the same-day residual partner correlation. The
 second pair alone gives a correlation further from zero, because it
 leaves out the persistent part.</p>

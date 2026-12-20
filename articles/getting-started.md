@@ -638,7 +638,9 @@ composition receives its own difference contrast, such as
 compositions.
 
 We can use this data to model these dyad types as separate or in the
-same model.
+same model. The [vignette on multiple dyad
+compositions](https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.md)
+shows how to fit them in one model and pool them step by step.
 
 ### Keeping only selected dyad compositions (filtering)
 
