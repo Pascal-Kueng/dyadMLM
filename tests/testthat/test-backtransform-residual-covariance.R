@@ -2016,12 +2016,12 @@ fit_ar1_day_factor_models <- function(ar1_terms, keep_compositions) {
   data$day_f <- factor(data$diaryday)
 
   models <- list()
-  for (day in c("day_f", "factor(diaryday)")) {
+  for (day_term in c("day_f", "factor(diaryday)")) {
     formula <- stats::as.formula(paste(
       "closeness ~ 1 +",
-      gsub("day_f", day, ar1_terms, fixed = TRUE)
+      gsub("day_f", day_term, ar1_terms, fixed = TRUE)
     ))
-    models[[day]] <- glmmTMB::glmmTMB(
+    models[[day_term]] <- glmmTMB::glmmTMB(
       formula,
       dispformula = ~0,
       control = glmmTMB::glmmTMBControl(

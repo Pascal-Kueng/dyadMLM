@@ -638,8 +638,8 @@ parse_coefficient_name <- function(coefficient) {
 # Parse a coefficient without evaluating it. In addition to all variable names,
 # recognize the exact form `I(a * b)` because it represents one literal product.
 parse_exchangeable_coefficient <- function(coefficient) {
-  # 1. Convert the printed coefficient to a language object without evaluating
-  # it. Invalid expressions simply cannot be interpreted for matching.
+  # 1. Parse the coefficient name. A name that cannot be parsed is not
+  # interpreted for matching.
   parsed_expression <- parse_coefficient_name(coefficient)
   if (is.null(parsed_expression)) {
     return(list(variables = character(), literal_product = NULL))
