@@ -1,5 +1,15 @@
 # dyadMLM (development version)
 
+* `pool_compositions` in `prepare_dyad_data()` is superseded. It still works
+  and fits the same model as adding up the compositions' indicators and member
+  contrasts with `I()` in the formula. `I()` is recommended, because one
+  prepared dataset can then fit and compare the pooled and unpooled models.
+  The [vignette on multiple dyad compositions](https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.html)
+  shows how.
+
+* The Getting Started vignette is now an overview of data preparation. Pooling
+  compositions moved to the vignette on multiple dyad compositions.
+
 * New vignette `vignette("multiple-compositions")` shows how to fit
   distinguishable and exchangeable dyad compositions in one APIM, compare their
   effects, and pool them step by step, in cross-sectional and diary data.
