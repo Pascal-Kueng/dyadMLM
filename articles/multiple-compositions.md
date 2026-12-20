@@ -311,7 +311,7 @@ summary(full_model)
 #> .is_female_x_female                                     5.42800    0.07659
 #> .is_male_x_male                                         4.30486    0.07939
 #> .is_female_x_male_female                                5.50400    0.08908
-#> .is_female_x_male_male                                  4.51761    0.08617
+#> .is_female_x_male_male                                  4.51762    0.08617
 #> .is_female_x_female:.provided_support_gmc_actor         1.19898    0.07655
 #> .is_female_x_female:.provided_support_gmc_partner       0.35449    0.07655
 #> .provided_support_gmc_actor:.is_male_x_male             0.79591    0.07608
