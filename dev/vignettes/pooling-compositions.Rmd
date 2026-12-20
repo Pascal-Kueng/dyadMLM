@@ -139,8 +139,8 @@ indicator is 1, and 0 otherwise. If we pool all compositions, the indicator is
 1 on every row, and we are back at the ordinary APIM with one intercept.
 
 Exchangeable compositions use the shared and difference blocks of
-@delrosarioPracticalGuideSpecifying2025. Joint multilevel APIMs of same- and
-different-gender couples are common
+@delrosarioPracticalGuideSpecifying2025. Some studies fit same- and
+different-gender couples in one multilevel APIM
 [@westGenderSexualOrientation2008; @spahrGossipCouples2025]. The models of
 @westGenderSexualOrientation2008 give all couples one exchangeable residual
 structure. @wickhamConflictStyleSameSex2016 gave each couple type its own
@@ -150,9 +150,11 @@ selected parameters equal across groups
 [@ledermannGroupCompositionMultimember2017; @Bolger2025Unified]. For complete
 cross-sectional Gaussian data, the full model below matches the outcome model
 of a three-group structural equation model with exchangeable same-gender
-groups. This vignette sets up similar flexibility in one multilevel model, in
-which effects or covariance blocks can be pooled across compositions and the
-constraints tested.
+groups. We know of no earlier multilevel APIM that gives distinguishable
+compositions a distinguishable residual covariance and exchangeable
+compositions an exchangeable one. This vignette shows how to fit such a model
+in R, pool effects or covariance blocks across compositions and test the
+constraints, and extend the model to diary data.
 
 ## Prepare the data
 
@@ -239,11 +241,68 @@ the same way.
 dyadMLM::recover_exchangeable_covariance(full_model)
 ```
 
-## Treat female-male dyads as exchangeable
+## Compare effects across compositions
 
-Women and men in female-male dyads now share one intercept, actor effect,
-partner effect and residual variance. The pooled indicator is the sum of the
-two role indicators.
+To find which fixed effects differ across compositions, test single contrasts
+in the full model with `marginaleffects::hypotheses()`. In the hypotheses,
+`conditional_` marks coefficients of the mean model. With the grand-mean
+centered predictors, an intercept is the expected closeness when both partners
+report the average support. A positive estimate means the left side is higher.
+Setting `re.form = NA` avoids a `marginaleffects` warning about random
+effects.
+
+```{r contrasts, eval = FALSE}
+# Female-female versus male-male intercept
+marginaleffects::hypotheses(
+  full_model,
+  hypothesis = "conditional_.is_female_x_female = conditional_.is_male_x_male",
+  re.form = NA
+)
+
+# Average of the female-male intercepts versus the male-male intercept
+marginaleffects::hypotheses(
+  full_model,
+  hypothesis = "(conditional_.is_female_x_male_female + conditional_.is_female_x_male_male) / 2 = conditional_.is_male_x_male",
+  re.form = NA
+)
+
+# Men in female-male dyads versus male-male dyads
+marginaleffects::hypotheses(
+  full_model,
+  hypothesis = "conditional_.is_female_x_male_male = conditional_.is_male_x_male",
+  re.form = NA
+)
+```
+
+These tests compare fixed effects only, so they cannot show differences in the
+covariance.
+
+## Pool parameters across compositions
+
+Instead of comparing individual coefficients with `hypotheses()`, we can also
+use model comparisons to test various combinations of pooled parameters. For
+instance, we can test whether treating the female-male composition as
+exchangeable significantly worsens the fit or not. We can also test whether
+pooling male-male and female-female dyads worsens the fit. If it does not,
+pooling can often make sense, as it can increase power and simplify the model.
+Of course, this does not establish that no differences exist, since other
+factors, such as the number of dyads in each composition, also play a role
+(see [Test the constraints](#test-the-constraints)).
+
+One can pool just the fixed effects (for example, when the effects are similar
+but the residual variances or partner correlations are not), just the residual
+covariance (when the variances and partner correlations are similar but the
+effects are not), or both. Pooling both simplifies the model the most, but also
+relies most on the pooled compositions or roles being alike. The examples below
+pool both. To pool only one part, use the pooled terms in that part only.
+
+### Treat female-male dyads as exchangeable
+
+So far, women and men in female-male dyads have their own intercept, actor
+effect, partner effect and residual variance. In this first example, we treat
+them as fully exchangeable, so they share all four. The pooled indicator is the
+sum of the two role indicators, and the difference block uses the female-male
+member contrast.
 
 ```{r fm-model, eval = has_glmmTMB}
 fm_exchangeable_model <- glmmTMB::glmmTMB(
@@ -283,18 +342,30 @@ fm_exchangeable_model <- glmmTMB::glmmTMB(
 dyadMLM::recover_exchangeable_covariance(fm_exchangeable_model)
 ```
 
-The female-male variance (1.19) is larger than either role's variance in the
-full model (0.89 and 0.83), and the partner correlation is close to zero
-(-0.04, against 0.30). Women score higher than men in
-these data. Once both roles share one intercept, that difference moves into
-the residuals and lowers the covariance.
+The pooled female-male variance (1.19) is larger than either role's variance in
+the full model, where female-male dyads are distinguishable (0.89 and 0.83).
+The partner correlation is close to zero (-0.04), whereas before it was 0.30.
+This is because in these data, women systematically score higher than men
+(intercepts of 5.50 and 4.52 in the full model). Once both roles share one
+intercept and the same effects, the model predicts women's closeness too low
+by 0.49 on average and men's too high by 0.49. These differences move into the
+residuals, which raises the variance. Because they go in opposite directions,
+they also lower the partner correlation. In this instance, a model comparison
+shows that this model fits worse than the full model (p < 0.001, see
+[Test the constraints](#test-the-constraints)). A
+[residual check](apim.html#checking-residuals-and-outcomes) by role,
+`check_dyad_residuals()` with `role = gender`, would show this issue visually:
+women's outcomes are higher than the model simulates, and men's are lower.
+However, for this example, we will keep simplifying the model in the next
+sections.
 
-## Pool the same-gender compositions
+### Pool the same-gender compositions
 
-Female-female and male-male dyads now share their intercept, effects and
-residual covariance. Female-male dyads stay exchangeable, as in the previous
-step. The shared block adds up the same-gender indicators, and the difference
-block their member contrasts.
+So far, female-female and male-male dyads have their own intercept, effects and
+residual covariance. In the next example, we pool them, so they share all of
+these. Female-male dyads stay exchangeable, as in the previous step. The shared
+block adds up the same-gender indicators, and the difference block their
+member contrasts.
 
 ```{r same-gender-model, eval = has_glmmTMB}
 same_gender_model <- glmmTMB::glmmTMB(
@@ -331,12 +402,15 @@ either composition before (0.91 and 0.85, and 0.28 and 0.34). At average
 support, predicted closeness is higher for female-female than for male-male
 dyads (5.43 against 4.30). With one shared intercept, that difference moves
 into the shared block, which raises both
-partners' variance and their covariance.
+partners' variance and their covariance. This model also fits worse than the
+previous one (p < 0.001).
 
-## Pool all compositions
+### Pool all compositions
 
-The pooled indicator now adds up all four indicators, and the difference block
-all three member contrasts. The shared indicator is 1 and the contrast is ±1
+So far, female-male and same-gender dyads have their own intercept, effects and
+residual covariance. In the last example, we pool all compositions. The pooled
+indicator now adds up all four indicators, and the difference block all three
+member contrasts. The shared indicator is 1 and the contrast is ±1
 on every row, so this is the ordinary exchangeable APIM. It is the same model
 as using `1` for the intercept and the shared block and writing the actor and
 partner predictors directly.
@@ -367,10 +441,11 @@ all_pooled_model <- glmmTMB::glmmTMB(
 dyadMLM::recover_exchangeable_covariance(all_pooled_model)
 ```
 
+This model again fits worse than the previous one (p < 0.001).
 `recover_exchangeable_covariance()` finds each pooled pair from the summed
 indicators and contrasts. The order of the terms in a sum does not matter.
 
-## Test the constraints
+### Test the constraints
 
 Each model restricts the one before it, so `compare_nested_models()` tests
 each step.
@@ -383,11 +458,9 @@ dyadMLM::compare_nested_models(same_gender_model, all_pooled_model)
 
 Each test covers all constraints of its step together: the means, the effects
 and the covariance. In these data, every step fits significantly worse
-(p < 0.001), so the compositions should keep their own parameters.
-
-The fixed and random parts can be pooled separately. To pool only the
-residual covariance, keep the separate fixed effects and use the summed
-indicators in the random part only, or the other way round.
+(p < 0.001). This does not mean that every pooled parameter differs. To narrow
+this down, test the fixed effects and the residual covariance separately. Use
+`hypotheses()` to compare individual fixed effects.
 
 A non-significant test does not show that pooling is harmless. When
 compositions differ greatly in size, a pooled covariance mostly reflects the
@@ -403,38 +476,6 @@ smaller composition, model comparison does not reliably detect the larger SDs
 With compositions of similar size, pooling hardly affects these intervals. If
 contrasts with a small composition matter for your question, keep its own
 covariance block, or fit both models and report the larger standard error.
-
-To find which fixed effects differ, test single contrasts in the full model
-with `marginaleffects::hypotheses()`. These tests compare fixed effects only,
-so they cannot show differences in the covariance. In the hypotheses,
-`conditional_` marks coefficients of the mean model. With the grand-mean
-centered predictors, an intercept is the expected closeness when both partners
-report the average support. A positive estimate means the left side is higher.
-Setting `re.form = NA` avoids a `marginaleffects` warning about random
-effects.
-
-```{r contrasts, eval = FALSE}
-# Female-female versus male-male intercept
-marginaleffects::hypotheses(
-  full_model,
-  hypothesis = "conditional_.is_female_x_female = conditional_.is_male_x_male",
-  re.form = NA
-)
-
-# Average of the female-male intercepts versus the male-male intercept
-marginaleffects::hypotheses(
-  full_model,
-  hypothesis = "(conditional_.is_female_x_male_female + conditional_.is_female_x_male_male) / 2 = conditional_.is_male_x_male",
-  re.form = NA
-)
-
-# Men in female-male dyads versus male-male dyads
-marginaleffects::hypotheses(
-  full_model,
-  hypothesis = "conditional_.is_female_x_male_male = conditional_.is_male_x_male",
-  re.form = NA
-)
-```
 
 ## Diary data
 
