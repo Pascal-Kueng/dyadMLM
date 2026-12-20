@@ -23,8 +23,11 @@
   `ar1(0 + .member_contrast_arbitrary:factor(day) | coupleID)`. Before,
   automatic matching missed them, and supplying them in `block_pairings` stopped
   with an error. A factor column, such as `day_f <- factor(day)`, already
-  worked. A factor level with a colon, such as `08:30`, in a random-effect
-  block now stops with an error.
+  worked.
+
+* `recover_exchangeable_covariance()` now stops with an error when a
+  random-effect block uses a factor with a colon in a level, such as `08:30`.
+  Such a level could split one coefficient name into several.
 
 # dyadMLM 0.3.1
 

@@ -2152,7 +2152,7 @@ test_that("factor levels with a colon in a block stop with an error", {
     keep_compositions = "female-female",
     seed = 123
   )
-  data$slot <- paste0("0", data$diaryday + 8, ":00")
+  data$slot <- sprintf("%02d:00", data$diaryday + 8)
   data$slot_f <- factor(data$slot)
   fit <- function(terms) {
     return(suppressWarnings(glmmTMB::glmmTMB(
@@ -2178,11 +2178,26 @@ test_that("factor levels with a colon in a block stop with an error", {
     )
   }
 
-  # A factor with such levels only in the fixed effects is fine.
+  # Also for a level that no row uses. glmmTMB keeps it with
+  # drop_unused_levels = FALSE.
+  frame <- data.frame(slot_f = factor("10:00", levels = c("07:30", "10:00")))
+  block <- list(term = "ar1(0 + slot_f | coupleID)")
+  expect_error(
+    validate_factor_levels_without_colons(frame, list(block)),
+    "`slot_f` has the level `07:30`",
+    fixed = TRUE
+  )
+
+  # A factor with such levels only in the fixed effects is fine, also when its
+  # name and a level spell a numeric term of a block, as x1:z does here.
+  data$x <- factor(rep_len(c("1:z", "2"), nrow(data)))
+  data$x1 <- stats::rnorm(nrow(data))
+  data$z <- stats::rnorm(nrow(data))
   model <- fit(c(
     "slot_f",
-    "us(1 | coupleID)",
-    "us(0 + .member_contrast_arbitrary | coupleID)"
+    "x",
+    "diag(0 + x1:z | coupleID)",
+    "diag(0 + .member_contrast_arbitrary:x1:z | coupleID)"
   ))
   expect_no_error(suppressWarnings(recover_exchangeable_covariance(model)))
 })

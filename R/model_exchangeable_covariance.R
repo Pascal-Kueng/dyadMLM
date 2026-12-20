@@ -606,30 +606,42 @@ format_exchangeable_block_inventory <- function(blocks) {
 
 # Matching splits coefficient names at colons to find interactions, so a factor
 # level with a colon, such as 08:30, would split one name into several parts.
-# Stop when a factor or text column with such a level appears in a block.
+# Stop when a block uses a factor or text column with such a level.
 validate_factor_levels_without_colons <- function(model_frame, blocks) {
-  coefficients <- character()
   for (block in blocks) {
-    coefficients <- c(coefficients, block$coefficients)
-  }
-
-  for (column in names(model_frame)) {
-    values <- model_frame[[column]]
-    if (!is.factor(values) && !is.character(values)) {
+    # 1. Find the variables of the block's terms, such as day_f or
+    # factor(day), from the text before the bar.
+    bar_term <- sub("^[[:alnum:]_.]*\\(", "", block$term)
+    bar_term <- sub("\\)[[:space:]]*$", "", bar_term)
+    lhs <- strsplit(bar_term, "|", fixed = TRUE)[[1L]][[1L]]
+    lhs_terms <- tryCatch(
+      stats::terms(stats::as.formula(paste("~", lhs))),
+      error = function(e) return(NULL)
+    )
+    if (is.null(lhs_terms)) {
       next
     }
-    levels_with_colon <- grep(
-      ":",
-      unique(as.character(values)),
-      fixed = TRUE,
-      value = TRUE
-    )
-    for (level in levels_with_colon) {
-      if (any(grepl(paste0(column, level), coefficients, fixed = TRUE))) {
+    variables <- as.list(attr(lhs_terms, "variables"))[-1L]
+
+    # 2. Stop for a factor or text variable with a colon in a level.
+    for (variable in variables) {
+      column <- deparse1(variable)
+      values <- model_frame[[column]]
+      if (is.factor(values)) {
+        column_levels <- levels(values)
+      } else if (is.character(values)) {
+        column_levels <- unique(values)
+      } else {
+        next
+      }
+      has_colon <- grepl(":", column_levels, fixed = TRUE)
+      levels_with_colon <- column_levels[has_colon]
+      if (length(levels_with_colon) > 0L) {
         stop(
           "Factor levels in random-effect blocks must not contain a colon. `",
-          column, "` has the level `", level, "`. Replace the colons in its ",
-          "levels, for example with `-`, and refit the model.",
+          column, "` has the level `", levels_with_colon[[1L]], "`. ",
+          "Replace the colons in its levels, for example with `-`, and refit ",
+          "the model.",
           call. = FALSE
         )
       }
