@@ -333,6 +333,8 @@ receives its own difference contrast, such as
 compositions.
 
 We can use this data to model these dyad types as separate or in the same model.
+The [Pooling Dyad Compositions vignette](pooling-compositions.html) shows how
+to fit them in one model and pool them step by step.
 
 ### Keeping only selected dyad compositions (filtering)
 

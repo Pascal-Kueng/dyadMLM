@@ -1,7 +1,7 @@
 ---
 title: "Pooling Dyad Compositions"
 author: "Pascal Küng"
-bibliography: ../../vignettes/references.bib
+bibliography: references.bib
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Pooling Dyad Compositions}
@@ -750,8 +750,6 @@ ild_ar_shared_model <- update(
   . ~ . + ar1(0 + I(.is_female_x_male_female + .is_female_x_male_male):
                 factor(diaryday) | coupleID)
 )
-
-dyadMLM::compare_nested_models(ild_ar_shared_model, ild_ar_roles_model)
 ```
 
 To let them move apart instead (a negative correlation between the members'
@@ -762,11 +760,8 @@ a warning. A sign of this is a log-likelihood lower than that of a smaller
 model nested in it.
 
 Here, the shared process has an SD of about zero, because the data were
-simulated without a couple process. glmmTMB then reports a convergence problem,
-and `compare_nested_models()` stops with an error. In such a case, keep the
-previous model. Even when the comparison runs, do not rely on its p-value.
-With a shared SD of zero, the persistence of the shared process cannot be
-estimated, so the usual chi-squared test does not apply.
+simulated without a couple process, and glmmTMB reports a convergence problem.
+In such a case, keep the previous model.
 
 #### Model carryover in the mean
 

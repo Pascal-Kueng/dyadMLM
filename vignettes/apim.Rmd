@@ -54,7 +54,9 @@ For the broader package workflow and an overview of the available
 model-specific vignettes, including the
 [Dyad-Individual Model](dim.html) and
 [Dyadic Score Model](dsm.html), see the
-[online package overview](https://pascal-kueng.github.io/dyadMLM/).
+[online package overview](https://pascal-kueng.github.io/dyadMLM/). To fit
+distinguishable and exchangeable compositions in one APIM and pool them, see
+the [Pooling Dyad Compositions vignette](pooling-compositions.html).
 
 A vignette with non-Gaussian APIM examples is planned.
 

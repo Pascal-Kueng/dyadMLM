@@ -20,7 +20,7 @@ Design notes, drafts and helpers for developing dyadMLM. This folder is not part
 
 ## Drafts and helpers
 
-- [vignettes/](vignettes/): unpublished drafts for the generalized APIM, multiple dyad compositions (`pooling-compositions.Rmd`), a recovery study for mixed-composition APIMs (`articles/mixed-apim-recovery.Rmd`), and the Common Fate Model.
+- [vignettes/](vignettes/): unpublished drafts for the generalized APIM, a recovery study for mixed-composition APIMs (`articles/mixed-apim-recovery.Rmd`), and the Common Fate Model.
 - [workshop/](workshop/): workshop slides, exercises and data. The pkgdown workflow renders the slides for the website's workshop page and packs them with the exercises and data into a ZIP, so changes here go live.
 - [debug-data-preparation.R](debug-data-preparation.R): scratch helpers to step through the internals of `prepare_dyad_data()`.
 
