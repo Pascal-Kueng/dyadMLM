@@ -660,6 +660,10 @@ processes in the residuals, with `ar1()`, or `ou()` for unequally spaced
 occasions. In either case, the effects or processes can be specified per
 composition or pooled as needed.
 
+The AR processes are added to the same-day model, and its same-day blocks need
+to stay. With `dispformula = ~ 0`, they hold the day-specific part of the
+residual, while the AR processes hold the part that carries over across days.
+
 For the full model, give each exchangeable composition an autoregressive
 dyad-mean process and an autoregressive dyad-difference process. The mean
 process carries the members' joint persistence, and the difference process
@@ -673,9 +677,11 @@ Unfortunately, glmmTMB has no full VAR(1) for distinguishable dyads'
 residuals. Instead, there are several options to get something similar, each
 with its own drawbacks.
 
+#### Share one VAR(1) across roles
+
 One option is to use an exchangeable VAR(1) structure, as for the same-gender
-dyads. The roles then share the same AR variance, persistence and carryover.
-For female-male dyads, the mean process uses the sum of the role indicators,
+dyads. The roles then share the same AR variance, persistence and carryover,
+while the same-day block stays distinguishable. For female-male dyads, the mean process uses the sum of the role indicators,
 and the difference process uses the female-male member contrast. The model
 below uses this structure for every composition:
 
@@ -696,19 +702,15 @@ ild_ar_model <- update(
     ar1(0 + .member_contrast_female_x_male_arbitrary:factor(diaryday) |
           coupleID)
 )
-
-dyadMLM::compare_nested_models(ild_ar_model, ild_same_day_model)
 ```
 
-The AR processes improve the fit (p < 0.001). Interpret this p-value with
-caution, because the test sets AR variances to zero. The same-day blocks keep
-their role-specific variances and their own partner correlations.
+#### Give each role its own AR(1) process
 
-Alternatively, give each female-male role its own AR(1) process. The roles
-then keep their own AR variance and persistence, but their persistent parts
-are unrelated, so there is no carryover between members. Both models have four
-AR parameters for the female-male dyads and are not nested, so compare their
-log-likelihoods directly:
+Alternatively, we can give each female-male role its own independent AR(1)
+process. Both roles then get their own AR variance and persistence, but there
+is no carryover between members. Both models have four AR parameters for the
+female-male dyads and are not nested, so compare their log-likelihoods
+directly:
 
 ```{r ild-ar-roles, eval = has_glmmTMB}
 ild_ar_roles_model <- update(
@@ -731,12 +733,13 @@ ild_ar_roles_model <- update(
 sapply(list(exchangeable = ild_ar_model, roles = ild_ar_roles_model), logLik)
 ```
 
-Here, the two fit about equally well. The data were simulated with the same AR
-variance and similar persistence for women and men.
+Here, the two fit about equally well.
+
+#### Add a shared couple process
 
 To let the members' persistent parts move together, add a shared process for
-the couple to the role processes. Any carryover between members is then the
-same in both directions:
+the couple to the role processes. The lagged association from women to men
+then equals that from men to women:
 
 ```{r ild-ar-shared, eval = FALSE}
 ild_ar_shared_model <- update(
@@ -748,53 +751,46 @@ ild_ar_shared_model <- update(
 dyadMLM::compare_nested_models(ild_ar_shared_model, ild_ar_roles_model)
 ```
 
-To let them move apart instead, use `.member_contrast_female_x_male_arbitrary`
-in place of the sum. Do not add both couple processes. Shared plus contrast
-has the same pattern as female plus male. If all four correlations are equal,
-their variances cannot be told apart. If the correlations are close, variance
-can move between the processes, and glmmTMB may still converge without a
-warning. If a model's log-likelihood is lower than that of a smaller model
-nested in it, the fit has failed.
+To let them move apart instead (a negative correlation between the members'
+persistent parts), use `.member_contrast_female_x_male_arbitrary` in place of
+the sum. Do not add both couple processes. Together with the role processes,
+they are hard to tell apart, and glmmTMB may then give wrong estimates without
+a warning. A sign of this is a log-likelihood lower than that of a smaller
+model nested in it.
 
-The data were simulated with one AR process per person and none for the
-couple. Accordingly, the SD of the shared process is estimated at about zero
-here, glmmTMB warns about a non-positive-definite Hessian, and
-`compare_nested_models()` stops with an error. In such a case, drop the
-process.
+Here, glmmTMB reports a convergence problem for this model, because the data
+were simulated without a couple process. In such a case, keep the previous
+model.
+
+#### Model carryover in the mean
 
 A last option is to model carryover in the mean with lagged outcomes. This is
-then a full VAR(1) in the mean. Carryover can differ by direction, but this
-model answers a different question and can be biased in short panels (see
+then a full distinguishable VAR(1) in the mean. However, the model answers a
+different question and can be biased in short panels (see
 [the APIM vignette](apim.html#dynamic-models)).
 
-`factor(diaryday)` works here because every day appears in the data. With real
-data, use a time factor column with every scheduled day as a level, and set
-`drop_unused_levels = FALSE` in `glmmTMBControl()`, so that a day missing for
-everyone still counts as a gap.
+#### Handle missing days and unequal spacing
+
+If a day is missing for everyone, `ar1()` treats the days around it as one
+step apart. To keep the gap, use a time factor column with every scheduled day
+as a level, and set `drop_unused_levels = FALSE` in `glmmTMBControl()`.
 
 With unequally spaced occasions, replace each `ar1()` term with `ou()` and a
 time column made with `glmmTMB::numFactor()`, such as
 `ou(0 + .is_female_x_male_female:elapsed_time | coupleID)` (see
-[the APIM vignette](apim.html#unequal-spacing-ou)). `ou()` correlations cannot
-be negative. A difference process with `ou()` therefore cannot show a
+[the APIM vignette](apim.html#unequal-spacing-ou)). Note one important caveat:
+`ou()` correlations cannot be negative. A difference process with `ou()` therefore cannot show a
 carryover between members larger than the own carryover.
 
 ## Summary
 
-Composition indicators split one model into one APIM per composition, each
-with its own effects and residual covariance. Summed indicators in `I()` pool
-selected compositions in the fixed part, the random part or both, and the same
-indicators work for same-day blocks and AR(1) processes in diary data.
-`compare_nested_models()` tests each nested pooling step,
-`marginaleffects::hypotheses()` compares single fixed effects, and
-`recover_exchangeable_covariance()` puts the shared and difference blocks back
-on the member scale.
-
-It is often useful to begin with separate composition-specific models or
-simpler covariance structures. Combine them when an equality constraint or a
-comparison of effects across compositions is part of the research question, and
-add further random effects only when the data support the additional
-complexity.
+Modelling multiple exchangeable and/or distinguishable dyad compositions in the
+same model allows the comparison of effects between them. Each composition can
+keep its own parameters, or compositions can be pooled as needed. These
+constraints can be tested with model comparisons (`compare_nested_models()`)
+and checked visually with `check_partner_dependence()` and
+`check_dyad_residuals()`.
+This way, differences between compositions can be tested instead of assumed.
 
 ## References
 
