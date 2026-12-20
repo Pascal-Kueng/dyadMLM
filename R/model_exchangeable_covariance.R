@@ -1666,9 +1666,9 @@ match_exchangeable_residual_blocks <- function(
       # compositions.
       stop(
         "No shared block matches difference block `", difference_block$term,
-        "`. To pair blocks with other indicators or other terms, or to leave ",
-        "out the shared block, use `block_pairings`. The blocks must have the ",
-        "same group. Automatic matching looks for a block with the group `",
+        "`. To pair blocks with other indicators or other terms, or if no ",
+        "shared block was fitted, use `block_pairings`. The blocks must have ",
+        "the same group. Automatic matching looks for a block with the group `",
         difference_block$group, "` and the same terms, marked by ",
         tried_text, ".",
         inventory,
@@ -1680,7 +1680,10 @@ match_exchangeable_residual_blocks <- function(
       # is a block without one.
       indicator_text <- ""
       if (!identical(selected_shared_indicator, "1")) {
-        indicator_text <- ", and set `shared_indicator` to the indicator it uses"
+        indicator_text <- paste0(
+          ", and set `shared_indicator` to ",
+          "the indicator it uses"
+        )
       }
       stop(
         "Shared blocks ",
@@ -1981,8 +1984,8 @@ normalize_supplied_exchangeable_pairs <- function(block_pairings) {
           pair_field_reference(pair_label, field), " is `", indicator, "`. ",
           "Write one column by its name, or a sum as `I(a + b)`: different ",
           "columns whose names need no backticks, with single spaces around ",
-          "`+` and no inner parentheses. If the fitted block has such a term, ",
-          "correct it and refit the model.",
+          "`+` and no inner parentheses. If the fitted block uses an unsupported ",
+          "indicator such as `I(a)`, correct it and refit the model.",
           call. = FALSE
         )
       }

@@ -2178,7 +2178,8 @@ test_that("factor levels with a colon in a block stop with an error", {
     ))
     expect_error(
       recover_exchangeable_covariance(model),
-      paste0("`", day, "` has the level `08:00`"),
+      paste0("`", day, "` has the level `08:00`. Replace the colons in its ",
+        "levels, for example with `_`, and refit the model."),
       fixed = TRUE
     )
   }

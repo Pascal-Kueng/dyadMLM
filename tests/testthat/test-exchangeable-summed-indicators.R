@@ -933,7 +933,10 @@ test_that("matching errors name the failing term and the fix", {
         difference_indicator = contrast
       )
     ),
-    "Can't match `z`, `w` in difference block",
+    paste0("`z`, `w` in difference block `time:", contrast, " + I(", contrast,
+      " * x) + z + w` with the difference indicator `", contrast, "`. Check ",
+      "`difference_indicator`. For example, use `0 + indicator` for the ",
+      "intercept and `indicator:term` for slopes."),
     fixed = TRUE
   )
 
@@ -980,7 +983,10 @@ test_that("matching errors name the failing term and the fix", {
       summed_test_block("(Intercept)"),
       summed_test_block(contrast, group = "coupleID:day")
     )),
-    "looks for a block with the group `coupleID:day` and the same terms",
+    paste0("To pair blocks with other indicators or other terms, or if no ",
+      "shared block was fitted, use `block_pairings`. The blocks must have ",
+      "the same group. Automatic matching looks for a block with the group ",
+      "`coupleID:day` and the same terms"),
     fixed = TRUE
   )
 
@@ -997,7 +1003,8 @@ test_that("matching errors name the failing term and the fix", {
     paste0("`block_pairings$difference_indicator` is `I(a+b)`. Write one ",
       "column by its name, or a sum as `I(a + b)`: different columns whose ",
       "names need no backticks, with single spaces around `+` and no inner ",
-      "parentheses."),
+      "parentheses. If the fitted block uses an unsupported indicator such as ",
+      "`I(a)`, correct it and refit the model."),
     fixed = TRUE
   )
 })
