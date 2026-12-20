@@ -23,7 +23,8 @@
   `ar1(0 + .member_contrast_arbitrary:factor(day) | coupleID)`. Before,
   automatic matching missed them, and supplying them in `block_pairings` stopped
   with an error. A factor column, such as `day_f <- factor(day)`, already
-  worked.
+  worked. A factor level with a colon, such as `08:30`, in a random-effect
+  block now stops with an error.
 
 # dyadMLM 0.3.1
 

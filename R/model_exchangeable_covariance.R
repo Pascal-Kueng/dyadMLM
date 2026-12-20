@@ -272,6 +272,7 @@ recover_exchangeable_covariance <- function(
   for (i in seq_along(model_frame)) {
     names(model_frame)[[i]] <- sort_indicator_sum(names(model_frame)[[i]])
   }
+  validate_factor_levels_without_colons(model_frame, extracted$blocks)
 
   # 3. Match each shared block to its member-difference block.
   if (is.null(block_pairings)) {
@@ -603,6 +604,40 @@ format_exchangeable_block_inventory <- function(blocks) {
   ))
 }
 
+# Matching splits coefficient names at colons to find interactions, so a factor
+# level with a colon, such as 08:30, would split one name into several parts.
+# Stop when a factor or text column with such a level appears in a block.
+validate_factor_levels_without_colons <- function(model_frame, blocks) {
+  coefficients <- character()
+  for (block in blocks) {
+    coefficients <- c(coefficients, block$coefficients)
+  }
+
+  for (column in names(model_frame)) {
+    values <- model_frame[[column]]
+    if (!is.factor(values) && !is.character(values)) {
+      next
+    }
+    levels_with_colon <- grep(
+      ":",
+      unique(as.character(values)),
+      fixed = TRUE,
+      value = TRUE
+    )
+    for (level in levels_with_colon) {
+      if (any(grepl(paste0(column, level), coefficients, fixed = TRUE))) {
+        stop(
+          "Factor levels in random-effect blocks must not contain a colon. `",
+          column, "` has the level `", level, "`. Replace the colons in its ",
+          "levels, for example with `-`, and refit the model.",
+          call. = FALSE
+        )
+      }
+    }
+  }
+  return(invisible(model_frame))
+}
+
 # Parse a coefficient name without evaluating it. A factor written in the
 # formula gives names such as factor(day)0, with the level after the term,
 # which R cannot parse. Backticks make such a part one name. NULL when the name
@@ -619,8 +654,8 @@ parse_coefficient_name <- function(coefficient) {
 
   # 2. Split the name at each single colon and put backticks around each part
   # that does not parse, so .member_contrast_arbitrary:factor(day)0 keeps its
-  # two parts. A double colon, as in splines::ns(x, 2)1, does not split. A colon
-  # in a factor level splits the name, as it does for a factor column.
+  # two parts. A double colon, as in splines::ns(x, 2)1, does not split. Factor
+  # levels with a colon are stopped by validate_factor_levels_without_colons().
   parts <- strsplit(coefficient, "(?<!:):(?!:)", perl = TRUE)[[1L]]
   for (i in seq_along(parts)) {
     parsed_part <- tryCatch(

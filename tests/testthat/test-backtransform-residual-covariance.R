@@ -2141,6 +2141,52 @@ test_that("composition AR(1) terms with factor() in the formula are paired", {
   expect_equal(supplied_result, inline_result)
 })
 
+test_that("factor levels with a colon in a block stop with an error", {
+  skip_if_not_installed("glmmTMB")
+  data <- prepare_dyad_data(
+    dyads_ild[dyads_ild$diaryday < 4, ],
+    dyad = coupleID,
+    member = personID,
+    role = gender,
+    time = diaryday,
+    keep_compositions = "female-female",
+    seed = 123
+  )
+  data$slot <- paste0("0", data$diaryday + 8, ":00")
+  data$slot_f <- factor(data$slot)
+  fit <- function(terms) {
+    return(suppressWarnings(glmmTMB::glmmTMB(
+      stats::reformulate(terms, response = "closeness"),
+      dispformula = ~0,
+      control = glmmTMB::glmmTMBControl(
+        zerodisp_val = log(0.001 * stats::sd(data$closeness))
+      ),
+      data = data
+    )))
+  }
+
+  # A factor column and a factor written in the formula.
+  for (day in c("slot_f", "factor(slot)")) {
+    model <- fit(c(
+      paste0("ar1(0 + ", day, " | coupleID)"),
+      paste0("ar1(0 + .member_contrast_arbitrary:", day, " | coupleID)")
+    ))
+    expect_error(
+      recover_exchangeable_covariance(model),
+      paste0("`", day, "` has the level `08:00`"),
+      fixed = TRUE
+    )
+  }
+
+  # A factor with such levels only in the fixed effects is fine.
+  model <- fit(c(
+    "slot_f",
+    "us(1 | coupleID)",
+    "us(0 + .member_contrast_arbitrary | coupleID)"
+  ))
+  expect_no_error(suppressWarnings(recover_exchangeable_covariance(model)))
+})
+
 test_that("the public function returns fitted link-scale covariance for Poisson models", {
   skip_if_not_installed("glmmTMB")
 
