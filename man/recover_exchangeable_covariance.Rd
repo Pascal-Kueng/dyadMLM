@@ -50,7 +50,10 @@ matched block pairing. Each element contains \code{shared_term} and
 \code{difference_term} (each a fitted term string or \code{NULL}), plus the member-level
 variance-covariance matrix in \code{varcov} and its standard-deviation/correlation
 representation in \code{sdcor}, with standard deviations on the diagonal and
-correlations off the diagonal. Covariance dimension labels \code{member_1} and
+correlations off the diagonal. \code{shared_only_terms} and
+\code{difference_only_terms} name the terms fitted in only one of the two
+blocks. They are empty when the blocks have the same terms or one block
+is \code{NULL}. Covariance dimension labels \code{member_1} and
 \code{member_2} denote arbitrary exchangeable positions, not substantive roles
 or encodings. Caller-supplied outer names are preserved; unnamed pairings
 receive stable names \code{pair_1}, \code{pair_2}, and so on in resolved order.

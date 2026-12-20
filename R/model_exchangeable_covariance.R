@@ -191,7 +191,10 @@
 #'   `difference_term` (each a fitted term string or `NULL`), plus the member-level
 #'   variance-covariance matrix in `varcov` and its standard-deviation/correlation
 #'   representation in `sdcor`, with standard deviations on the diagonal and
-#'   correlations off the diagonal. Covariance dimension labels `member_1` and
+#'   correlations off the diagonal. `shared_only_terms` and
+#'   `difference_only_terms` name the terms fitted in only one of the two
+#'   blocks. They are empty when the blocks have the same terms or one block
+#'   is `NULL`. Covariance dimension labels `member_1` and
 #'   `member_2` denote arbitrary exchangeable positions, not substantive roles
 #'   or encodings. Caller-supplied outer names are preserved; unnamed pairings
 #'   receive stable names `pair_1`, `pair_2`, and so on in resolved order.
@@ -376,7 +379,9 @@ recover_exchangeable_covariance <- function(
       shared_term = shared_term,
       difference_term = difference_term,
       varcov = varcov,
-      sdcor = sdcor
+      sdcor = sdcor,
+      shared_only_terms = pair$shared_only_terms,
+      difference_only_terms = pair$difference_only_terms
     )
   }
 
@@ -541,6 +546,24 @@ print.exchangeable_covariance <- function(
     difference_term <- x[[i]]$difference_term
     cat("Shared:     ", if (is.null(shared_term)) "<omitted>" else shared_term, "\n", sep = "")
     cat("Difference: ", if (is.null(difference_term)) "<omitted>" else difference_term, "\n", sep = "")
+    shared_only_terms <- x[[i]]$shared_only_terms
+    difference_only_terms <- x[[i]]$difference_only_terms
+    if (length(shared_only_terms) > 0L) {
+      cat(
+        "Only in the shared block: ",
+        paste0("`", shared_only_terms, "`", collapse = ", "),
+        " (the same for both members)\n",
+        sep = ""
+      )
+    }
+    if (length(difference_only_terms) > 0L) {
+      cat(
+        "Only in the difference block: ",
+        paste0("`", difference_only_terms, "`", collapse = ", "),
+        " (opposite for the two members)\n",
+        sep = ""
+      )
+    }
 
     # Print each complete coefficient name once, on the left. Numbering the
     # rows and using the same numbers as column labels keeps wide symmetric
@@ -1456,6 +1479,16 @@ build_exchangeable_pair <- function(
   # that must later be supplied as structural zeros for one component.
   underlying_terms <- unique(c(shared_terms, difference_terms))
 
+  # 5. Find the terms fitted in only one of two fitted blocks. They are
+  # treated as left out of the other block. A whole block left out (`NULL`)
+  # has no such terms.
+  shared_only_terms <- character()
+  difference_only_terms <- character()
+  if (has_shared_block && has_difference_block) {
+    shared_only_terms <- setdiff(shared_terms, difference_terms)
+    difference_only_terms <- setdiff(difference_terms, shared_terms)
+  }
+
   return(list(
     shared_block_index = shared_block_index,
     difference_block_index = difference_block_index,
@@ -1463,20 +1496,18 @@ build_exchangeable_pair <- function(
     shared_indicator = shared_indicator,
     underlying_terms = underlying_terms,
     shared_term_indices = match(underlying_terms, shared_terms),
-    difference_term_indices = match(underlying_terms, difference_terms)
+    difference_term_indices = match(underlying_terms, difference_terms),
+    shared_only_terms = shared_only_terms,
+    difference_only_terms = difference_only_terms
   ))
 }
 
 # Describe the terms that are in only one of the two fitted blocks of a pair,
-# or return NULL. Such terms are treated as left out of the other block. The
-# block terms come last, because R cuts long warnings and pooled blocks can be
-# long. `advice` goes before them.
+# or return NULL. The block terms come last, because R cuts long warnings and
+# pooled blocks can be long. `advice` goes before them.
 describe_one_sided_terms <- function(blocks, pair, advice = NULL) {
-  if (is.na(pair$shared_block_index) || is.na(pair$difference_block_index)) {
-    return(NULL)
-  }
-  shared_only <- pair$underlying_terms[is.na(pair$difference_term_indices)]
-  difference_only <- pair$underlying_terms[is.na(pair$shared_term_indices)]
+  shared_only <- pair$shared_only_terms
+  difference_only <- pair$difference_only_terms
   if (length(shared_only) == 0L && length(difference_only) == 0L) {
     return(NULL)
   }

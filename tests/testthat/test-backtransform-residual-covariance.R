@@ -657,6 +657,8 @@ test_that("supplied exact pairs align partial and custom-named blocks", {
     pair$underlying_terms,
     c("time", "(Intercept)", "support", "stress")
   )
+  expect_identical(pair$shared_only_terms, "time")
+  expect_identical(pair$difference_only_terms, "stress")
   expect_equal(pair$shared_term_indices, c(1L, 2L, 3L, NA_integer_))
   expect_equal(
     pair$difference_term_indices,
@@ -1855,7 +1857,14 @@ test_that("the public function returns member-level glmmTMB matrices", {
   expect_length(result, 1L)
   expect_named(
     result[[1L]],
-    c("shared_term", "difference_term", "varcov", "sdcor")
+    c(
+      "shared_term",
+      "difference_term",
+      "varcov",
+      "sdcor",
+      "shared_only_terms",
+      "difference_only_terms"
+    )
   )
   expect_true(is.matrix(result[[1L]]$varcov))
   expect_true(is.matrix(result[[1L]]$sdcor))
@@ -2494,6 +2503,9 @@ test_that("the public function can retain brms draws and labels omitted blocks",
   expect_named(result, c("shared_only", "difference_only"))
   expect_null(result[[1L]]$difference_term)
   expect_null(result[[2L]]$shared_term)
+  # A whole block left out has no terms fitted in only one block.
+  expect_identical(result[[1L]]$shared_only_terms, character())
+  expect_identical(result[[2L]]$difference_only_terms, character())
 })
 
 test_that("brms results return point-estimate matrices by default", {
@@ -2642,6 +2654,21 @@ test_that("exchangeable covariance results print structured pairings", {
   )))
   expect_equal(sum(multiple_printed == "Pair `dyad`"), 1L)
   expect_equal(sum(multiple_printed == "Pair `family`"), 1L)
+  expect_false(any(grepl("Only in the", multiple_printed, fixed = TRUE)))
+
+  # Each block gets one line for the terms fitted only there.
+  one_sided <- result
+  one_sided$dyad$shared_only_terms <- c("time", "support")
+  one_sided$dyad$difference_only_terms <- "stress"
+  one_sided_printed <- capture.output(print(one_sided, "varcov"))
+  expect_true(any(
+    one_sided_printed ==
+      "Only in the shared block: `time`, `support` (the same for both members)"
+  ))
+  expect_true(any(
+    one_sided_printed ==
+      "Only in the difference block: `stress` (opposite for the two members)"
+  ))
 })
 
 test_that("printing brms results does not dump posterior draw arrays", {

@@ -989,28 +989,17 @@ dyadMLM::compare_nested_models(
 ```
 
 Without the member-contrast slope, the two members have identical actor random
-slopes at the stable dyad level. We tell the back-transformation which fitted
-blocks represent this constraint.
-
-Without `block_pairings`, `dyadMLM::recover_exchangeable_covariance()` would
-pair the same blocks, and the same-occasion blocks too, but warn that the actor
-slope is only in the shared block. Naming the dyad-level blocks in
-`block_pairings` confirms that we left it out on purpose and returns only that
-pair. We then get a message instead of a warning.
+slopes at the stable dyad level. Automatic matching still pairs the blocks: the
+same-occasion blocks in the first pair and the dyad-level blocks in the second.
+It warns that the actor slope is only in the shared block, and the printed pair
+notes it too. Here we left it out on purpose, so the warning is expected. To
+confirm the omission and get a message instead, name the blocks in
+`block_pairings` (see `?recover_exchangeable_covariance`). List every pair you
+want returned there, because pairs you don't name are left out.
 
 ```{r backtransform-ild-no-contrast-slope, eval = has_glmmTMB}
 no_contrast_slope_covariance <- dyadMLM::recover_exchangeable_covariance(
-  ild_apim_no_contrast_slope,
-  block_pairings = list(
-    dyad = list(
-      shared_block =
-        "us(1 + .provided_support_cwp_actor | coupleID)",
-      difference_block =
-        "us(0 + .member_contrast_arbitrary | coupleID)",
-      difference_indicator =
-        ".member_contrast_arbitrary"
-    )
-  )
+  ild_apim_no_contrast_slope
 )
 
 print(no_contrast_slope_covariance, representation = "sdcor")
@@ -1038,8 +1027,9 @@ dyadMLM::compare_nested_models(
 ```
 
 Here, both members have identical random intercepts and actor random slopes at
-the stable dyad level. Because the full member-contrast block is absent, we
-specify it as `NULL`:
+the stable dyad level. Because the full member-contrast block is absent,
+automatic matching would return only the same-occasion pair. To recover the
+dyad-level block, we name it and specify its difference block as `NULL`:
 
 ```{r backtransform-ild-no-contrast-block, eval = has_glmmTMB}
 no_contrast_block_covariance <- dyadMLM::recover_exchangeable_covariance(
