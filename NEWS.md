@@ -1,5 +1,9 @@
 # dyadMLM (development version)
 
+* New vignette `vignette("multiple-compositions")` shows how to fit
+  distinguishable and exchangeable dyad compositions in one APIM, compare their
+  effects, and pool them step by step, in cross-sectional and diary data.
+
 * `prepare_dyad_data()` now adds `.member_contrast_*` columns for
   distinguishable compositions by default
   (`include_arbitrary_member_contrast = TRUE`). The prepared data can then fit
