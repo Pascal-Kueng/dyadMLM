@@ -1050,3 +1050,59 @@ test_that("matching errors give the advice that fits the blocks", {
     fixed = TRUE
   )
 })
+
+test_that("a block without an indicator is tried before a role sum", {
+  # Main paired the ordinary block before role sums were supported.
+  role_sum <- "I(.is_female_x_male_female + .is_female_x_male_male)"
+  pairs <- match_exchangeable_residual_blocks(list(
+    summed_test_block("(Intercept)"),
+    summed_test_block(role_sum),
+    summed_test_block(".member_contrast_female_x_male_arbitrary")
+  ))
+  expect_equal(pairs[[1L]]$shared_block_index, 1L)
+})
+
+test_that("a coefficient name with a colon inside quotes is not read", {
+  # Split at their colons, these two names would have the same parts.
+  expect_error(
+    match_exchangeable_residual_blocks(list(
+      summed_test_block('factor(grepl("a:b:c:d", slot))TRUE'),
+      summed_test_block(
+        '.member_contrast_arbitrary:factor(grepl("a:c:b:d", slot))TRUE'
+      )
+    )),
+    "No supported `.member_contrast_arbitrary`",
+    fixed = TRUE
+  )
+})
+
+test_that("two columns that sort to the same sum must hold the same values", {
+  skip_if_not_installed("glmmTMB")
+  data <- prepare_dyad_data(
+    dyads_ild[dyads_ild$diaryday < 4, ],
+    dyad = coupleID,
+    member = personID,
+    role = gender,
+    time = diaryday,
+    keep_compositions = "female-female",
+    seed = 123
+  )
+  data$a <- data$.member_contrast_arbitrary
+  data$b <- data$.member_contrast_arbitrary
+  # A column whose name reads like the sum, but with other values.
+  data[["I(b + a)"]] <- data$.member_contrast_arbitrary
+  model <- suppressWarnings(glmmTMB::glmmTMB(
+    closeness ~ `I(b + a)` + (1 | coupleID) + (0 + I(a + b) | coupleID),
+    data = data
+  ))
+  expect_error(
+    recover_exchangeable_covariance(model, block_pairings = list(
+      shared_block = "(1 | coupleID)",
+      difference_block = "(0 + I(a + b) | coupleID)",
+      difference_indicator = "I(a + b)"
+    )),
+    paste0("The model-frame columns `I(b + a)` and `I(a + b)` hold different ",
+      "values, but matching reads them as the same sum."),
+    fixed = TRUE
+  )
+})

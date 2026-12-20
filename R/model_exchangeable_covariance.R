@@ -269,9 +269,26 @@ recover_exchangeable_covariance <- function(
     )
   }
   # Matching writes a sum in sorted order, so name the columns the same way.
+  # Two columns that then have the same name must hold the same values.
+  sorted_names <- character(length(model_frame))
   for (i in seq_along(model_frame)) {
-    names(model_frame)[[i]] <- sort_indicator_sum(names(model_frame)[[i]])
+    sorted_names[[i]] <- sort_indicator_sum(names(model_frame)[[i]])
   }
+  for (name in unique(sorted_names[duplicated(sorted_names)])) {
+    same_name <- which(sorted_names == name)
+    for (i in same_name[-1L]) {
+      if (!identical(model_frame[[same_name[[1L]]]], model_frame[[i]])) {
+        stop(
+          "The model-frame columns `", names(model_frame)[[same_name[[1L]]]],
+          "` and `", names(model_frame)[[i]], "` hold different values, but ",
+          "matching reads them as the same sum. Rename one of them and refit ",
+          "the model.",
+          call. = FALSE
+        )
+      }
+    }
+  }
+  names(model_frame) <- sorted_names
   validate_factor_levels_without_colons(model_frame, extracted$blocks)
 
   # 3. Match each shared block to its member-difference block.
@@ -688,6 +705,10 @@ parse_coefficient_name <- function(coefficient) {
   # that does not parse, so .member_contrast_arbitrary:factor(day)0 keeps its
   # two parts. A double colon, as in splines::ns(x, 2)1, does not split. Factor
   # levels with a colon are stopped by validate_factor_levels_without_colons().
+  # A colon inside quotes can't be told apart, so such a name is not read.
+  if (grepl("[\"']", coefficient)) {
+    return(NULL)
+  }
   parts <- strsplit(coefficient, "(?<!:):(?!:)", perl = TRUE)[[1L]]
   for (i in seq_along(parts)) {
     parsed_part <- tryCatch(
@@ -1600,8 +1621,11 @@ match_exchangeable_residual_blocks <- function(
       all(contrast_values %in% c(-1, 1))
     can_use_intercept_for_block <- can_use_intercept ||
       contrast_covers_every_row
+    # Try a block without an indicator right after the composition
+    # indicators, before any role sums, as before sums were supported. So a
+    # model that has both keeps its earlier pairing.
     if (can_use_intercept_for_block) {
-      shared_indicators <- c(shared_indicators, "1")
+      shared_indicators <- append(shared_indicators, "1", after = 1L)
     }
 
     # Try the shared indicators in order and keep the first one that has a
