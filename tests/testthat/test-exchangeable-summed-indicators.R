@@ -397,16 +397,14 @@ test_that("a supplied sum may be written in any order", {
 
 test_that("a sum is found inside other terms, and only a sum", {
   has_sum <- function(coefficient) {
-    return(
-      block_contains_indicator(summed_test_block(coefficient), "I(a + b)")
-    )
+    return(has_block_indicator(summed_test_block(coefficient), "I(a + b)"))
   }
   expect_true(has_sum("I(b + a):time"))
   expect_true(has_sum("I((b + a) * time)"))
   expect_false(has_sum("I(a - b)"))
   expect_false(has_sum("I(a + b + c)"))
   expect_false(has_sum("I((a + b) + c)"))
-  expect_true(block_contains_indicator(
+  expect_true(has_block_indicator(
     summed_test_block("I((a + b) + c)"),
     "I(a + b + c)"
   ))

@@ -647,7 +647,7 @@ parse_exchangeable_coefficient <- function(coefficient) {
 }
 
 # Check whether an indicator occurs anywhere in a random-effect block.
-block_contains_indicator <- function(block, indicator) {
+has_block_indicator <- function(block, indicator) {
   sum_columns <- sort(split_indicator_sum(indicator), method = "radix")
   is_sum <- length(sum_columns) > 1L
   for (coefficient in block$coefficients) {
@@ -1250,7 +1250,7 @@ build_exchangeable_pair <- function(
   shared_terms <- character()
   if (has_shared_block) {
     shared_block <- blocks[[shared_block_index]]
-    if (!is.null(idiff) && block_contains_indicator(shared_block, idiff)) {
+    if (!is.null(idiff) && has_block_indicator(shared_block, idiff)) {
       stop(
         "The selected shared block contains the difference indicator `", idiff,
         "`. Select the block that represents shared random effects instead.",
@@ -1278,7 +1278,7 @@ build_exchangeable_pair <- function(
     difference_block <- blocks[[difference_block_index]]
     if (
       !identical(shared_indicator, "1") &&
-        block_contains_indicator(difference_block, shared_indicator)
+        has_block_indicator(difference_block, shared_indicator)
     ) {
       stop(
         "The selected difference block contains the shared indicator `",
@@ -1897,7 +1897,7 @@ find_potential_exchangeable_blocks <- function(
     }
     if (
       !is.null(exclude_indicator) &&
-        block_contains_indicator(blocks[[i]], exclude_indicator)
+        has_block_indicator(blocks[[i]], exclude_indicator)
     ) {
       next
     }
@@ -1909,7 +1909,7 @@ find_potential_exchangeable_blocks <- function(
       # the declared indicator, require the user to select or revise it.
       if (
         !identical(indicator, "1") &&
-          block_contains_indicator(block, indicator)
+          has_block_indicator(block, indicator)
       ) {
         potential_block_indices <- c(potential_block_indices, i)
       }
