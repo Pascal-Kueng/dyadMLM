@@ -12,6 +12,7 @@ vignette: >
 ```{r, include = FALSE}
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 has_glmmTMB <- requireNamespace("glmmTMB", quietly = TRUE)
+has_marginaleffects <- requireNamespace("marginaleffects", quietly = TRUE)
 ```
 
 This vignette fits distinguishable and exchangeable dyads in one model and
@@ -251,7 +252,7 @@ report the average support. A positive estimate means the left side is higher.
 Setting `re.form = NA` avoids a `marginaleffects` warning about random
 effects.
 
-```{r contrasts, eval = FALSE}
+```{r contrasts, eval = has_glmmTMB && has_marginaleffects}
 # Female-female versus male-male intercept
 marginaleffects::hypotheses(
   full_model,
