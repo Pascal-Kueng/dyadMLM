@@ -50,7 +50,8 @@ In a dual-intercept model such as the distinguishable APIM, we remove that
 global column by writing `0 + ...`. We then add a column that is 1 for the
 first role and 0 for the other role, and vice versa. Used for the intercepts
 and in the interactions, these role indicators let us estimate two models in
-one.
+one. The excerpts below leave out partner effects and `dispformula = ~ 0`,
+which the full models further down include.
 
 ```{r distinguishable-alone, eval = FALSE}
 closeness ~ 0 + # No global intercept
@@ -289,9 +290,9 @@ marginaleffects::hypotheses(
 )
 ```
 
-The average in the last test weights both compositions equally, unlike a
-pooled model. These tests compare fixed effects only, so they cannot show differences in the
-covariance.
+The averages in the last test weight the two roles and the two same-gender
+compositions equally, unlike a pooled model. These tests compare fixed effects
+only, so they cannot show differences in the covariance.
 
 ## Pool parameters across compositions
 
@@ -379,7 +380,7 @@ shown here.
 
 ::: {.no-invert-dark-mode}
 
-```{r fm-dependence, dev.args = list(bg = "white"), eval = has_glmmTMB, dev = "png", fig.ext = "png", dpi = 96, fig.width = 10, fig.height = 6.5, out.width = "100%", fig.keep = 2, fig.alt = "Partner dependence checks for female-male dyads: histograms of simulated SDs for women and men, partner correlation, dyad-average SD, half-difference SD, and their correlation. The observed partner correlation lies above its simulated range and the half-difference SD below. Red lines mark observed values."}
+```{r fm-dependence, dev.args = list(bg = "white"), eval = has_glmmTMB, dev = "png", fig.ext = "png", dpi = 96, fig.width = 10, fig.height = 6.5, out.width = "100%", fig.keep = 2, fig.alt = "Partner dependence checks for female-male dyads: histograms of simulated SDs for women and men, partner correlation, dyad-average SD, half-difference SD, and their correlation. The observed partner correlation lies above its simulated 95% interval and the half-difference SD below. Red lines mark observed values."}
 fm_simulations <- dyadMLM::simulate_dyad_responses(
   fm_exchangeable_model, seed = 123
 )
@@ -394,9 +395,9 @@ dyadMLM::check_partner_dependence(
 
 :::
 
-The observed partner correlation lies above the range the model simulates, and
-differences between members vary less than simulated. So the model's partner
-correlation is too low. The residual check shows why:
+The observed partner correlation lies above the 95% interval of the simulated
+correlations, and differences between members vary less than simulated. So the
+model's partner correlation is too low. The residual check shows why:
 
 ::: {.no-invert-dark-mode}
 
@@ -583,7 +584,7 @@ ild_same_day_model <- glmmTMB::glmmTMB(
       .provided_support_cwp_actor + .provided_support_cwp_partner +
       .provided_support_cbp_actor + .provided_support_cbp_partner) +
 
-    # Stable covariance between dyads
+    # Stable dyad-level covariance
     us(0 + .is_female_x_female | coupleID) +
     us(0 + .member_contrast_female_x_female_arbitrary | coupleID) +
     us(0 + .is_male_x_male | coupleID) +
@@ -654,7 +655,8 @@ support.
 
 ### Persistence across days
 
-The generated indicators can be used for a VAR(1) in the mean (see
+The generated indicators can be used for a first-order vector autoregression
+(VAR(1)) in the mean (see
 [the APIM vignette](apim.html#dynamic-models)) and for latent autoregressive
 processes in the residuals, with `ar1()`, or `ou()` for unequally spaced
 occasions. In either case, the effects or processes can be specified per
@@ -681,9 +683,10 @@ with its own drawbacks.
 
 One option is to use an exchangeable VAR(1) structure, as for the same-gender
 dyads. The roles then share the same AR variance, persistence and carryover,
-while the same-day block stays distinguishable. For female-male dyads, the mean process uses the sum of the role indicators,
-and the difference process uses the female-male member contrast. The model
-below uses this structure for every composition:
+while the same-day block stays distinguishable. For female-male dyads, the
+mean process uses the sum of the role indicators, and the difference process
+uses the female-male member contrast. The model below uses this structure for
+every composition:
 
 ```{r ild-ar, eval = has_glmmTMB}
 ild_ar_model <- update(
@@ -738,7 +741,7 @@ Here, the two fit about equally well.
 #### Add a shared couple process
 
 To let the members' persistent parts move together, add a shared process for
-the couple to the role processes. The lagged association from women to men
+the couple to the role processes. The lagged covariance from women to men
 then equals that from men to women:
 
 ```{r ild-ar-shared, eval = FALSE}
@@ -758,9 +761,12 @@ they are hard to tell apart, and glmmTMB may then give wrong estimates without
 a warning. A sign of this is a log-likelihood lower than that of a smaller
 model nested in it.
 
-Here, glmmTMB reports a convergence problem for this model, because the data
-were simulated without a couple process. In such a case, keep the previous
-model.
+Here, the shared process has an SD of about zero, because the data were
+simulated without a couple process. glmmTMB then reports a convergence problem,
+and `compare_nested_models()` stops with an error. In such a case, keep the
+previous model. Even when the comparison runs, do not rely on its p-value.
+With a shared SD of zero, the persistence of the shared process cannot be
+estimated, so the usual chi-squared test does not apply.
 
 #### Model carryover in the mean
 
@@ -779,8 +785,9 @@ With unequally spaced occasions, replace each `ar1()` term with `ou()` and a
 time column made with `glmmTMB::numFactor()`, such as
 `ou(0 + .is_female_x_male_female:elapsed_time | coupleID)` (see
 [the APIM vignette](apim.html#unequal-spacing-ou)). Note one important caveat:
-`ou()` correlations cannot be negative. A difference process with `ou()` therefore cannot show a
-carryover between members larger than the own carryover.
+`ou()` correlations cannot be negative. A difference process with `ou()`
+therefore cannot show a carryover between members larger than the own
+carryover.
 
 ## Summary
 
