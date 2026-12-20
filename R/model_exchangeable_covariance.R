@@ -1347,6 +1347,24 @@ find_exchangeable_shared_candidates <- function(
   return(shared_candidate_indices)
 }
 
+# Find the model-frame columns that add up two compact composition indicators
+# and are 1 on every fitted row, such as I(.is_female + .is_male) in data with
+# one distinguishable composition. Unrelated sums of `.is_*` columns are not 1
+# on every row.
+find_compact_role_sums <- function(model_frame, indicator_prefix) {
+  role_sums <- character()
+  for (column in unique(names(model_frame))) {
+    columns <- split_indicator_sum(column)
+    is_role_sum <- length(columns) == 2L &&
+      all(startsWith(columns, indicator_prefix)) &&
+      all(model_frame[[column]] %in% 1)
+    if (is_role_sum) {
+      role_sums <- c(role_sums, column)
+    }
+  }
+  return(role_sums)
+}
+
 # Match every difference block (a block that uses a generated member contrast)
 # to exactly one shared block with the same group and underlying terms.
 match_exchangeable_residual_blocks <- function(
@@ -1375,8 +1393,9 @@ match_exchangeable_residual_blocks <- function(
       call. = FALSE
     )
   }
-  # An ordinary shared intercept is a safe fallback only when all difference
-  # blocks use the same indicator.
+  # An ordinary shared intercept is a safe fallback when all difference blocks
+  # use the same indicator. Step 3 also allows it for a contrast that covers
+  # every fitted row.
   can_use_intercept <- length(unique(
     difference_indicators[difference_block_indices]
   )) == 1L
@@ -1392,6 +1411,12 @@ match_exchangeable_residual_blocks <- function(
     column_specs$model_family == "composition" &
       column_specs$column_role == "composition_indicator"
   ]
+  short_composition_indicator_prefix <- sub(
+    "{role}",
+    "",
+    short_composition_indicator_pattern,
+    fixed = TRUE
+  )
   qualified_member_contrast_pattern <- column_specs$column_pattern[
     column_specs$model_family == "composition" &
       column_specs$column_role == "member_contrast"
@@ -1443,7 +1468,14 @@ match_exchangeable_residual_blocks <- function(
         qualified_composition_indicator_pattern
       )
     }
-    if (can_use_intercept) {
+    # A contrast that is -1 or +1 on every fitted row belongs to every dyad, so
+    # an ordinary intercept can be its shared block. A contrast for some
+    # compositions only is 0 on the other rows.
+    contrast_values <- model_frame[[idiff]]
+    contrast_covers_every_row <- is.numeric(contrast_values) &&
+      all(contrast_values %in% c(-1, 1))
+    can_use_intercept_here <- can_use_intercept || contrast_covers_every_row
+    if (can_use_intercept_here) {
       shared_indicators <- c(shared_indicators, "1")
     }
 
@@ -1460,6 +1492,39 @@ match_exchangeable_residual_blocks <- function(
       )
       if (length(shared_candidate_indices) > 0L) {
         break
+      }
+    }
+
+    # Data with one composition may instead add up its two compact role
+    # indicators, such as I(.is_female + .is_male). Such a sum is 1 on every
+    # row, so it is the intercept in another form. Search all such sums
+    # together, so that two matching blocks are ambiguous.
+    is_compact_contrast <- identical(idiff, short_member_contrast_name)
+    if (
+      length(shared_candidate_indices) == 0L &&
+        is_compact_contrast &&
+        can_use_intercept_here
+    ) {
+      role_sums <- find_compact_role_sums(
+        model_frame,
+        short_composition_indicator_prefix
+      )
+      shared_indicators <- c(shared_indicators, role_sums)
+      for (role_sum in role_sums) {
+        role_sum_indices <- find_exchangeable_shared_candidates(
+          blocks,
+          difference_block_index,
+          difference_terms,
+          role_sum,
+          shared_block_indices
+        )
+        if (length(role_sum_indices) > 0L) {
+          selected_shared_indicator <- role_sum
+          shared_candidate_indices <- c(
+            shared_candidate_indices,
+            role_sum_indices
+          )
+        }
       }
     }
 
@@ -1602,7 +1667,7 @@ canonicalize_exchangeable_block_term <- function(term) {
       coefficient_parts[[j]] <- if (is.null(part_expression)) {
         trimws(coefficient_parts[[j]])
       } else {
-        deparse1(part_expression)
+        sort_indicator_sum(deparse1(part_expression))
       }
     }
     coefficient_labels[[i]] <- paste(

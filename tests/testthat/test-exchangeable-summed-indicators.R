@@ -643,3 +643,199 @@ test_that("a slope on a reversed sum keeps its singular-fit warning", {
     fixed = TRUE
   )
 })
+
+test_that("a reversed sum in a supplied block matches the fitted block", {
+  shared_sum <- "I(.is_female_x_male_female + .is_female_x_male_male)"
+  reversed_sum <- "I(.is_female_x_male_male + .is_female_x_male_female)"
+  contrast <- ".member_contrast_female_x_male_arbitrary"
+  blocks <- list(
+    list(
+      group = "coupleID",
+      term = paste0("us(0 + ", shared_sum, " + ", shared_sum,
+                    ":time | coupleID)"),
+      coefficients = c(shared_sum, paste0(shared_sum, ":time"))
+    ),
+    list(
+      group = "coupleID",
+      term = paste0("us(0 + ", contrast, " + ", contrast, ":time | coupleID)"),
+      coefficients = c(contrast, paste0(contrast, ":time"))
+    )
+  )
+
+  pairs <- match_supplied_exchangeable_residual_blocks(blocks, list(
+    shared_block = paste0(
+      "us(0 + ", reversed_sum, " + time:", reversed_sum, " | coupleID)"
+    ),
+    shared_indicator = shared_sum,
+    difference_block = blocks[[2L]]$term,
+    difference_indicator = contrast
+  ))
+  expect_equal(pairs[[1L]]$shared_block_index, 1L)
+  expect_equal(pairs[[1L]]$underlying_terms, c("(Intercept)", "time"))
+})
+
+test_that("a reversed sum in a supplied block gives the fitted result", {
+  skip_if_not_installed("glmmTMB")
+  data <- summed_test_data()
+  model <- summed_test_fit(
+    "I(.is_female_x_male_female + .is_female_x_male_male)",
+    data
+  )
+  automatic_result <- recover_exchangeable_covariance(model)
+
+  supplied_result <- recover_exchangeable_covariance(
+    model,
+    block_pairings = list(
+      shared_block =
+        "us(0 + I(.is_female_x_male_male + .is_female_x_male_female) | coupleID)",
+      shared_indicator = "I(.is_female_x_male_female + .is_female_x_male_male)",
+      difference_block =
+        "us(0 + .member_contrast_female_x_male_arbitrary | coupleID)",
+      difference_indicator = ".member_contrast_female_x_male_arbitrary"
+    )
+  )
+  expect_equal(
+    supplied_result[[1L]]$varcov,
+    automatic_result$pair_3$varcov,
+    tolerance = 1e-6
+  )
+})
+
+test_that("a compact sum of role indicators matches like an intercept", {
+  skip_if_not_installed("glmmTMB")
+  data <- prepare_dyad_data(
+    dyads_cross,
+    dyad = coupleID,
+    member = personID,
+    role = gender,
+    keep_compositions = "female-male",
+    model_types = "none",
+    include_arbitrary_member_contrast = TRUE,
+    seed = 123
+  )
+  fit <- function(shared_term) {
+    formula <- stats::as.formula(paste(
+      "closeness ~ 0 + .is_female + .is_male +",
+      "us(0 +", shared_term, "| coupleID) +",
+      "us(0 + .member_contrast_arbitrary | coupleID)"
+    ))
+    return(glmmTMB::glmmTMB(formula, dispformula = ~0, data = data))
+  }
+
+  intercept_result <- recover_exchangeable_covariance(fit("1"))
+  role_sums <- c("I(.is_female + .is_male)", "I(.is_male + .is_female)")
+  for (shared_term in role_sums) {
+    sum_result <- recover_exchangeable_covariance(fit(shared_term))
+    expect_equal(
+      extract_pair_varcov(sum_result),
+      extract_pair_varcov(intercept_result),
+      tolerance = 1e-6
+    )
+  }
+})
+
+test_that("compact role sums are searched only after the intercept", {
+  frame <- data.frame(
+    .is_female = c(1, 0, 1, 0),
+    .is_male = c(0, 1, 0, 1),
+    .is_a = c(1, 0, 1, 0),
+    .is_b = c(0, 1, 0, 1),
+    .member_contrast_arbitrary = c(-1, 1, -1, 1),
+    check.names = FALSE
+  )
+  frame[["I(.is_female + .is_male)"]] <- 1
+  frame[["I(.is_a + .is_b)"]] <- 1
+  frame[["I(.is_a + .is_female)"]] <- c(2, 0, 2, 0)
+  contrast_block <- summed_test_block(".member_contrast_arbitrary")
+
+  # The sum alone is matched.
+  pairs <- match_exchangeable_residual_blocks(
+    list(summed_test_block("I(.is_female + .is_male)"), contrast_block),
+    model_frame = frame
+  )
+  expect_equal(pairs[[1L]]$shared_block_index, 1L)
+
+  # An ordinary intercept keeps its priority.
+  pairs <- match_exchangeable_residual_blocks(
+    list(
+      summed_test_block("I(.is_female + .is_male)"),
+      summed_test_block("(Intercept)"),
+      contrast_block
+    ),
+    model_frame = frame
+  )
+  expect_equal(pairs[[1L]]$shared_block_index, 2L)
+
+  # Two sums that are both 1 on every row are ambiguous, in either order.
+  for (sums in list(
+    c("I(.is_female + .is_male)", "I(.is_a + .is_b)"),
+    c("I(.is_a + .is_b)", "I(.is_female + .is_male)")
+  )) {
+    expect_error(
+      match_exchangeable_residual_blocks(
+        list(
+          summed_test_block(sums[[1L]]),
+          summed_test_block(sums[[2L]]),
+          contrast_block
+        ),
+        model_frame = frame
+      ),
+      "More than one shared block matched",
+      fixed = TRUE
+    )
+  }
+
+  # A sum that is not 1 on every row is not an intercept.
+  expect_error(
+    match_exchangeable_residual_blocks(
+      list(summed_test_block("I(.is_a + .is_female)"), contrast_block),
+      model_frame = frame
+    ),
+    "No shared block matched",
+    fixed = TRUE
+  )
+})
+
+test_that("a contrast on every row may pair with an intercept next to others", {
+  data <- summed_test_data()
+  pooled_contrast <- paste0(
+    "I(.member_contrast_female_x_female_arbitrary + ",
+    ".member_contrast_female_x_male_arbitrary + ",
+    ".member_contrast_male_x_male_arbitrary)"
+  )
+  data[[pooled_contrast]] <- data$.member_contrast_female_x_female_arbitrary +
+    data$.member_contrast_female_x_male_arbitrary +
+    data$.member_contrast_male_x_male_arbitrary
+  ff_contrast <- ".member_contrast_female_x_female_arbitrary"
+
+  # Pooled at the dyad level, female-female only at the day level.
+  pairs <- match_exchangeable_residual_blocks(
+    list(
+      summed_test_block("(Intercept)"),
+      summed_test_block(pooled_contrast),
+      summed_test_block(".is_female_x_female", group = "coupleID:day"),
+      summed_test_block(ff_contrast, group = "coupleID:day")
+    ),
+    model_frame = data
+  )
+  expect_length(pairs, 2L)
+  expect_equal(pairs[[1L]]$shared_block_index, 1L)
+  expect_equal(pairs[[2L]]$shared_block_index, 3L)
+
+  # A slope contrast for one composition still does not pair with an ordinary
+  # slope. The frame keeps only the product, as glmmTMB does.
+  data[[paste0("I(", ff_contrast, " * time)")]] <- 0
+  expect_error(
+    match_exchangeable_residual_blocks(
+      list(
+        summed_test_block("time"),
+        summed_test_block(paste0("I(", ff_contrast, " * time)")),
+        summed_test_block(".is_male_x_male"),
+        summed_test_block(".member_contrast_male_x_male_arbitrary")
+      ),
+      model_frame = data[, setdiff(names(data), ff_contrast)]
+    ),
+    "No shared block matched",
+    fixed = TRUE
+  )
+})
