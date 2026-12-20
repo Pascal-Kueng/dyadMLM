@@ -913,6 +913,30 @@ test_that("a contrast on every row may pair with an intercept next to others", {
 test_that("matching errors name the failing term and the fix", {
   contrast <- ".member_contrast_arbitrary"
 
+  # Only the coefficients that don't fit the indicator are named, also for a
+  # supplied pairing.
+  expect_error(
+    match_supplied_exchangeable_residual_blocks(
+      list(
+        summed_test_block("(Intercept)"),
+        summed_test_block(
+          paste0("time:", contrast),
+          paste0("I(", contrast, " * x)"),
+          "z",
+          "w"
+        )
+      ),
+      list(
+        shared_block = "(Intercept)",
+        difference_block = paste0("time:", contrast, " + I(", contrast,
+          " * x) + z + w"),
+        difference_indicator = contrast
+      )
+    ),
+    "Can't match `z`, `w` in difference block",
+    fixed = TRUE
+  )
+
   # Only the coefficient that doesn't fit the contrast is named.
   expect_error(
     match_exchangeable_residual_blocks(list(
@@ -956,7 +980,7 @@ test_that("matching errors name the failing term and the fix", {
       summed_test_block("(Intercept)"),
       summed_test_block(contrast, group = "coupleID:day")
     )),
-    "with the same group, `coupleID:day`, and the same terms",
+    "looks for a block with the group `coupleID:day` and the same terms",
     fixed = TRUE
   )
 
@@ -970,7 +994,52 @@ test_that("matching errors name the failing term and the fix", {
         difference_indicator = "I(a+b)"
       )
     ),
-    "`block_pairings$difference_indicator` is `I(a+b)`. Write one column",
+    paste0("`block_pairings$difference_indicator` is `I(a+b)`. Write one ",
+      "column by its name, or a sum as `I(a + b)`: different columns whose ",
+      "names need no backticks, with single spaces around `+` and no inner ",
+      "parentheses."),
+    fixed = TRUE
+  )
+})
+
+test_that("matching errors give the advice that fits the blocks", {
+  ff <- ".member_contrast_female_x_female_arbitrary"
+  mm <- ".member_contrast_male_x_male_arbitrary"
+  pooled <- paste0("I(", ff, " + ", mm, ")")
+
+  # Several contrasts: one block per contrast, or their sum.
+  expect_error(
+    match_exchangeable_residual_blocks(list(
+      summed_test_block("(Intercept)"),
+      summed_test_block(ff, mm)
+    )),
+    paste0("Use one difference block per contrast. To pool compositions, ",
+      "use `0 + ", pooled, "` for the intercept and `", pooled,
+      ":term` for slopes."),
+    fixed = TRUE
+  )
+
+  # Several shared indicators tried, and no block without one.
+  expect_error(
+    match_exchangeable_residual_blocks(list(
+      summed_test_block("x"),
+      summed_test_block(".member_contrast_a_x_b_arbitrary", group = "day"),
+      summed_test_block(".member_contrast_a_x_b_arbitrary")
+    )),
+    "marked by `.is_a_x_b` or `I(.is_a_x_b_a + .is_a_x_b_b)`, or with no indicator.",
+    fixed = TRUE
+  )
+
+  # Two shared blocks with an indicator: the pairing also needs it.
+  role_sum <- "I(.is_female_x_male_female + .is_female_x_male_male)"
+  expect_error(
+    match_exchangeable_residual_blocks(list(
+      summed_test_block(role_sum),
+      summed_test_block(role_sum),
+      summed_test_block(".member_contrast_female_x_male_arbitrary")
+    )),
+    paste0("copy its term into `block_pairings`, and set ",
+      "`shared_indicator` to the indicator it uses."),
     fixed = TRUE
   )
 })

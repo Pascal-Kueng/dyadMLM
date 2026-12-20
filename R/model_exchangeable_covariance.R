@@ -651,7 +651,7 @@ validate_factor_levels_without_colons <- function(model_frame, blocks) {
         stop(
           "Factor levels in random-effect blocks must not contain a colon. `",
           column, "` has the level `", levels_with_colon[[1L]], "`. ",
-          "Replace the colons in its levels, for example with `-`, and refit ",
+          "Replace the colons in its levels, for example with `_`, and refit ",
           "the model.",
           call. = FALSE
         )
@@ -1084,20 +1084,20 @@ find_exchangeable_difference_indicator <- function(block) {
     }
   }
   if (length(indicators) != 1L) {
-    contrast <- format_indicator_sum(contrasts)
+    indicator <- format_indicator_sum(contrasts)
     if (length(contrasts) == 1L) {
       stop(
         "Automatic matching can't read the member contrast in difference ",
-        "block `", block$term, "`. Use `0 + ", contrast, "` for the intercept ",
-        "and `", contrast, ":term` for slopes.",
+        "block `", block$term, "`. Use `0 + ", indicator, "` for the intercept ",
+        "and `", indicator, ":term` for slopes.",
         call. = FALSE
       )
     }
     stop(
       "Automatic matching can't find one contrast or one sum of contrasts in ",
       "difference block `", block$term, "`. Use one difference block per ",
-      "contrast. To pool compositions, use `0 + ", contrast, "` for the ",
-      "intercept and `", contrast, ":term` for slopes.",
+      "contrast. To pool compositions, use `0 + ", indicator, "` for the ",
+      "intercept and `", indicator, ":term` for slopes.",
       call. = FALSE
     )
   }
@@ -1400,8 +1400,8 @@ build_exchangeable_pair <- function(
         "Can't match `", paste(unmatched, collapse = "`, `"),
         "` in difference block `", difference_block$term,
         "` with the difference indicator `", idiff, "`. Check ",
-        "`difference_indicator`. The block must use it as `0 + indicator` for ",
-        "the intercept and `indicator:term` for slopes.",
+        "`difference_indicator`. For example, use `0 + indicator` for the ",
+        "intercept and `indicator:term` for slopes.",
         call. = FALSE
       )
     }
@@ -1633,7 +1633,7 @@ match_exchangeable_residual_blocks <- function(
         model_frame,
         short_composition_indicator_prefix
       )
-      # Name the sums in the error below if none or several match.
+      # Name the sums in the error below if none match.
       shared_indicators <- c(shared_indicators, role_sums)
       for (role_sum in role_sums) {
         role_sum_indices <- find_exchangeable_shared_candidates(
@@ -1658,34 +1658,36 @@ match_exchangeable_residual_blocks <- function(
     if (length(shared_candidate_indices) == 0L) {
       # Name the indicators tried. "1" is a block without an indicator.
       tried <- paste0("`", shared_indicators[shared_indicators != "1"], "`")
-      tried_text <- tried[[length(tried)]]
-      if (length(tried) > 1L) {
-        tried_text <- paste0(
-          paste(tried[-length(tried)], collapse = ", "),
-          " or ",
-          tried_text
-        )
-      }
+      tried_text <- paste(tried, collapse = " or ")
       if ("1" %in% shared_indicators) {
         tried_text <- paste0(tried_text, ", or with no indicator")
       }
+      # The advice comes before the list, which can be long for pooled
+      # compositions.
       stop(
         "No shared block matches difference block `", difference_block$term,
-        "`. Automatic matching looks for a block with the same group, `",
-        difference_block$group, "`, and the same terms, marked by ",
-        tried_text, ". For other indicators, other terms or no shared block, ",
-        "use `block_pairings`. The blocks must still have the same group.",
+        "`. To pair blocks with other indicators or other terms, or to leave ",
+        "out the shared block, use `block_pairings`. The blocks must have the ",
+        "same group. Automatic matching looks for a block with the group `",
+        difference_block$group, "` and the same terms, marked by ",
+        tried_text, ".",
         inventory,
         call. = FALSE
       )
     }
     if (length(shared_candidate_indices) > 1L) {
+      # A block with an indicator also needs `shared_indicator`, whose default
+      # is a block without one.
+      indicator_text <- ""
+      if (!identical(selected_shared_indicator, "1")) {
+        indicator_text <- ", and set `shared_indicator` to the indicator it uses"
+      }
       stop(
         "Shared blocks ",
         paste0("[", sort(shared_candidate_indices), "]", collapse = ", "),
         " match difference block `", difference_block$term, "`. To choose ",
-        "one, copy its term into `block_pairings`. If two blocks have the ",
-        "same term, refit without the duplicate.",
+        "one, copy its term into `block_pairings`", indicator_text, ". If two ",
+        "blocks have the same term, refit without the duplicate.",
         inventory,
         call. = FALSE
       )
@@ -1977,8 +1979,10 @@ normalize_supplied_exchangeable_pairs <- function(block_pairings) {
       if (is_unsupported_i_term) {
         stop(
           pair_field_reference(pair_label, field), " is `", indicator, "`. ",
-          "Write one column by its name, or several different columns as ",
-          "`I(a + b)`, with single spaces around `+` and no inner parentheses.",
+          "Write one column by its name, or a sum as `I(a + b)`: different ",
+          "columns whose names need no backticks, with single spaces around ",
+          "`+` and no inner parentheses. If the fitted block has such a term, ",
+          "correct it and refit the model.",
           call. = FALSE
         )
       }

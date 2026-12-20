@@ -558,7 +558,9 @@ test_that("automatic matching is conservative about missing and ambiguous blocks
   )
   expect_error(
     match_exchangeable_residual_blocks(ambiguous),
-    "Shared blocks [1], [2] match difference block `difference`",
+    paste0("Shared blocks [1], [2] match difference block `difference`. To ",
+      "choose one, copy its term into `block_pairings`. If two blocks have ",
+      "the same term, refit without the duplicate."),
     fixed = TRUE
   )
 
@@ -2180,6 +2182,14 @@ test_that("factor levels with a colon in a block stop with an error", {
       fixed = TRUE
     )
   }
+
+  # The fix that the error suggests works.
+  data$slot_f <- factor(gsub(":", "_", data$slot, fixed = TRUE))
+  model <- fit(c(
+    "ar1(0 + slot_f | coupleID)",
+    "ar1(0 + .member_contrast_arbitrary:slot_f | coupleID)"
+  ))
+  expect_no_error(suppressWarnings(recover_exchangeable_covariance(model)))
 
   # Also for a level that no row uses. glmmTMB keeps it with
   # drop_unused_levels = FALSE.
