@@ -26,8 +26,9 @@
   worked.
 
 * `recover_exchangeable_covariance()` now stops with an error when a
-  random-effect block uses a factor with a colon in a level, such as `08:30`.
-  Such a level could split one coefficient name into several.
+  random-effect block uses a factor with a colon in a level, such as `08:30`,
+  or a variable with a colon in its name, such as `factor(day %in% 1:5)`. Such
+  a colon could split one coefficient name into several.
 
 # dyadMLM 0.3.1
 

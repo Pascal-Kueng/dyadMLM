@@ -1076,49 +1076,47 @@ test_that("a block without an indicator is tried before a role sum", {
   expect_equal(pairs[[1L]]$shared_block_index, 2L)
 })
 
-test_that("a colon inside a call or quotes stays in its part", {
-  contrast <- ".member_contrast_arbitrary"
-  # Split at every colon, each pair of names would have the same parts.
-  for (texts in list(c("a:b:c:d", "a:c:b:d"), c("a):b:c:(d", "a):c:b:(d"))) {
+test_that("a colon in a variable name of a block stops with an error", {
+  # Split at every colon, the names of such variables would break apart.
+  frame <- data.frame(slot = "a", day = 1, hour = 1)
+  for (variable in c(
+    'factor(grepl("a:b", slot))',
+    'factor(slot == "a):b:(c")',
+    "factor(day %in% 1:5)"
+  )) {
+    block <- list(term = paste0(
+      "(0 + .member_contrast_arbitrary:", variable, ":factor(hour) | g)"
+    ))
     expect_error(
-      match_exchangeable_residual_blocks(list(
-        summed_test_block(paste0('factor(slot == "', texts[[1L]], '")TRUE')),
-        summed_test_block(
-          paste0(contrast, ':factor(slot == "', texts[[2L]], '")TRUE')
-        )
-      )),
-      "No shared block matches",
+      validate_factor_levels_without_colons(frame, list(block)),
+      paste0("`", variable, "` has one. Create it as a column in the data"),
       fixed = TRUE
     )
   }
 
-  # Each term keeps its own name, so terms in another order pair by name.
-  shared_terms <- c(
-    "factor(day %in% 1:5)TRUE:factor(hour %in% 1:3)TRUE",
-    "factor(day %in% 1:3)TRUE:factor(hour %in% 1:5)TRUE"
-  )
-  pairs <- match_exchangeable_residual_blocks(list(
-    do.call(summed_test_block, as.list(shared_terms)),
-    do.call(
-      summed_test_block,
-      as.list(paste0(contrast, ":", rev(shared_terms)))
-    )
-  ))
-  expect_equal(pairs[[1L]]$difference_term_indices, c(2L, 1L))
+  # A double colon is fine.
+  block <- list(term = "(0 + splines::ns(day, 2) | g)")
+  expect_no_error(validate_factor_levels_without_colons(frame, list(block)))
+})
 
-  # The same names in both blocks match, also with quotes and brackets in
-  # them.
+test_that("factor levels with brackets or quotes pair in both orders", {
+  contrast <- ".member_contrast_arbitrary"
   for (term in c(
-    "factor(day %in% 1:3)TRUE",
     'factor(day, labels = c("a", "b"))b',
     "day_f1) Monday",
-    "condit's"
+    "day_f[0, 1[",
+    "conditMother's Day"
   )) {
-    pairs <- match_exchangeable_residual_blocks(list(
-      summed_test_block(term),
-      summed_test_block(paste0(contrast, ":", term))
-    ))
-    expect_equal(pairs[[1L]]$shared_block_index, 1L)
+    for (difference_term in c(
+      paste0(contrast, ":", term),
+      paste0(term, ":", contrast)
+    )) {
+      pairs <- match_exchangeable_residual_blocks(list(
+        summed_test_block(term),
+        summed_test_block(difference_term)
+      ))
+      expect_equal(pairs[[1L]]$shared_block_index, 1L)
+    }
   }
 })
 

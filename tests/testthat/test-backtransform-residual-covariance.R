@@ -2184,6 +2184,17 @@ test_that("factor levels with a colon in a block stop with an error", {
     )
   }
 
+  # Also a variable with a colon in its name.
+  model <- fit(c(
+    "ar1(0 + factor(diaryday %in% 1:2) | coupleID)",
+    "ar1(0 + .member_contrast_arbitrary:factor(diaryday %in% 1:2) | coupleID)"
+  ))
+  expect_error(
+    recover_exchangeable_covariance(model),
+    "`factor(diaryday %in% 1:2)` has one.",
+    fixed = TRUE
+  )
+
   # The fix that the error suggests works.
   data$slot_f <- factor(gsub(":", "_", data$slot, fixed = TRUE))
   model <- fit(c(
