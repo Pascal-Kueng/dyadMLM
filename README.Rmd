@@ -142,7 +142,6 @@ prepared_data <- prepare_dyad_data(
   # we can fit both a distinguishable and an exchangeable model on the same
   # prepared data.
   role = gender,
-  include_arbitrary_member_contrast = TRUE,
 
   predictors = provided_support,
   model_types = "apim",
@@ -199,7 +198,7 @@ print(covariance, representation = "sdcor")
 ```
 
 Exchangeability gives both partners the same residual variance, while the
-correlation between partners is still estimated freely.
+residual correlation between partners is still estimated freely.
 
 ```{r cross-sectional-diagram-values, include = FALSE}
 diagram_values <- .extract_apim_diagram_values(model, type = "exchangeable")

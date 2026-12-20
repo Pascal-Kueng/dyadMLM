@@ -137,7 +137,6 @@ prepared_data <- prepare_dyad_data(
   # we can fit both a distinguishable and an exchangeable model on the same
   # prepared data.
   role = gender,
-  include_arbitrary_member_contrast = TRUE,
 
   predictors = provided_support,
   model_types = "apim",
@@ -253,7 +252,7 @@ print(covariance, representation = "sdcor")
 ```
 
 Exchangeability gives both partners the same residual variance, while
-the correlation between partners is still estimated freely.
+the residual correlation between partners is still estimated freely.
 
 For illustration, the path diagram from the [APIM
 vignette](https://pascal-kueng.github.io/dyadMLM/articles/apim.html#fitting-the-restricted-exchangeable-apim-with-glmmtmb)

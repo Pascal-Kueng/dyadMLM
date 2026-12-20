@@ -22,7 +22,7 @@ prepare_dyad_data(
   missing_role = c("error", "drop"),
   seed = NULL,
   short_colnames = TRUE,
-  include_arbitrary_member_contrast = FALSE,
+  include_arbitrary_member_contrast = TRUE,
   add_apim_gmc_predictors = FALSE
 )
 }
@@ -68,7 +68,8 @@ actor and partner predictors. \code{"dim"} creates dyad-mean and
 within-dyad member-deviation predictors. DIM requires one final
 exchangeable dyad composition, which may result from pooling
 exchangeable compositions. \code{"dsm"} creates dyadic-score model
-predictor columns. \code{"none"} skips model-specific predictor
+predictor columns. DIM and DSM scores are \code{NA} unless both partners have a
+value. \code{"none"} skips model-specific predictor
 construction after validation, composition inference, and optional
 temporal predictor decomposition, and must be used alone. \code{"dim"} and
 \code{"dsm"} must be requested in separate calls.}
@@ -84,7 +85,10 @@ are requested and must be \code{NULL} otherwise.}
 \code{predictors}.
 \code{"none"} leaves predictors undecomposed before model-specific columns are
 constructed. \code{"2l"} indicates a two-level temporal predictor
-decomposition into within-person and between-person components. \code{"auto"}
+decomposition into within-person and between-person components. The
+between-person component is each person's mean centered on the mean of all
+person means, so each person counts equally, however many occasions they
+have. \code{"auto"}
 resolves to \code{"2l"} when both \code{time} and \code{predictors} are supplied, and
 to \code{"none"} otherwise. \code{"2l"} retains raw model-ready predictors in
 addition to their within-person and between-person components. For
@@ -148,11 +152,10 @@ names. Other generated column names are unaffected.}
 
 \item{include_arbitrary_member_contrast}{Whether to also generate arbitrary
 \verb{.member_contrast_*} columns for distinguishable compositions. The default
-\code{FALSE} generates these columns only for exchangeable compositions.
-\code{TRUE} retains distinguishable composition metadata, composition roles,
-and role indicators. It only adds the contrast needed to fit an
-exchangeability-constrained random-effects model to the same prepared
-data. Use \code{set_exchangeable_compositions} instead to reclassify
+\code{TRUE} adds them, so the same prepared data can fit both the
+distinguishable model and the exchangeability-constrained model that
+\code{\link[=compare_nested_models]{compare_nested_models()}} needs for a distinguishability test. Use
+\code{set_exchangeable_compositions} instead to reclassify
 compositions for pooling or DIM compatibility.}
 
 \item{add_apim_gmc_predictors}{Whether to add APIM GMC variants for numeric
