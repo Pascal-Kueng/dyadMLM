@@ -110,10 +110,12 @@
 #'   `.member_contrast_*` columns. Pooling with `I()` is recommended because
 #'   both models can then be fitted on the same dataset, and it's easy to use
 #'   [compare_nested_models()] to test the pooling. Another advantage is
-#'   greater flexibility and control: The fixed effects and the covariance can
+#'   greater flexibility and control: the fixed effects and the covariance can
 #'   also be pooled separately. `pool_compositions` can be a convenient
 #'   alternative when the pooling is decided in advance, for example based on
-#'   theory. See the
+#'   theory. It is also needed to prepare DIM columns for several compositions
+#'   while `role` is supplied, because DIM requires one exchangeable
+#'   composition. See the
 #'   [vignette on multiple dyad compositions](https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.html).
 #' @param incomplete_dyads How to handle dyads with fewer than two unique
 #'   members across all rows in `data`. `"error"` stops with an error and

@@ -50,8 +50,9 @@ Actor-Partner Interdependence Models for distinguishable and exchangeable
 dyads. The intensive longitudinal examples cover concurrent associations,
 member-specific residual persistence, and a brief lagged-outcome extension.
 
-For the broader package workflow and an overview of the available
-model-specific vignettes, including the
+For data preparation options, see the
+[Getting Started vignette](getting-started.html). For an overview of the
+available model-specific vignettes, including the
 [Dyad-Individual Model](dim.html) and
 [Dyadic Score Model](dsm.html), see the
 [online package overview](https://pascal-kueng.github.io/dyadMLM/). To fit
@@ -397,8 +398,9 @@ the imposed equality constraints jointly. Here, they concern the fixed
 intercepts, actor effects, partner effects, and residual variances.
 
 Both models use the same prepared data object. The full model uses its retained
-role indicators. The restricted model instead uses the opt-in arbitrary member
-contrast for the exchangeability-constrained residual structure.
+role indicators. The restricted model instead uses the arbitrary member
+contrast, which is added by default, for the exchangeability-constrained
+residual structure.
 
 `dyadMLM::compare_nested_models()` verifies that both models use equivalent original
 observations before performing the likelihood-ratio test:
