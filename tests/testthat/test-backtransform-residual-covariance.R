@@ -521,7 +521,7 @@ test_that("automatic matching is conservative about missing and ambiguous blocks
       ),
       "difference"
     )),
-    "Automatic matching cannot read the member contrasts",
+    "Automatic matching can't find one contrast or one sum of contrasts",
     fixed = TRUE
   )
 
@@ -547,7 +547,7 @@ test_that("automatic matching is conservative about missing and ambiguous blocks
   )
   expect_error(
     match_exchangeable_residual_blocks(incomplete),
-    "Supply `block_pairings` explicitly to select the intended blocks",
+    "No shared block matches difference block `difference`",
     fixed = TRUE
   )
 
@@ -558,7 +558,7 @@ test_that("automatic matching is conservative about missing and ambiguous blocks
   )
   expect_error(
     match_exchangeable_residual_blocks(ambiguous),
-    "Supply `block_pairings` explicitly to select the intended blocks",
+    "Shared blocks [1], [2] match difference block `difference`",
     fixed = TRUE
   )
 
@@ -568,7 +568,7 @@ test_that("automatic matching is conservative about missing and ambiguous blocks
   )
   expect_error(
     match_exchangeable_residual_blocks(partial),
-    "must identify every coefficient in its difference block",
+    "Can't match `time` in difference block `partial difference`",
     fixed = TRUE
   )
 
@@ -1294,7 +1294,7 @@ test_that("supplied pair specifications fail clearly", {
         difference_indicator = "IDIFF"
       )
     ),
-    "must identify every coefficient",
+    "Can't match `I(IDIFF * time^2)` in difference block `difference`",
     fixed = TRUE
   )
 
@@ -1387,7 +1387,7 @@ test_that("named supplied pairs retain their labels in downstream diagnostics", 
         difference_indicator = "IDIFF"
       ))
     ),
-    "`block_pairings[[\"stable\"]]`: Difference indicator `IDIFF` must identify every coefficient",
+    "`block_pairings[[\"stable\"]]`: Can't match `I(IDIFF * time^2)`",
     fixed = TRUE
   )
 

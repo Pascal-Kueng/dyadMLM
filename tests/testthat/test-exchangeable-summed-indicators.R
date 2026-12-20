@@ -251,7 +251,7 @@ test_that("other forms of sums and contrasts stop with an error", {
         summed_test_block(pooled_shared),
         summed_test_block(difference_term)
       )),
-      "cannot read the member contrasts",
+      "can't find one contrast or one sum of contrasts",
       fixed = TRUE
     )
     expect_error(
@@ -259,7 +259,7 @@ test_that("other forms of sums and contrasts stop with an error", {
         summed_test_block(pooled_shared),
         summed_test_block(difference_term)
       )),
-      paste0("in block `", difference_term, "`"),
+      paste0("in difference block `", difference_term, "`"),
       fixed = TRUE
     )
   }
@@ -327,7 +327,7 @@ test_that("a shared sum matches in any order", {
       summed_test_block(role_sum),
       summed_test_block(".member_contrast_female_x_male_arbitrary")
     )),
-    "More than one shared block matched",
+    "Shared blocks [1], [2] match",
     fixed = TRUE
   )
 
@@ -380,7 +380,7 @@ test_that("a supplied sum may be written in any order", {
           difference_indicator = "I(c1 - c2)"
         )
       ),
-      "must be a column name or a sum of columns",
+      "`block_pairings$difference_indicator` is `I(c1 - c2)`",
       fixed = TRUE
     )
   }
@@ -545,7 +545,7 @@ test_that("an intercept is not accepted as a difference indicator", {
       list(summed_test_block("(Intercept)")),
       pairing
     ),
-    "Difference indicator `(Intercept)` must identify every coefficient",
+    "Can't match `(Intercept)` in difference block `(Intercept)`",
     fixed = TRUE
   )
 })
@@ -569,7 +569,7 @@ test_that("a pooled sum with slopes pairs with an ordinary intercept block", {
       summed_test_block("(Intercept)"),
       summed_test_block(pooled, paste0(pooled, ":time"))
     )),
-    "`, `1`.",
+    "`, or with no indicator.",
     fixed = TRUE
   )
 })
@@ -819,7 +819,7 @@ test_that("two compact role sums that are 1 on every row are ambiguous", {
         ),
         model_frame = frame
       ),
-      "More than one shared block matched",
+      "Shared blocks [1], [2] match",
       fixed = TRUE
     )
   }
@@ -841,7 +841,7 @@ test_that("other compact shared blocks are not matched like an intercept", {
         ),
         model_frame = frame
       ),
-      "No shared block matched",
+      "No shared block matches",
       fixed = TRUE
     )
   }
@@ -861,7 +861,7 @@ test_that("other compact shared blocks are not matched like an intercept", {
       ),
       model_frame = frame
     ),
-    "No shared block matched",
+    "No shared block matches",
     fixed = TRUE
   )
 })
@@ -905,7 +905,72 @@ test_that("a contrast on every row may pair with an intercept next to others", {
       ),
       model_frame = data[, setdiff(names(data), ff_contrast)]
     ),
-    "No shared block matched",
+    "No shared block matches",
+    fixed = TRUE
+  )
+})
+
+test_that("matching errors name the failing term and the fix", {
+  contrast <- ".member_contrast_arbitrary"
+
+  # Only the coefficient that doesn't fit the contrast is named.
+  expect_error(
+    match_exchangeable_residual_blocks(list(
+      summed_test_block("(Intercept)"),
+      summed_test_block(
+        paste0("time:", contrast),
+        paste0("I(", contrast, " * x)"),
+        "z"
+      )
+    )),
+    paste0("Can't match `z` in difference block `time:", contrast),
+    fixed = TRUE
+  )
+
+  # A block with an intercept gets the advice to start with 0 +.
+  expect_error(
+    match_exchangeable_residual_blocks(list(
+      summed_test_block("(Intercept)"),
+      summed_test_block("(Intercept)", contrast)
+    )),
+    paste0("Can't match `(Intercept)` in difference block `(Intercept) + ",
+      contrast, "` with the member contrast `", contrast, "`. Use `0 + ",
+      contrast, "` for the intercept"),
+    fixed = TRUE
+  )
+
+  # A contrast inside another expression.
+  expect_error(
+    match_exchangeable_residual_blocks(list(
+      summed_test_block("(Intercept)"),
+      summed_test_block(paste0("I(", contrast, "^2)"))
+    )),
+    paste0("can't read the member contrast in difference block `I(", contrast,
+      "^2)`. Use `0 + ", contrast, "` for the intercept"),
+    fixed = TRUE
+  )
+
+  # The group is named when no shared block matches.
+  expect_error(
+    match_exchangeable_residual_blocks(list(
+      summed_test_block("(Intercept)"),
+      summed_test_block(contrast, group = "coupleID:day")
+    )),
+    "with the same group, `coupleID:day`, and the same terms",
+    fixed = TRUE
+  )
+
+  # A supplied sum must be written as R prints it.
+  expect_error(
+    match_supplied_exchangeable_residual_blocks(
+      list(summed_test_block("(Intercept)"), summed_test_block("I(a + b)")),
+      list(
+        shared_block = "(Intercept)",
+        difference_block = "I(a + b)",
+        difference_indicator = "I(a+b)"
+      )
+    ),
+    "`block_pairings$difference_indicator` is `I(a+b)`. Write one column",
     fixed = TRUE
   )
 })
