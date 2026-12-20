@@ -609,7 +609,7 @@ format_exchangeable_block_inventory <- function(blocks) {
 # Stop when a block uses a factor or text column with such a level.
 validate_factor_levels_without_colons <- function(model_frame, blocks) {
   for (block in blocks) {
-    # 1. Find the variables of the block's terms, such as day_f or
+    # 1. Find the columns that the block's terms use, such as day_f or
     # factor(day), from the text before the bar.
     bar_term <- sub("^[[:alnum:]_.]*\\(", "", block$term)
     bar_term <- sub("\\)[[:space:]]*$", "", bar_term)
@@ -621,21 +621,17 @@ validate_factor_levels_without_colons <- function(model_frame, blocks) {
     if (is.null(lhs_terms)) {
       next
     }
-    variables <- as.list(attr(lhs_terms, "variables"))[-1L]
-
-    # 2. Find their columns in the model frame. glmmTMB keeps factor(day) as
-    # a column, brms keeps day.
+    # Use the rows of the factor table, which leave out removed terms such as
+    # `- x`. A name that needs backticks has them there.
+    term_factors <- attr(lhs_terms, "factors")
     columns <- character()
-    for (variable in variables) {
-      variable_columns <- deparse1(variable)
-      if (!variable_columns %in% names(model_frame)) {
-        variable_columns <- all.vars(variable)
-      }
-      columns <- c(columns, variable_columns)
+    if (length(term_factors) > 0L) {
+      columns <- rownames(term_factors)[rowSums(term_factors) > 0L]
+      columns <- sub("^`(.*)`$", "\\1", columns)
     }
 
-    # 3. Stop for a factor or text column with a colon in a level.
-    for (column in unique(columns)) {
+    # 2. Stop for a factor or text column with a colon in a level.
+    for (column in columns) {
       values <- model_frame[[column]]
       if (is.factor(values)) {
         column_levels <- levels(values)
