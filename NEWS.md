@@ -7,6 +7,40 @@
   them instead
   ([#176](https://github.com/Pascal-Kueng/dyadMLM/issues/176)).
 
+* New vignette `vignette("multiple-compositions")` shows how to fit
+  distinguishable and exchangeable dyad compositions in one APIM, compare their
+  effects, and pool them step by step, in cross-sectional and diary data.
+
+* `prepare_dyad_data()` now adds `.member_contrast_*` columns for
+  distinguishable compositions by default
+  (`include_arbitrary_member_contrast = TRUE`). The prepared data can then fit
+  both models of the distinguishability test in `compare_nested_models()`
+  without preparing the data again
+  ([#235](https://github.com/Pascal-Kueng/dyadMLM/issues/235)).
+
+* `recover_exchangeable_covariance()` now recognizes a shared block that adds
+  up the role indicators of a distinguishable composition, such as
+  `I(.is_female_x_male_female + .is_female_x_male_male)`. The composition can
+  then be fitted as exchangeable on the same prepared data, and
+  `compare_nested_models()` can test whether it is distinguishable.
+  Compositions can be pooled in the same way. The difference block adds up
+  their member contrasts, such as
+  `I(.member_contrast_female_x_female_arbitrary + .member_contrast_male_x_male_arbitrary)`,
+  and the shared block adds up their indicators. The terms of a sum can come
+  in any order.
+
+* `recover_exchangeable_covariance()` now pairs blocks with a factor written in
+  the formula, such as `ar1(0 + factor(day) | coupleID)` and
+  `ar1(0 + .member_contrast_arbitrary:factor(day) | coupleID)`. Before,
+  automatic matching missed them, and supplying them in `block_pairings` stopped
+  with an error. A factor column, such as `day_f <- factor(day)`, already
+  worked.
+
+* `recover_exchangeable_covariance()` now stops with an error when a
+  random-effect block uses a factor with a colon in a level, such as `08:30`,
+  or a variable with a colon in its name, such as `factor(day %in% 1:5)`. Such
+  a colon could split one coefficient name into several.
+
 # dyadMLM 0.3.1
 
 * `recover_exchangeable_covariance()` now warns when a `glmmTMB` model also has

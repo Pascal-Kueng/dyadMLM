@@ -43,7 +43,7 @@ changing partners and latent centering are outside the initial scope.
 
 ## Existing material and evidence
 
-- [Draft vignette](../../vignettes/mixed-apim.Rmd): model specifications. The
+- [Vignette](../../../vignettes/multiple-compositions.Rmd): model specifications. The
   singleton examples are in `vignettes/partner-exists.Rmd` on the parked branch
   `mixed-dyad-vignette` (#88).
 - [Recovery study](../../diagnostic_checks/simulation-studies/mixed-apim-recovery/README.md)

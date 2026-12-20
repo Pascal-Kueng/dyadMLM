@@ -53,10 +53,10 @@ dim_fitted_alt <- "Fitted DIM diagram unavailable."
 
 This vignette focuses on the Dyad-Individual Model (DIM) for dyadic multilevel
 models and its relationship to the exchangeable Actor-Partner Interdependence
-Model (APIM). The DIM separates a predictor into the dyad's shared level and
+Model (APIM). The DIM separates a predictor into the dyad mean and
 each member's deviation from that level. While the APIM expresses effects in
-terms of two interdependent individuals, the DIM expresses them in terms of the
-dyad's shared level and the contrast between partners.
+terms of each member's own and the partner's predictor, the DIM expresses them
+in terms of the dyad mean and the contrast between partners.
 
 Under exchangeability constraints, the reduced, label-invariant DSM is also
 equivalent to the DIM, as discussed below. For the broader package workflow and
@@ -138,9 +138,10 @@ separate two associations:
    above the dyad's predictor mean is also above the dyad's outcome mean. With
    two members, each deviation is half the corresponding signed partner difference.
 
-The dyad mean varies between dyads, whereas member deviations vary within a
-dyad. Accordingly, the upper path is the between-dyad effect and the lower path
-is the within-dyad effect.
+The dyad mean differs between dyads, whereas member deviations differ between
+the partners of a dyad. The upper path is therefore called the between-dyad
+effect and the lower path the within-dyad effect, although both effects are
+estimated across dyads.
 Switching members reverses both deviations and therefore leaves the pooled
 $b_{\mathrm{dev}}$ unchanged.
 
@@ -266,6 +267,16 @@ interpreted in units of the outcome, here closeness:
   about 0.42 points above and below the couple's predicted mean, respectively,
   so they are expected to differ by 0.84 points in closeness.
 
+The within-dyad effect does not describe change within one dyad. It is an
+association across dyads: in dyads where one partner provides more support than
+the other, that partner also tends to report more closeness. A cause that is not
+in the model and affects both partners equally creates no partner difference, so
+it cannot produce this effect. It can still bias the between-dyad effect.
+
+The within-dyad effect concerns which partner is higher on the predictor. It
+does not test whether couples with more similar partners have higher or lower
+outcomes.
+
 Because the Gaussian DIM is the exchangeability-constrained version of the full
 DSM, exchangeability can also be tested by comparing these nested models. This
 is equivalent to the comparison shown in [Testing distinguishability in the APIM vignette](apim.html#testing-distinguishability).
@@ -312,7 +323,8 @@ This demonstrates that the same statistical model is being estimated with differ
 parameterizations and coefficient interpretations.
 
 Once APIM estimates are present, one can easily obtain DIM estimates, and
-the other way around. Let $b_{\mathrm{actor}}$ and $b_{\mathrm{partner}}$
+the other way around. For standard errors, refit the model in the other form.
+Let $b_{\mathrm{actor}}$ and $b_{\mathrm{partner}}$
 denote the APIM actor and partner slopes, and let $b_{\mathrm{mean}}$ and
 $b_{\mathrm{dev}}$ denote the DIM between-dyad and within-dyad slopes.
 Complete pairs give the GMC APIM and DIM the same zero point, so the fixed
@@ -350,6 +362,9 @@ $$
 b_{\mathrm{partner}}
 = \frac{b_{\mathrm{mean}} - b_{\mathrm{dev}}}{2}
 $$
+
+The partner effect is therefore zero exactly when the between-dyad and
+within-dyad effects are equal.
 
 
 In this example we can see that the transformations work:
@@ -479,11 +494,11 @@ between-person components before the dyadic decomposition
 retains raw dyad-occasion means and within-dyad member deviations. The decomposed
 columns used below are:
 
-1. The `cwp` dyad mean captures a shared occasion-specific shift from the two
-   members' usual levels (shared occasion-level variance).
+1. The `cwp` dyad mean is the two members' average occasion-specific shift
+   from their usual levels.
 2. The `cwp` within-dyad member deviation captures which member is further above or
    below their own usual level on that occasion.
-3. The `cbp` dyad mean captures the dyad's shared usual level relative to the
+3. The `cbp` dyad mean captures the dyad's average usual level relative to the
    sample's grand mean (stable between-dyad differences).
 4. The `cbp` within-dyad member deviation captures each member's stable difference
    from the dyad's usual level.
@@ -728,7 +743,7 @@ model specification, and important cautions about outcome lags in short time
 series.
 
 Under exchangeability, the same fixed effects can be reparameterized as lagged
-DIM effects. The lagged dyad mean describes how the members' shared prior
+DIM effects. The lagged dyad mean describes how the members' average prior
 outcome level relates to their current outcomes, while the lagged within-dyad
 member deviation describes how their prior difference relates to their current
 difference. This changes the coefficient parameterization, not the fitted

@@ -90,7 +90,8 @@
 #' PIT is transformed to normal scores, centred on its median across all fitted
 #' rows, and transformed back. Panels then show residuals relative to this
 #' overall location, so all panels can show less of an overall shift. Centring
-#' also partly offsets how fitting makes departures look smaller.
+#' can hide too much spread in the QQ panel, such as overdispersed counts fitted
+#' as Poisson. Mean PIT distance still shows it.
 #'
 #' Global envelopes use extreme-rank-length ordering (Myllymäki et al., 2017).
 #'
@@ -446,7 +447,9 @@ print.dyadMLM_residual_check <- function(x, ...) {
 #' A flag is a red curve or point outside its blue envelope or range, or a red
 #' line outside its dashed limits. Each panel alone rarely flags a correct
 #' model, but flags add up across panels, roles, and predictor pages, so look
-#' for a consistent pattern, not any single flag. The
+#' for a consistent pattern, not any single flag. With roles and two predictor
+#' pages, about one in five correct models got at least one flag in the residual
+#' check. The
 #' [simulation study](https://pascal-kueng.github.io/dyadMLM/articles/distribution-checks.html)
 #' reports how often correct and mismatched models were flagged.
 #'

@@ -23,13 +23,19 @@
 #'     term or an equivalent selector, or `NULL` if the entire difference block
 #'     was omitted;
 #'   - `difference_indicator`: the exact name of the difference-indicator
-#'     column used in `difference_block`. It is required when `difference_block`
-#'     selects a block and optional when `difference_block = NULL`;
-#'   - `shared_indicator`: the exact shared composition-indicator column, coded
-#'     1 on the rows of this composition and 0 elsewhere, needed only for
-#'     composition-specific blocks in mixed-dyad models. It defaults to `"1"`,
-#'     meaning that every fitted row belongs to the pair and an ordinary
-#'     intercept is the shared intercept coordinate.
+#'     column used in `difference_block`, or the sum as R prints it, such as
+#'     `I(c1 + c2)`, when the block adds up member contrasts. It is required
+#'     when `difference_block` selects a block and optional when
+#'     `difference_block = NULL`;
+#'   - `shared_indicator`: needed when the shared block uses an indicator
+#'     column instead of an intercept, as mixed-dyad models do for each
+#'     composition. For `us(0 + .is_female_x_female | coupleID)`, it is
+#'     `".is_female_x_female"`. This column is 1 on the rows of the
+#'     composition and 0 elsewhere. If the shared block adds up indicator
+#'     columns, give the sum with spaces around `+`, such as
+#'     `"I(.is_female_x_male_female + .is_female_x_male_male)"`. The default
+#'     `"1"` is for a shared block with an ordinary intercept, such as
+#'     `us(1 | coupleID)`.
 #' @param posterior For `brms` models, return posterior `"mean"` matrices
 #'   (default), `"median"` matrices, or full posterior `"draws"`. Ignored for
 #'   `glmmTMB` models.
@@ -45,6 +51,26 @@
 #' ```r
 #' result <- dyadMLM::recover_exchangeable_covariance(model)
 #' print(result)
+#' ```
+#'
+#' To fit a distinguishable composition as exchangeable, for example to test
+#' whether it is distinguishable with [compare_nested_models()], add up its role
+#' indicators in the shared block and use its member contrast in the difference
+#' block:
+#'
+#' ```r
+#' us(0 + I(.is_female_x_male_female + .is_female_x_male_male) | coupleID) +
+#'   us(0 + .member_contrast_female_x_male_arbitrary | coupleID)
+#' ```
+#'
+#' To pool compositions, add up their indicators in the shared block and their
+#' member contrasts in the difference block. The order of the terms in a sum
+#' does not matter:
+#'
+#' ```r
+#' us(0 + I(.is_female_x_female + .is_male_x_male) | coupleID) +
+#'   us(0 + I(.member_contrast_female_x_female_arbitrary +
+#'            .member_contrast_male_x_male_arbitrary) | coupleID)
 #' ```
 #'
 #' Supply `block_pairings` when automatic matching is ambiguous or when a
@@ -101,7 +127,8 @@
 #' `(1 + time | group)` and `us(1 + time | group)`, or
 #' `(0 + x || group)` and `diag(0 + x | group)`. A custom difference-indicator
 #' name is supplied literally. Difference slopes may be written in either
-#' interaction order or as a simple product inside `I()`.
+#' interaction order or as a simple product inside `I()`. For a sum, write
+#' slopes as `I(c1 + c2):time`.
 #'
 #' When a difference block is supplied and the fitted model frame retains the
 #' indicator columns, `difference_indicator` must assign `-1` and `+1` to the
@@ -243,6 +270,39 @@ recover_exchangeable_covariance <- function(
       call. = FALSE
     )
   }
+  # Matching writes a sum in sorted order, so name the columns the same way.
+  # Two columns that then have the same name and that a random-effect block
+  # uses must hold the same values.
+  sorted_names <- character(length(model_frame))
+  for (i in seq_along(model_frame)) {
+    sorted_names[[i]] <- sort_indicator_sum(names(model_frame)[[i]])
+  }
+  block_parts <- character()
+  for (block in extracted$blocks) {
+    block_parts <- c(block_parts, split_exchangeable_terms(block$coefficients))
+  }
+  repeated_names <- unique(sorted_names[duplicated(sorted_names)])
+  for (name in intersect(repeated_names, block_parts)) {
+    same_name <- which(sorted_names == name)
+    for (i in same_name[-1L]) {
+      # Compare the values only, with a tolerance for rounding.
+      is_same_column <- isTRUE(all.equal(
+        as.vector(model_frame[[same_name[[1L]]]]),
+        as.vector(model_frame[[i]])
+      ))
+      if (!is_same_column) {
+        stop(
+          "The model-frame columns `", names(model_frame)[[same_name[[1L]]]],
+          "` and `", names(model_frame)[[i]], "` hold different values, but ",
+          "matching reads them as the same sum. Rename one of them and refit ",
+          "the model.",
+          call. = FALSE
+        )
+      }
+    }
+  }
+  names(model_frame) <- sorted_names
+  validate_block_names_without_colons(model_frame, extracted$blocks)
 
   # 3. Match each shared block to its member-difference block.
   if (is.null(block_pairings)) {
@@ -343,7 +403,7 @@ recover_exchangeable_covariance <- function(
     )
   }
   if (identical(extracted$backend, "glmmTMB")) {
-    warn_about_singular_fit(model, results, matched_pairs)
+    warn_about_singular_fit(model, results, matched_pairs, model_frame)
   }
   class(results) <- c("exchangeable_covariance", "list")
   return(results)
@@ -361,9 +421,13 @@ recover_exchangeable_covariance <- function(
 # arbitrary. They are looser than lme4's tolerance of 1e-4, because glmmTMB
 # estimates log-SDs and stops at small values instead of zero. There is no
 # consensus on a tolerance yet, so adapt the cutoffs once there is one.
-warn_about_singular_fit <- function(model, results, pairs) {
+warn_about_singular_fit <- function(
+  model,
+  results,
+  pairs,
+  frame = stats::model.frame(model)
+) {
   family <- stats::family(model)
-  frame <- stats::model.frame(model)
   outcome_sd <- NA_real_
   if (identical(family$family, "gaussian") &&
       identical(family$link, "identity")) {
@@ -570,15 +634,127 @@ format_exchangeable_block_inventory <- function(blocks) {
   ))
 }
 
+# Matching splits coefficient names at colons to find interactions, so a colon
+# in a variable name, such as factor(day %in% 1:5), or in a factor level, such
+# as 08:30, would split one name into several parts. Stop when a block uses
+# such a variable or level.
+validate_block_names_without_colons <- function(model_frame, blocks) {
+  for (block in blocks) {
+    # 1. Find the columns that the block's terms use, such as day_f or
+    # factor(day), from the part before the bar. Read the term as R code, so
+    # that a bar inside a call, such as sub("a|b", "", x), is not taken for the
+    # block's bar.
+    bar_call <- str2lang(block$term)
+    while (is.call(bar_call) && length(bar_call) > 1L && !is_bar_call(bar_call)) {
+      bar_call <- bar_call[[2L]]
+    }
+    if (!is_bar_call(bar_call)) {
+      stop("Can't read the random-effect term `", block$term, "`.", call. = FALSE)
+    }
+    # In a brms term such as (1 | p | g), the terms are left of the first bar.
+    lhs <- bar_call[[2L]]
+    while (is_bar_call(lhs)) {
+      lhs <- lhs[[2L]]
+    }
+    lhs_terms <- stats::terms(stats::as.formula(call("~", lhs)))
+    # Use the rows of the factor table, which leave out removed terms such as
+    # `- x`. A name that needs backticks has them there.
+    term_factors <- attr(lhs_terms, "factors")
+    columns <- character()
+    if (length(term_factors) > 0L) {
+      columns <- rownames(term_factors)[rowSums(term_factors) > 0L]
+      columns <- sub("^`(.*)`$", "\\1", columns)
+    }
+
+    # 2. Stop for a variable with a single colon in its name. A double colon,
+    # as in splines::ns(x, 2), is fine.
+    for (column in columns) {
+      if (grepl("(?<!:):(?!:)", column, perl = TRUE)) {
+        stop(
+          "Variables in random-effect blocks must not contain a colon. `",
+          column, "` has one. Create it as a column in the data, and refit ",
+          "the model.",
+          call. = FALSE
+        )
+      }
+    }
+
+    # 3. Stop for a factor or text column with a colon in a level.
+    for (column in columns) {
+      values <- model_frame[[column]]
+      if (is.factor(values)) {
+        column_levels <- levels(values)
+      } else if (is.character(values)) {
+        column_levels <- unique(values)
+      } else {
+        next
+      }
+      has_colon <- grepl(":", column_levels, fixed = TRUE)
+      levels_with_colon <- column_levels[has_colon]
+      if (length(levels_with_colon) > 0L) {
+        stop(
+          "Factor levels in random-effect blocks must not contain a colon. `",
+          column, "` has the level `", levels_with_colon[[1L]], "`. ",
+          "Replace the colons in its levels, for example with `_`, and refit ",
+          "the model.",
+          call. = FALSE
+        )
+      }
+    }
+  }
+  return(invisible(model_frame))
+}
+
+# Whether a parsed expression is a random-effect bar, `|` or `||`.
+is_bar_call <- function(expression) {
+  if (!is.call(expression)) {
+    return(FALSE)
+  }
+  operator <- expression[[1L]]
+  return(identical(operator, as.name("|")) || identical(operator, as.name("||")))
+}
+
+# Parse a coefficient name without evaluating it. A factor written in the
+# formula gives names such as factor(day)0, with the level after the term,
+# which R cannot parse. Backticks make such a part one name. NULL when the name
+# still cannot be parsed.
+parse_coefficient_name <- function(coefficient) {
+  # 1. Most names, such as support:time or I(a + b), parse as they are.
+  parsed_expression <- tryCatch(
+    str2lang(coefficient),
+    error = function(e) return(NULL)
+  )
+  if (!is.null(parsed_expression)) {
+    return(parsed_expression)
+  }
+
+  # 2. Split the name at each single colon and put backticks around each part
+  # that does not parse, so .member_contrast_arbitrary:factor(day)0 keeps its
+  # two parts. A double colon, as in splines::ns(x, 2)1, does not split. Colons
+  # in variable names and factor levels are stopped by
+  # validate_block_names_without_colons().
+  parts <- strsplit(coefficient, "(?<!:):(?!:)", perl = TRUE)[[1L]]
+  for (i in seq_along(parts)) {
+    parsed_part <- tryCatch(
+      str2lang(parts[[i]]),
+      error = function(e) return(NULL)
+    )
+    if (is.null(parsed_part)) {
+      parts[[i]] <- paste0("`", parts[[i]], "`")
+    }
+  }
+  return(tryCatch(
+    str2lang(paste(parts, collapse = ":")),
+    error = function(e) return(NULL)
+  ))
+}
+
 # Parse a coefficient without evaluating it. In addition to all variable names,
 # recognize the exact form `I(a * b)` because it represents one literal product.
 parse_exchangeable_coefficient <- function(coefficient) {
-  # 1. Convert the printed coefficient to a language object without evaluating
-  # it. Invalid expressions simply cannot be interpreted for matching.
-  parsed_expression <- tryCatch(
-    str2lang(coefficient),
-    error = function(e) NULL
-  )
+  # 1. Parse the coefficient name. A name that cannot be parsed is not
+  # interpreted for matching.
+  parsed_expression <- parse_coefficient_name(coefficient)
   if (is.null(parsed_expression)) {
     return(list(variables = character(), literal_product = NULL))
   }
@@ -614,10 +790,56 @@ parse_exchangeable_coefficient <- function(coefficient) {
 }
 
 # Check whether an indicator occurs anywhere in a random-effect block.
-block_contains_indicator <- function(block, indicator) {
+has_block_indicator <- function(block, indicator) {
+  sum_columns <- sort(split_indicator_sum(indicator), method = "radix")
+  is_sum <- length(sum_columns) > 1L
   for (coefficient in block$coefficients) {
-    parsed_coefficient <- parse_exchangeable_coefficient(coefficient)
-    if (indicator %in% parsed_coefficient$variables) {
+    parsed_coefficient <- parse_coefficient_name(coefficient)
+    if (indicator %in% all.vars(parsed_coefficient)) {
+      return(TRUE)
+    }
+    # A sum such as I(a + b) is not a variable, so look for it in the parts of
+    # the coefficient, in any order.
+    if (is_sum && has_indicator_sum(parsed_coefficient, sum_columns)) {
+      return(TRUE)
+    }
+  }
+  return(FALSE)
+}
+
+# The columns of a symbol or a sum in parsed code, ignoring I() and grouping
+# brackets: c("a", "b", "c") for (a + b) + c. NULL for anything else.
+find_parsed_sum_columns <- function(x) {
+  if (is.symbol(x)) {
+    return(as.character(x))
+  }
+  if (rlang::is_call(x, c("I", "("), n = 1L, ns = "")) {
+    return(find_parsed_sum_columns(x[[2L]]))
+  }
+  if (rlang::is_call(x, "+", n = 2L, ns = "")) {
+    left <- find_parsed_sum_columns(x[[2L]])
+    right <- find_parsed_sum_columns(x[[3L]])
+    if (!is.null(left) && !is.null(right)) {
+      return(c(left, right))
+    }
+  }
+  return(NULL)
+}
+
+# TRUE when an expression has a sum of exactly these sorted columns in it.
+# A larger sum such as a + b + c does not contain a + b, and a - b is no sum.
+has_indicator_sum <- function(x, columns) {
+  parsed_columns <- find_parsed_sum_columns(x)
+  if (length(parsed_columns) > 1L) {
+    return(identical(sort(parsed_columns, method = "radix"), columns))
+  }
+  if (!is.call(x)) {
+    return(FALSE)
+  }
+  # Go through the arguments by position, because one can be empty, as in
+  # m[, 1].
+  for (i in seq_along(x)[-1L]) {
+    if (is.call(x[[i]]) && has_indicator_sum(x[[i]], columns)) {
       return(TRUE)
     }
   }
@@ -627,10 +849,7 @@ block_contains_indicator <- function(block, indicator) {
 # Split only formula interactions. Backticked symbols are returned as their
 # exact column names, while expressions such as `log(time)` remain intact.
 split_exchangeable_interaction <- function(coefficient) {
-  parsed_expression <- tryCatch(
-    str2lang(coefficient),
-    error = function(e) NULL
-  )
+  parsed_expression <- parse_coefficient_name(coefficient)
   if (is.null(parsed_expression)) {
     return(NULL)
   }
@@ -649,10 +868,124 @@ split_exchangeable_interaction <- function(coefficient) {
     if (is.symbol(x)) {
       return(as.character(x))
     }
-    return(deparse1(x))
+    return(sort_indicator_sum(deparse1(x)))
   }
 
   return(flatten_interaction_parts(parsed_expression))
+}
+
+# Find the shared indicators to try for a difference indicator, in order.
+# prepare_dyad_data() makes a composition indicator, such as .is_female_x_male,
+# only for an exchangeable composition. A distinguishable composition has only
+# its two role indicators, so its shared block adds them up.
+find_shared_indicators_to_try <- function(
+  difference_indicator,
+  contrast_prefix,
+  indicator_pattern
+) {
+  # 1. Each composition enters a shared sum by its composition indicator or by
+  # its role indicators. Start with an empty sum and add one composition at a
+  # time, both ways.
+  sums <- list(character())
+  for (contrast in split_indicator_sum(difference_indicator)) {
+    # .member_contrast_female_x_male_arbitrary belongs to female_x_male.
+    composition <- sub(contrast_prefix, "", contrast, fixed = TRUE)
+    composition <- sub("_arbitrary$", "", composition)
+    composition_indicator <- sub(
+      "{comp-role}",
+      composition,
+      indicator_pattern,
+      fixed = TRUE
+    )
+
+    # A composition of two different roles, such as female_x_male, may use
+    # its two role indicators.
+    roles <- strsplit(composition, dyad_composition_sep, fixed = TRUE)[[1L]]
+    role_indicators <- composition_indicator
+    if (length(roles) == 2L && roles[[1L]] != roles[[2L]]) {
+      role_indicators <- paste0(
+        composition_indicator,
+        dyad_composition_role_sep,
+        roles
+      )
+    }
+    # Composition indicators come first. They were the only shared indicators
+    # before sums were supported, so models that use them keep their pairing.
+    extended_sums <- list()
+    for (indicators in list(composition_indicator, role_indicators)) {
+      for (columns in sums) {
+        extended_sums[[length(extended_sums) + 1L]] <- c(columns, indicators)
+      }
+    }
+    sums <- unique(extended_sums)
+  }
+
+  # 2. Write each sum as matching compares it, with sorted columns.
+  shared_indicators <- character()
+  for (columns in sums) {
+    shared_indicators <- c(
+      shared_indicators,
+      format_indicator_sum(sort(columns, method = "radix"))
+    )
+  }
+  return(shared_indicators)
+}
+
+# Split every coefficient into its parts: the pieces of an interaction, such as
+# I(c1 + c2) and time in I(c1 + c2):time, and the two factors of I(a * b). A
+# sum stays one part, so matching can find a pooled indicator by its name.
+split_exchangeable_terms <- function(coefficients) {
+  parts <- character()
+  for (coefficient in coefficients) {
+    parts <- c(
+      parts,
+      split_exchangeable_interaction(coefficient),
+      parse_exchangeable_coefficient(coefficient)$literal_product
+    )
+  }
+  return(parts)
+}
+
+# One column stays as it is. Several become a sum as R prints it, I(a + b).
+format_indicator_sum <- function(columns) {
+  if (length(columns) == 1L) {
+    return(columns)
+  }
+  return(paste0("I(", paste(columns, collapse = " + "), ")"))
+}
+
+# The columns of a sum as R prints it: c("a", "b") for I(a + b). A part
+# without I() is one column. Any other I() term, such as I(a - b), gives NULL.
+split_indicator_sum <- function(part) {
+  if (!startsWith(part, "I(")) {
+    return(part)
+  }
+  columns <- parse_exchangeable_coefficient(part)$variables
+  if (!identical(part, format_indicator_sum(columns))) {
+    return(NULL)
+  }
+  return(columns)
+}
+
+# Write a sum with its columns in sorted order, so that I(b + a) and I(a + b)
+# are the same term. Any other part is returned as it is.
+sort_indicator_sum <- function(part) {
+  columns <- split_indicator_sum(part)
+  if (length(columns) < 2L) {
+    return(part)
+  }
+  # The radix method sorts the same way in every locale.
+  return(format_indicator_sum(sort(columns, method = "radix")))
+}
+
+# TRUE for one generated member contrast, or for a sum of them as R prints it,
+# such as I(c1 + c2). Other expressions, such as I(c1 - c2), give FALSE.
+is_member_contrast_indicator <- function(part) {
+  columns <- split_indicator_sum(part)
+  return(
+    length(columns) > 0L &&
+      all(is_generated_exchangeable_difference_indicator(columns))
+  )
 }
 
 # Remove the shared/difference indicator so both blocks use common term names.
@@ -685,12 +1018,17 @@ exchangeable_underlying_terms <- function(coefficients, indicator = "1") {
         # I(idiff * time) becomes c("idiff", "time").
         term_parts <- literal_product
       } else {
-        # support:idiff:time becomes c("support", "idiff", "time"). Uses of
-        # the indicator inside any other expression are not interpreted.
+        # support:idiff:time becomes c("support", "idiff", "time"). A sum
+        # such as I(a + b) stays one part, so it can be the indicator. Any
+        # other indicator must be a variable, so `(Intercept)` can't be one.
+        # Uses of the indicator inside any other expression are not
+        # interpreted.
         term_parts <- split_exchangeable_interaction(coefficient)
+        is_sum_or_variable <- length(split_indicator_sum(indicator)) > 1L ||
+          indicator %in% parsed_coefficient$variables
         if (
           is.null(term_parts) ||
-            !indicator %in% parsed_coefficient$variables ||
+            !is_sum_or_variable ||
             sum(term_parts == indicator) != 1L
         ) {
           return(NULL)
@@ -765,31 +1103,50 @@ is_generated_exchangeable_difference_indicator <- function(column_names) {
     )
 }
 
-find_exchangeable_difference_indicator <- function(coefficients) {
+# Find the member contrast, or the sum of contrasts, that marks a difference
+# block. NA when the block uses no generated member contrast.
+find_exchangeable_difference_indicator <- function(block) {
+  # 1. Find the generated member contrasts that the block uses anywhere.
   variables <- character()
-  for (coefficient in coefficients) {
+  for (coefficient in block$coefficients) {
     variables <- c(
       variables,
       parse_exchangeable_coefficient(coefficient)$variables
     )
   }
-  generated_indicators <- unique(
+  contrasts <- unique(
     variables[is_generated_exchangeable_difference_indicator(variables)]
   )
+  if (length(contrasts) == 0L) {
+    return(NA_character_)
+  }
 
-  if (length(generated_indicators) > 1L) {
+  # 2. Find the one term part that is a contrast or a sum of contrasts.
+  indicators <- character()
+  for (part in unique(split_exchangeable_terms(block$coefficients))) {
+    if (is_member_contrast_indicator(part)) {
+      indicators <- c(indicators, part)
+    }
+  }
+  if (length(indicators) != 1L) {
+    indicator <- format_indicator_sum(contrasts)
+    if (length(contrasts) == 1L) {
+      stop(
+        "Automatic matching can't read the member contrast in difference ",
+        "block `", block$term, "`. Use `0 + ", indicator, "` for the intercept ",
+        "and `", indicator, ":term` for slopes.",
+        call. = FALSE
+      )
+    }
     stop(
-      "A difference block contains more than one generated difference ",
-      "indicator: `", paste(generated_indicators, collapse = "`, `"),
-      "`. Put each ",
-      "exchangeable composition in a separate random-effect block.",
+      "Automatic matching can't find one contrast or one sum of contrasts in ",
+      "difference block `", block$term, "`. Use one difference block per ",
+      "contrast. To pool compositions, use `0 + ", indicator, "` for the ",
+      "intercept and `", indicator, ":term` for slopes.",
       call. = FALSE
     )
   }
-  if (length(generated_indicators) == 0L) {
-    return(NA_character_)
-  }
-  return(generated_indicators[[1L]])
+  return(indicators)
 }
 
 # Validate -1/+1 difference coding on rows designated by `shared_indicator`.
@@ -811,7 +1168,8 @@ validate_exchangeable_coding <- function(
 
   # 2. Obtain the difference values. The fitted frame may not retain the source
   # column, so warn when validation is impossible. Wholly omitted difference
-  # blocks never call this validator.
+  # blocks never call this validator. recover_exchangeable_covariance() has
+  # sorted the sums in the frame's names, as matching writes them.
   if (!idiff %in% names(model_frame)) {
     warning(
       pair_context, "`", idiff,
@@ -960,11 +1318,11 @@ validate_exchangeable_coding <- function(
     )
   }
 
-  # 7. Generated indicators code both members of every dyad and keep each
-  # member's position by construction, so a one-sided group only means a
-  # missing partner. A custom indicator can also give both members the same
-  # code, so check it further.
-  if (is_generated_exchangeable_difference_indicator(idiff)) {
+  # 7. Generated indicators, alone or added up, code both members of every
+  # dyad and keep each member's position by construction, so a one-sided group
+  # only means a missing partner. A custom indicator can also give both members
+  # the same code, so check it further.
+  if (is_member_contrast_indicator(idiff)) {
     return(invisible(NULL))
   }
   if (any(!has_both_positions)) {
@@ -1037,7 +1395,7 @@ build_exchangeable_pair <- function(
   shared_terms <- character()
   if (has_shared_block) {
     shared_block <- blocks[[shared_block_index]]
-    if (!is.null(idiff) && block_contains_indicator(shared_block, idiff)) {
+    if (!is.null(idiff) && has_block_indicator(shared_block, idiff)) {
       stop(
         "The selected shared block contains the difference indicator `", idiff,
         "`. Select the block that represents shared random effects instead.",
@@ -1065,7 +1423,7 @@ build_exchangeable_pair <- function(
     difference_block <- blocks[[difference_block_index]]
     if (
       !identical(shared_indicator, "1") &&
-        block_contains_indicator(difference_block, shared_indicator)
+        has_block_indicator(difference_block, shared_indicator)
     ) {
       stop(
         "The selected difference block contains the shared indicator `",
@@ -1079,10 +1437,16 @@ build_exchangeable_pair <- function(
       idiff
     )
     if (is.null(difference_terms)) {
+      unmatched <- find_unmatched_coefficients(
+        difference_block$coefficients,
+        idiff
+      )
       stop(
-        "Difference indicator `", idiff,
-        "` must identify every coefficient in the selected difference block. ",
-        "For slopes, use `", idiff, ":term` or `I(", idiff, " * term)`.",
+        "Can't match `", paste(unmatched, collapse = "`, `"),
+        "` in difference block `", difference_block$term,
+        "` with the difference indicator `", idiff, "`. Check ",
+        "`difference_indicator`. For example, use `0 + indicator` for the ",
+        "intercept and `indicator:term` for slopes.",
         call. = FALSE
       )
     }
@@ -1104,8 +1468,10 @@ build_exchangeable_pair <- function(
 }
 
 # Describe the terms that are in only one of the two fitted blocks of a pair,
-# or return NULL. Such terms are treated as left out of the other block.
-describe_one_sided_terms <- function(blocks, pair) {
+# or return NULL. Such terms are treated as left out of the other block. The
+# block terms come last, because R cuts long warnings and pooled blocks can be
+# long. `advice` goes before them.
+describe_one_sided_terms <- function(blocks, pair, advice = NULL) {
   if (is.na(pair$shared_block_index) || is.na(pair$difference_block_index)) {
     return(NULL)
   }
@@ -1115,44 +1481,54 @@ describe_one_sided_terms <- function(blocks, pair) {
     return(NULL)
   }
 
-  text <- paste0(
-    "The shared block `", blocks[[pair$shared_block_index]]$term,
-    "` and the difference block `", blocks[[pair$difference_block_index]]$term,
-    "` have different terms."
-  )
+  text <- "The paired blocks have different terms."
   if (length(shared_only) > 0L) {
-    text <- paste0(
-      text, " Only in the shared block: ",
-      paste0("`", shared_only, "`", collapse = ", "),
-      ". Both members get the same random effect for these terms."
+    text <- c(
+      text,
+      paste0(
+        "Only in the shared block: ",
+        paste0("`", shared_only, "`", collapse = ", "),
+        ". Both members get the same random effect for these terms."
+      )
     )
   }
   if (length(difference_only) > 0L) {
-    text <- paste0(
-      text, " Only in the difference block: ",
-      paste0("`", difference_only, "`", collapse = ", "),
-      ". The two members get opposite random effects for these terms."
+    text <- c(
+      text,
+      paste0(
+        "Only in the difference block: ",
+        paste0("`", difference_only, "`", collapse = ", "),
+        ". The two members get opposite random effects for these terms."
+      )
     )
   }
-  return(text)
+  text <- c(
+    text,
+    advice,
+    paste0(
+      "Shared block: `", blocks[[pair$shared_block_index]]$term,
+      "`. Difference block: `", blocks[[pair$difference_block_index]]$term,
+      "`."
+    )
+  )
+  return(paste(text, collapse = " "))
 }
 
+# Find the shared blocks, among `shared_block_indices`, that use
+# `shared_indicator`, have the same group as the difference block, and have at
+# least one term in common with it.
 find_exchangeable_shared_candidates <- function(
   blocks,
   difference_block_index,
   difference_terms,
   shared_indicator,
-  excluded_difference_indices = integer()
+  shared_block_indices
 ) {
   shared_candidate_indices <- integer()
   difference_group <- blocks[[difference_block_index]]$group
 
-  for (i in seq_along(blocks)) {
-    if (
-      i == difference_block_index ||
-        i %in% excluded_difference_indices ||
-        !identical(blocks[[i]]$group, difference_group)
-    ) {
+  for (i in shared_block_indices) {
+    if (!identical(blocks[[i]]$group, difference_group)) {
       next
     }
 
@@ -1160,7 +1536,6 @@ find_exchangeable_shared_candidates <- function(
       blocks[[i]]$coefficients,
       shared_indicator
     )
-    # The terms may differ, but at least one must be in both blocks.
     if (
       !is.null(shared_terms) &&
         any(shared_terms %in% difference_terms)
@@ -1171,156 +1546,75 @@ find_exchangeable_shared_candidates <- function(
   return(shared_candidate_indices)
 }
 
-# Match every block containing one generated difference indicator to exactly
-# one shared block with the same group and at least one term in common.
-match_blocks_for_exchangeable_indicator <- function(
-  blocks,
-  idiff,
-  shared_indicator,
-  fallback_indicator = NULL,
-  model_frame = NULL,
-  group_ids = NULL
-) {
-  inventory <- format_exchangeable_block_inventory(blocks)
-  difference_block_indices <- integer()
-
-  # 1. Find all valid difference blocks using this indicator.
-  for (i in seq_along(blocks)) {
-    if (!block_contains_indicator(blocks[[i]], idiff)) {
-      next
+# Find the coefficients that don't fit `indicator`, to name them in an error.
+# Each one is checked on its own.
+find_unmatched_coefficients <- function(coefficients, indicator) {
+  unmatched <- character()
+  for (coefficient in coefficients) {
+    if (is.null(exchangeable_underlying_terms(coefficient, indicator))) {
+      unmatched <- c(unmatched, coefficient)
     }
-    if (is.null(exchangeable_underlying_terms(
-      blocks[[i]]$coefficients,
-      idiff
-    ))) {
-      stop(
-        "`", idiff, "` must identify every coefficient in its difference ",
-        "block. For slopes, use `", idiff, ":term` or `I(", idiff,
-        " * term)`.",
-        inventory,
-        call. = FALSE
-      )
-    }
-    difference_block_indices <- c(difference_block_indices, i)
   }
-
-  if (length(difference_block_indices) == 0L) {
-    stop(
-      "No difference block contains `", idiff, "`.",
-      " Check the indicator name, or supply `block_pairings` explicitly if the model ",
-      "uses custom block definitions.",
-      inventory,
-      call. = FALSE
-    )
-  }
-
-  # 2. For each difference block, try the requested shared indicator first.
-  # Try the fallback only when that first search finds no candidates.
-  matched_pairs <- list()
-  for (difference_block_index in difference_block_indices) {
-    difference_terms <- exchangeable_underlying_terms(
-      blocks[[difference_block_index]]$coefficients,
-      idiff
-    )
-    selected_shared_indicator <- shared_indicator
-    shared_candidate_indices <- find_exchangeable_shared_candidates(
-      blocks,
-      difference_block_index,
-      difference_terms,
-      selected_shared_indicator,
-      excluded_difference_indices = difference_block_indices
-    )
-    if (length(shared_candidate_indices) == 0L &&
-        !is.null(fallback_indicator)) {
-      selected_shared_indicator <- fallback_indicator
-      shared_candidate_indices <- find_exchangeable_shared_candidates(
-        blocks,
-        difference_block_index,
-        difference_terms,
-        selected_shared_indicator,
-        excluded_difference_indices = difference_block_indices
-      )
-    }
-
-    # 3. Exactly one shared block must fit. Ambiguous structures require
-    # explicit `block_pairings`.
-    if (length(shared_candidate_indices) != 1L) {
-      problem <- if (length(shared_candidate_indices) == 0L) {
-        "No"
-      } else {
-        "More than one"
-      }
-      stop(
-        problem, " shared block matched difference block `",
-        blocks[[difference_block_index]]$term,
-        "`. Matching requires the same group and at least one term in common.",
-        " Supply `block_pairings` explicitly to select the intended blocks.",
-        inventory,
-        call. = FALSE
-      )
-    }
-
-    pair <- build_exchangeable_pair(
-      blocks,
-      shared_candidate_indices[[1L]],
-      difference_block_index,
-      idiff,
-      selected_shared_indicator
-    )
-    group <- blocks[[difference_block_index]]$group
-    validate_exchangeable_coding(
-      model_frame,
-      idiff,
-      selected_shared_indicator,
-      group_ids = group_ids[[group]],
-      group_name = if (is.null(group_ids)) NULL else group
-    )
-    one_sided_terms <- describe_one_sided_terms(blocks, pair)
-    if (!is.null(one_sided_terms)) {
-      warning(
-        one_sided_terms,
-        " If you left these terms out on purpose, you can confirm this in ",
-        "`block_pairings`. List every pair you want returned there. ",
-        "Otherwise, check the model formula.",
-        call. = FALSE
-      )
-    }
-    matched_pairs[[length(matched_pairs) + 1L]] <- pair
-  }
-  return(matched_pairs)
+  return(unmatched)
 }
 
+# Find the model-frame columns that add up two compact composition indicators
+# and are 1 on every fitted row, such as I(.is_female + .is_male) in data with
+# one distinguishable composition.
+find_compact_role_sums <- function(model_frame, indicator_prefix) {
+  role_sums <- character()
+  for (column in unique(names(model_frame))) {
+    summed_columns <- split_indicator_sum(column)
+    # `%in%` also rejects missing values.
+    is_role_sum <- length(summed_columns) == 2L &&
+      all(startsWith(summed_columns, indicator_prefix)) &&
+      all(model_frame[[column]] %in% 1)
+    if (is_role_sum) {
+      role_sums <- c(role_sums, column)
+    }
+  }
+  return(role_sums)
+}
+
+# Match every difference block (a block that uses a generated member contrast)
+# to exactly one shared block with the same group and at least one term in
+# common.
 match_exchangeable_residual_blocks <- function(
   blocks,
   model_frame = NULL,
   group_ids = NULL
 ) {
-  # 1. Discover generated difference indicators across all extracted blocks.
+  inventory <- format_exchangeable_block_inventory(blocks)
+
+  # 1. Find the difference indicator of each block. NA marks other blocks.
   difference_indicators <- rep(NA_character_, length(blocks))
   for (i in seq_along(blocks)) {
     difference_indicators[[i]] <- find_exchangeable_difference_indicator(
-      blocks[[i]]$coefficients
+      blocks[[i]]
     )
   }
-  difference_indicators <- unique(
-    difference_indicators[!is.na(difference_indicators)]
-  )
-  if (length(difference_indicators) == 0L) {
+  difference_block_indices <- which(!is.na(difference_indicators))
+  shared_block_indices <- which(is.na(difference_indicators))
+  if (length(difference_block_indices) == 0L) {
     stop(
       "No supported `.member_contrast_arbitrary` ",
       "or `.member_contrast_*_arbitrary` difference block was found.",
       " Supply `block_pairings` explicitly if the model uses custom ",
       "difference-indicator names.",
-      format_exchangeable_block_inventory(blocks),
+      inventory,
       call. = FALSE
     )
   }
+  # An ordinary shared intercept is a safe fallback when all difference blocks
+  # use the same indicator. Step 3 also allows it for a contrast that covers
+  # every fitted row.
+  can_use_intercept <- length(unique(
+    difference_indicators[difference_block_indices]
+  )) == 1L
 
-  # 2. Match each discovered difference indicator independently. An ordinary
-  # shared intercept is a safe fallback only when there is one such indicator.
-  matched_pairs <- list()
+  # 2. Look up the names of the generated columns. Derive both naming forms
+  # from the same specifications used for display.
   column_specs <- generated_column_spec_lookup()
-  # Derive both naming forms from the same specifications used for display.
   short_member_contrast_name <- column_specs$short_column_pattern[
     column_specs$model_family == "composition" &
       column_specs$column_role == "member_contrast"
@@ -1329,6 +1623,12 @@ match_exchangeable_residual_blocks <- function(
     column_specs$model_family == "composition" &
       column_specs$column_role == "composition_indicator"
   ]
+  short_composition_indicator_prefix <- sub(
+    "{role}",
+    "",
+    short_composition_indicator_pattern,
+    fixed = TRUE
+  )
   qualified_member_contrast_pattern <- column_specs$column_pattern[
     column_specs$model_family == "composition" &
       column_specs$column_role == "member_contrast"
@@ -1344,65 +1644,202 @@ match_exchangeable_residual_blocks <- function(
       column_specs$column_role == "composition_indicator"
   ]
 
-  for (idiff in difference_indicators) {
-    if (identical(idiff, short_member_contrast_name)) {
-      # A compact member contrast can only represent one exchangeable
-      # composition, whose compact shared indicator uses "exchangeable".
-      shared_indicator <- sub(
+  # 3. Match each difference block on its own, in the fitted order.
+  matched_pairs <- list()
+  used_shared_indices <- integer()
+  for (difference_block_index in difference_block_indices) {
+    idiff <- difference_indicators[[difference_block_index]]
+    difference_block <- blocks[[difference_block_index]]
+    difference_terms <- exchangeable_underlying_terms(
+      difference_block$coefficients,
+      idiff
+    )
+    if (is.null(difference_terms)) {
+      unmatched <- find_unmatched_coefficients(
+        difference_block$coefficients,
+        idiff
+      )
+      stop(
+        "Can't match `", paste(unmatched, collapse = "`, `"),
+        "` in difference block `", difference_block$term,
+        "` with the member contrast `", idiff, "`. Use `0 + ", idiff,
+        "` for the intercept and `", idiff, ":term` for slopes.",
+        call. = FALSE
+      )
+    }
+
+    is_compact_contrast <- identical(idiff, short_member_contrast_name)
+    if (is_compact_contrast) {
+      # Data with one composition get compact names. Its shared block is an
+      # ordinary intercept, tried below, or the compact composition indicator
+      # of an exchangeable composition.
+      shared_indicators <- sub(
         "{role}",
         "exchangeable",
         short_composition_indicator_pattern,
         fixed = TRUE
       )
     } else {
-      composition_suffix <- sub(
-        qualified_member_contrast_prefix,
-        "",
+      shared_indicators <- find_shared_indicators_to_try(
         idiff,
-        fixed = TRUE
+        qualified_member_contrast_prefix,
+        qualified_composition_indicator_pattern
       )
-      composition_suffix <- sub("_arbitrary$", "", composition_suffix)
-      shared_indicator <- sub(
-        "{comp-role}",
-        composition_suffix,
-        qualified_composition_indicator_pattern,
-        fixed = TRUE
+    }
+    # A contrast that is -1 or +1 on every fitted row belongs to every dyad, so
+    # an ordinary intercept can be its shared block. A contrast for some
+    # compositions only is 0 on the other rows.
+    contrast_values <- model_frame[[idiff]]
+    contrast_covers_every_row <- is.numeric(contrast_values) &&
+      all(contrast_values %in% c(-1, 1))
+    can_use_intercept_for_block <- can_use_intercept ||
+      contrast_covers_every_row
+    # Try a block without an indicator right after the composition
+    # indicators and before any role sums, as before sums were supported, so a
+    # model that has both keeps its earlier pairing. When the contrast is 0 on
+    # some rows, such a block can only pass the coding check if no other block
+    # fits, so try it last. A contrast that is only in a product, such as
+    # I(contrast * day), has no column, so its rows are unknown.
+    contrast_misses_rows <- is.numeric(contrast_values) &&
+      !contrast_covers_every_row
+    if (can_use_intercept_for_block && !contrast_misses_rows) {
+      shared_indicators <- append(shared_indicators, "1", after = 1L)
+    } else if (can_use_intercept_for_block) {
+      shared_indicators <- c(shared_indicators, "1")
+    }
+
+    # Try the shared indicators in order and keep the first one that has a
+    # matching shared block. After the loop, `selected_shared_indicator` holds
+    # that indicator.
+    for (selected_shared_indicator in shared_indicators) {
+      shared_candidate_indices <- find_exchangeable_shared_candidates(
+        blocks,
+        difference_block_index,
+        difference_terms,
+        selected_shared_indicator,
+        shared_block_indices
+      )
+      if (length(shared_candidate_indices) > 0L) {
+        break
+      }
+    }
+
+    # Data with one composition may instead add up its two compact role
+    # indicators, such as I(.is_female + .is_male). Such a sum is 1 on every
+    # row, so it is the intercept in another form. Search all such sums
+    # together, so that two matching blocks are ambiguous.
+    if (
+      length(shared_candidate_indices) == 0L &&
+        is_compact_contrast &&
+        can_use_intercept_for_block
+    ) {
+      role_sums <- find_compact_role_sums(
+        model_frame,
+        short_composition_indicator_prefix
+      )
+      # Name the sums in the error below if none match.
+      shared_indicators <- c(shared_indicators, role_sums)
+      for (role_sum in role_sums) {
+        role_sum_indices <- find_exchangeable_shared_candidates(
+          blocks,
+          difference_block_index,
+          difference_terms,
+          role_sum,
+          shared_block_indices
+        )
+        if (length(role_sum_indices) > 0L) {
+          selected_shared_indicator <- role_sum
+          shared_candidate_indices <- c(
+            shared_candidate_indices,
+            role_sum_indices
+          )
+        }
+      }
+    }
+
+    # Exactly one shared block must fit. Ambiguous structures require explicit
+    # `block_pairings`.
+    if (length(shared_candidate_indices) == 0L) {
+      # Name the indicators tried. "1" is a block without an indicator.
+      tried <- paste0("`", shared_indicators[shared_indicators != "1"], "`")
+      tried_text <- paste(tried, collapse = " or ")
+      if ("1" %in% shared_indicators) {
+        tried_text <- paste0(tried_text, ", or with no indicator")
+      }
+      # The advice comes before the list, which can be long for pooled
+      # compositions.
+      stop(
+        "No shared block matches difference block `", difference_block$term,
+        "`. To pair blocks that use other indicators or have no term in ",
+        "common, or if no shared block was fitted, use `block_pairings`. The ",
+        "blocks must have the same group. Automatic matching looks for a ",
+        "block with the group `", difference_block$group, "` and at least one ",
+        "term in common, marked by ", tried_text, ".",
+        inventory,
+        call. = FALSE
+      )
+    }
+    if (length(shared_candidate_indices) > 1L) {
+      # A block with an indicator also needs `shared_indicator`, whose default
+      # is a block without one.
+      indicator_text <- ""
+      if (!identical(selected_shared_indicator, "1")) {
+        indicator_text <- paste0(
+          ", and set `shared_indicator` to ",
+          "the indicator it uses"
+        )
+      }
+      stop(
+        "Shared blocks ",
+        paste0("[", sort(shared_candidate_indices), "]", collapse = ", "),
+        " match difference block `", difference_block$term, "`. To choose ",
+        "one, copy its term into `block_pairings`", indicator_text, ". If two ",
+        "blocks have the same term, refit without the duplicate.",
+        inventory,
+        call. = FALSE
       )
     }
 
-    indicator_pairs <- match_blocks_for_exchangeable_indicator(
+    pair <- build_exchangeable_pair(
       blocks,
+      shared_candidate_indices[[1L]],
+      difference_block_index,
       idiff,
-      shared_indicator = shared_indicator,
-      fallback_indicator = if (length(difference_indicators) == 1L) "1" else NULL,
-      model_frame = model_frame,
-      group_ids = group_ids
+      selected_shared_indicator
     )
-    matched_pairs <- c(matched_pairs, indicator_pairs)
+    group <- difference_block$group
+    validate_exchangeable_coding(
+      model_frame,
+      idiff,
+      selected_shared_indicator,
+      group_ids = group_ids[[group]],
+      group_name = if (is.null(group_ids)) NULL else group
+    )
+    one_sided_terms <- describe_one_sided_terms(
+      blocks,
+      pair,
+      advice = paste(
+        "If you left these terms out on purpose, confirm this in",
+        "`block_pairings` and list every pair you want returned.",
+        "Otherwise, check the model formula."
+      )
+    )
+    if (!is.null(one_sided_terms)) {
+      warning(one_sided_terms, call. = FALSE)
+    }
+    matched_pairs[[length(matched_pairs) + 1L]] <- pair
+    used_shared_indices <- c(used_shared_indices, pair$shared_block_index)
   }
 
-  # 3. Ensure no shared block was assigned to more than one difference block,
-  # then return pairs in the fitted difference-block order.
-  shared_block_indices <- integer()
-  difference_block_indices <- integer()
-  for (pair in matched_pairs) {
-    shared_block_indices <- c(
-      shared_block_indices,
-      pair$shared_block_index
-    )
-    difference_block_indices <- c(
-      difference_block_indices,
-      pair$difference_block_index
-    )
-  }
-  if (anyDuplicated(shared_block_indices)) {
+  # 4. Ensure no shared block was assigned to more than one difference block.
+  if (anyDuplicated(used_shared_indices)) {
     stop(
       "A shared block matched more than one difference block. Supply `block_pairings` ",
       "explicitly so that each shared block is assigned only once.",
       call. = FALSE
     )
   }
-  return(matched_pairs[order(difference_block_indices)])
+  return(matched_pairs)
 }
 
 # User-supplied pair matching -------------------------------------------------
@@ -1493,7 +1930,7 @@ canonicalize_exchangeable_block_term <- function(term) {
       coefficient_parts[[j]] <- if (is.null(part_expression)) {
         trimws(coefficient_parts[[j]])
       } else {
-        deparse1(part_expression)
+        sort_indicator_sum(deparse1(part_expression))
       }
     }
     coefficient_labels[[i]] <- paste(
@@ -1648,6 +2085,29 @@ normalize_supplied_exchangeable_pairs <- function(block_pairings) {
         call. = FALSE
       )
     }
+
+    # An indicator is a column name or a sum of columns, such as I(a + b).
+    # Matching writes a sum with sorted columns, so it may come in any order.
+    for (field in c("shared_indicator", "difference_indicator")) {
+      indicator <- unname(pair[[field]])
+      if (is.null(indicator)) {
+        next
+      }
+      is_unsupported_i_term <- startsWith(indicator, "I(") &&
+        length(split_indicator_sum(indicator)) < 2L
+      if (is_unsupported_i_term) {
+        stop(
+          pair_field_reference(pair_label, field), " is `", indicator, "`. ",
+          "Write one column by its name, or a sum as `I(a + b)`: different ",
+          "columns whose names need no backticks, with single spaces around ",
+          "`+` and no inner parentheses. If the fitted block uses an unsupported ",
+          "indicator such as `I(a)`, correct it and refit the model.",
+          call. = FALSE
+        )
+      }
+      pair[[field]] <- sort_indicator_sum(indicator)
+    }
+
     if (identical(pair$difference_indicator, "1")) {
       stop(
         pair_field_reference(pair_label, "difference_indicator"),
@@ -1767,7 +2227,7 @@ find_potential_exchangeable_blocks <- function(
     }
     if (
       !is.null(exclude_indicator) &&
-        block_contains_indicator(blocks[[i]], exclude_indicator)
+        has_block_indicator(blocks[[i]], exclude_indicator)
     ) {
       next
     }
@@ -1779,7 +2239,7 @@ find_potential_exchangeable_blocks <- function(
       # the declared indicator, require the user to select or revise it.
       if (
         !identical(indicator, "1") &&
-          block_contains_indicator(block, indicator)
+          has_block_indicator(block, indicator)
       ) {
         potential_block_indices <- c(potential_block_indices, i)
       }

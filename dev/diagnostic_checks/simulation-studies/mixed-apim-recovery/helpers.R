@@ -1,4 +1,5 @@
-# Gaussian parameter recovery for the specifications in dev/vignettes/mixed-apim.Rmd.
+# Gaussian parameter recovery for the specifications in the earlier draft vignette
+# dev/vignettes/mixed-apim.Rmd (last version in commit 8eeadad6).
 pkgload::load_all(quiet = TRUE)
 study_directory <- "dev/diagnostic_checks/simulation-studies"
 

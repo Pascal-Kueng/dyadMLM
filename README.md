@@ -70,6 +70,10 @@ validates dyadic data and creates model-ready columns for:
 - ✅ **Actor-Partner Interdependence Model (APIM):** distinguishable and
   exchangeable dyads
   ([vignette](https://pascal-kueng.github.io/dyadMLM/articles/apim.html)).
+  - ✅ **Multiple compositions in one model:** distinguishable and
+    exchangeable dyads together, so effects can be compared and, where
+    appropriate, pooled across compositions
+    ([vignette](https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.html)).
 - ✅ **Dyad-Individual Model (DIM):** exchangeable dyads
   ([vignette](https://pascal-kueng.github.io/dyadMLM/articles/dim.html)).
 - ✅ **Dyadic Score Model (DSM):** distinguishable dyads
@@ -137,7 +141,6 @@ prepared_data <- prepare_dyad_data(
   # we can fit both a distinguishable and an exchangeable model on the same
   # prepared data.
   role = gender,
-  include_arbitrary_member_contrast = TRUE,
 
   predictors = provided_support,
   model_types = "apim",
@@ -253,7 +256,7 @@ print(covariance, representation = "sdcor")
 ```
 
 Exchangeability gives both partners the same residual variance, while
-the correlation between partners is still estimated freely.
+the residual correlation between partners is still estimated freely.
 
 For illustration, the path diagram from the [APIM
 vignette](https://pascal-kueng.github.io/dyadMLM/articles/apim.html#fitting-the-restricted-exchangeable-apim-with-glmmtmb)

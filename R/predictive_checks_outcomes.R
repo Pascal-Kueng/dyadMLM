@@ -140,7 +140,7 @@ print.dyadMLM_outcome_check <- function(x, ...) print_check_overview(x, "outcome
 #' point outside can occur by chance. Other outcomes show the proportion at or
 #' below each value (ECDF) for the observations and up to 30 simulated datasets.
 #' These simulated curves are not an envelope, so short stretches of the
-#' observed curve outside them can occur by chance.
+#' observed curve outside them are common, even for a correct model.
 #'
 #' The remaining rows compare the response SD (standard deviation of outcome
 #' minus prediction), the largest absolute deviation from prediction, and, when
@@ -150,6 +150,11 @@ print.dyadMLM_outcome_check <- function(x, ...) print_check_overview(x, "outcome
 #' complete cross-sectional dyads with distinct roles, these SDs match the role
 #' SDs of [check_partner_dependence()] with its default
 #' `response = "model-centred"`.
+#' A largest absolute deviation below the left limit means the data have
+#' smaller extremes than the model produces, for example a bounded rating scale
+#' fitted as Gaussian. Summaries with many tied values, such as the number of
+#' zeros, flag a correct model less often than the nominal 5%, because a red
+#' line on a dashed limit is not outside it.
 #' Ordinal summaries depend on the category scores `1, 2, ..., K`. Use a tall
 #' plotting window to keep all rows readable.
 #'
