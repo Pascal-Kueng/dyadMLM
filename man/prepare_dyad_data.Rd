@@ -117,14 +117,28 @@ before exchangeability overrides and pooling. Requires \code{role}. Composition
 references use the same format as \code{set_exchangeable_compositions}. \code{NULL}
 keeps all observed compositions.}
 
-\item{pool_compositions}{Optionally pool exchangeable dyad compositions
-into a shared final composition label. Must be a named list where each name
-is the final composition label and each value is a character vector of
-composition references, for example
+\item{pool_compositions}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#superseded}{\figure{lifecycle-superseded.svg}{options: alt='[Superseded]'}}}{\strong{[Superseded]}} Optionally
+pool exchangeable dyad compositions into a shared final composition label.
+Must be a named list where each name is the final composition label and
+each value is a character vector of composition references, for example
 \code{list(same_sex_couples = c("female-female", "male-male"))}. Only
 exchangeable compositions can be pooled. Each pool must contain at least
 two distinct observed compositions after composition references are
-resolved.}
+resolved.
+
+A model fitted to the pooled data is equivalent to one that adds up the
+compositions' columns with \code{I()} in the formula, such as
+\code{I(.is_female_x_female + .is_male_x_male)} and the sum of their
+\verb{.member_contrast_*} columns. Pooling with \code{I()} is recommended because
+both models can then be fitted on the same dataset, and it's easy to use
+\code{\link[=compare_nested_models]{compare_nested_models()}} to test the pooling. Another advantage is
+greater flexibility and control: the fixed effects and the covariance can
+also be pooled separately. \code{pool_compositions} can be a convenient
+alternative when the pooling is decided in advance, for example based on
+theory. It is also needed to prepare DIM columns for several compositions
+while \code{role} is supplied, because DIM requires one exchangeable
+composition. See the
+\href{https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.html}{vignette on multiple dyad compositions}.}
 
 \item{incomplete_dyads}{How to handle dyads with fewer than two unique
 members across all rows in \code{data}. \code{"error"} stops with an error and
