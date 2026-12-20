@@ -90,7 +90,7 @@ validates dyadic data and creates model-ready columns for:
 
 All models support cross-sectional and intensive longitudinal dyadic data (e.g., daily
 diary data). The package also supports datasets containing multiple dyad compositions
-([vignette](https://pascal-kueng.github.io/dyadMLM/articles/pooling-compositions.html)).
+([vignette](https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.html)).
 
 Preparation options include selecting and pooling compositions, and treating selected
 compositions as exchangeable. APIM/DIM/DSM predictors can be centered, decomposed into 

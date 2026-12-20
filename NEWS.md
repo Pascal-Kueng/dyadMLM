@@ -1,6 +1,6 @@
 # dyadMLM (development version)
 
-* New vignette `vignette("pooling-compositions")` shows how to fit
+* New vignette `vignette("multiple-compositions")` shows how to fit
   distinguishable and exchangeable dyad compositions in one APIM, compare their
   effects, and pool them step by step, in cross-sectional and diary data.
 

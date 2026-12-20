@@ -1,10 +1,10 @@
 ---
-title: "Pooling Dyad Compositions"
+title: "Multiple Dyad Compositions in One Model"
 author: "Pascal Küng"
 bibliography: references.bib
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Pooling Dyad Compositions}
+  %\VignetteIndexEntry{Multiple Dyad Compositions in One Model}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
