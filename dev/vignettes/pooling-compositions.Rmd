@@ -140,22 +140,22 @@ indicator is 1, and 0 otherwise. If we pool all compositions, the indicator is
 1 on every row, and we are back at the ordinary APIM with one intercept.
 
 Exchangeable compositions use the shared and difference blocks of
-@delrosarioPracticalGuideSpecifying2025. Some studies fit same- and
-different-gender couples in one multilevel APIM
-[@westGenderSexualOrientation2008; @spahrGossipCouples2025]. The models of
-@westGenderSexualOrientation2008 give all couples one exchangeable residual
-structure. @wickhamConflictStyleSameSex2016 gave each couple type its own
-exchangeable residual structure. Multiple-group structural equation models give
-each group of dyads its own parameters, and equality constraints can make
-selected parameters equal across groups
-[@ledermannGroupCompositionMultimember2017; @Bolger2025Unified]. For complete
-cross-sectional Gaussian data, the full model below matches the outcome model
-of a three-group structural equation model with exchangeable same-gender
-groups. We know of no earlier multilevel APIM that gives distinguishable
-compositions a distinguishable residual covariance and exchangeable
-compositions an exchangeable one. This vignette shows how to fit such a model
-in R, pool effects or covariance blocks across compositions and test the
-constraints, and extend the model to diary data.
+@delrosarioPracticalGuideSpecifying2025. Some prior studies fit same- and
+different-gender couples in one multilevel APIM, but with restricted residual
+structures: one exchangeable structure for all couples
+[@westGenderSexualOrientation2008; @spahrGossipCouples2025], or one per couple
+type, in which women and men in different-gender couples share one residual
+variance [@wickhamConflictStyleSameSex2016]. If compositions or roles differ,
+such restrictions can distort standard errors and tests, so they should be
+tested rather than assumed. Multiple-group structural equation models can give
+each composition its own structure and test equality constraints
+[@ledermannGroupCompositionMultimember2017], and @Bolger2025Unified are
+developing a unified structural equation approach for distinguishable and
+indistinguishable dyads. I know of no such framework for multilevel models.
+
+This vignette shows how to give each composition its own residual structure in
+a multilevel model in R, pool effects or covariance blocks across compositions
+and test the constraints, and extend the model to diary data.
 
 ## Prepare the data
 
