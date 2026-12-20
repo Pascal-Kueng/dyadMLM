@@ -32,6 +32,15 @@ summed_test_fit <- function(shared_term, data) {
   ))
 }
 
+# The covariance matrix of each pair in a result.
+summed_test_varcov <- function(result) {
+  varcov <- list()
+  for (pair_name in names(result)) {
+    varcov[[pair_name]] <- result[[pair_name]]$varcov
+  }
+  return(varcov)
+}
+
 # A random-effect block as the matching functions receive it from a model.
 summed_test_block <- function(..., group = "coupleID") {
   coefficients <- c(...)
@@ -55,8 +64,8 @@ test_that("a sum of role indicators is matched like a composition indicator", {
     recover_exchangeable_covariance(summed_model)
   )
   expect_equal(
-    lapply(summed_result, `[[`, "varcov"),
-    lapply(column_result, `[[`, "varcov"),
+    summed_test_varcov(summed_result),
+    summed_test_varcov(column_result),
     tolerance = 1e-6
   )
 
@@ -158,8 +167,8 @@ test_that("pooled compositions are matched automatically", {
     recover_exchangeable_covariance(pooled_model)
   )
   expect_equal(
-    lapply(pooled_result, `[[`, "varcov"),
-    lapply(recover_exchangeable_covariance(column_model), `[[`, "varcov"),
+    summed_test_varcov(pooled_result),
+    summed_test_varcov(recover_exchangeable_covariance(column_model)),
     tolerance = 1e-6
   )
 })
@@ -254,7 +263,6 @@ test_that("other forms of sums and contrasts stop with an error", {
       fixed = TRUE
     )
   }
-
 })
 
 test_that("a shared sum matches in any order", {
@@ -388,20 +396,23 @@ test_that("a supplied sum may be written in any order", {
 })
 
 test_that("a sum is found inside other terms, and only a sum", {
-  contains <- function(coefficient) {
-    block_contains_indicator(summed_test_block(coefficient), "I(a + b)")
+  has_sum <- function(coefficient) {
+    return(
+      block_contains_indicator(summed_test_block(coefficient), "I(a + b)")
+    )
   }
-  expect_true(contains("I(b + a):time"))
-  expect_true(contains("I((b + a) * time)"))
-  expect_false(contains("I(a - b)"))
-  expect_false(contains("I(a + b + c)"))
-  expect_false(contains("I((a + b) + c)"))
-  expect_true(
-    block_contains_indicator(summed_test_block("I((a + b) + c)"), "I(a + b + c)")
-  )
+  expect_true(has_sum("I(b + a):time"))
+  expect_true(has_sum("I((b + a) * time)"))
+  expect_false(has_sum("I(a - b)"))
+  expect_false(has_sum("I(a + b + c)"))
+  expect_false(has_sum("I((a + b) + c)"))
+  expect_true(block_contains_indicator(
+    summed_test_block("I((a + b) + c)"),
+    "I(a + b + c)"
+  ))
 
   # An empty argument, as in m[, 1], is skipped.
-  expect_false(contains("m[, 1]"))
+  expect_false(has_sum("m[, 1]"))
 
   # So a fitted difference block with the sum in a product cannot be omitted.
   expect_error(
@@ -451,8 +462,8 @@ test_that("a fitted role sum gives the same result in either order", {
     recover_exchangeable_covariance(male_first)
   )
   expect_equal(
-    lapply(male_first_result, `[[`, "varcov"),
-    lapply(recover_exchangeable_covariance(female_first), `[[`, "varcov"),
+    summed_test_varcov(male_first_result),
+    summed_test_varcov(recover_exchangeable_covariance(female_first)),
     tolerance = 1e-6
   )
 
@@ -614,7 +625,9 @@ test_that("a slope on a reversed sum keeps its singular-fit warning", {
 
   # recover_exchangeable_covariance() sorts the sum in the frame's names.
   frame <- stats::model.frame(model)
-  names(frame) <- vapply(names(frame), sort_indicator_sum, character(1L))
+  for (i in seq_along(frame)) {
+    names(frame)[[i]] <- sort_indicator_sum(names(frame)[[i]])
+  }
   sdcor <- diag(0.001 * stats::sd(data$outcome), 2L)
   pair <- list(
     underlying_terms = "I(x + z)",

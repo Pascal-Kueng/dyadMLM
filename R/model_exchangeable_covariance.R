@@ -269,11 +269,9 @@ recover_exchangeable_covariance <- function(
     )
   }
   # Matching writes a sum in sorted order, so name the columns the same way.
-  names(model_frame) <- vapply(
-    names(model_frame),
-    sort_indicator_sum,
-    character(1L)
-  )
+  for (i in seq_along(model_frame)) {
+    names(model_frame)[[i]] <- sort_indicator_sum(names(model_frame)[[i]])
+  }
 
   # 3. Match each shared block to its member-difference block.
   if (is.null(block_pairings)) {
@@ -650,15 +648,19 @@ parse_exchangeable_coefficient <- function(coefficient) {
 
 # Check whether an indicator occurs anywhere in a random-effect block.
 block_contains_indicator <- function(block, indicator) {
-  columns <- sort(sum_columns(indicator), method = "radix")
+  sum_columns <- sort(split_indicator_sum(indicator), method = "radix")
+  is_sum <- length(sum_columns) > 1L
   for (coefficient in block$coefficients) {
-    parsed <- tryCatch(str2lang(coefficient), error = function(e) NULL)
-    if (indicator %in% all.vars(parsed)) {
+    parsed_coefficient <- tryCatch(
+      str2lang(coefficient),
+      error = function(e) NULL
+    )
+    if (indicator %in% all.vars(parsed_coefficient)) {
       return(TRUE)
     }
     # A sum such as I(a + b) is not a variable, so look for it in the parts of
     # the coefficient, in any order.
-    if (length(columns) > 1L && contains_sum(parsed, columns)) {
+    if (is_sum && has_indicator_sum(parsed_coefficient, sum_columns)) {
       return(TRUE)
     }
   }
@@ -667,16 +669,16 @@ block_contains_indicator <- function(block, indicator) {
 
 # The columns of a symbol or a sum in parsed code, ignoring I() and grouping
 # brackets: c("a", "b", "c") for (a + b) + c. NULL for anything else.
-sum_leaves <- function(x) {
+find_parsed_sum_columns <- function(x) {
   if (is.symbol(x)) {
     return(as.character(x))
   }
   if (rlang::is_call(x, c("I", "("), n = 1L, ns = "")) {
-    return(sum_leaves(x[[2L]]))
+    return(find_parsed_sum_columns(x[[2L]]))
   }
   if (rlang::is_call(x, "+", n = 2L, ns = "")) {
-    left <- sum_leaves(x[[2L]])
-    right <- sum_leaves(x[[3L]])
+    left <- find_parsed_sum_columns(x[[2L]])
+    right <- find_parsed_sum_columns(x[[3L]])
     if (!is.null(left) && !is.null(right)) {
       return(c(left, right))
     }
@@ -686,10 +688,10 @@ sum_leaves <- function(x) {
 
 # TRUE when an expression has a sum of exactly these sorted columns in it.
 # A larger sum such as a + b + c does not contain a + b, and a - b is no sum.
-contains_sum <- function(x, columns) {
-  leaves <- sum_leaves(x)
-  if (length(leaves) > 1L) {
-    return(identical(sort(leaves, method = "radix"), columns))
+has_indicator_sum <- function(x, columns) {
+  sum_columns <- find_parsed_sum_columns(x)
+  if (length(sum_columns) > 1L) {
+    return(identical(sort(sum_columns, method = "radix"), columns))
   }
   if (!is.call(x)) {
     return(FALSE)
@@ -697,7 +699,7 @@ contains_sum <- function(x, columns) {
   # Go through the arguments by position, because one can be empty, as in
   # m[, 1].
   for (i in seq_along(x)[-1L]) {
-    if (is.call(x[[i]]) && contains_sum(x[[i]], columns)) {
+    if (is.call(x[[i]]) && has_indicator_sum(x[[i]], columns)) {
       return(TRUE)
     }
   }
@@ -748,7 +750,7 @@ find_shared_indicators_to_try <- function(
   # its role indicators. Start with an empty sum and add one composition at a
   # time, both ways.
   sums <- list(character())
-  for (contrast in sum_columns(difference_indicator)) {
+  for (contrast in split_indicator_sum(difference_indicator)) {
     # .member_contrast_female_x_male_arbitrary belongs to female_x_male.
     composition <- sub(contrast_prefix, "", contrast, fixed = TRUE)
     composition <- sub("_arbitrary$", "", composition)
@@ -772,10 +774,13 @@ find_shared_indicators_to_try <- function(
     }
     # Composition indicators come first. They were the only shared indicators
     # before sums were supported, so models that use them keep their pairing.
-    sums <- unique(c(
-      lapply(sums, c, composition_indicator),
-      lapply(sums, c, role_indicators)
-    ))
+    extended_sums <- list()
+    for (indicators in list(composition_indicator, role_indicators)) {
+      for (columns in sums) {
+        extended_sums[[length(extended_sums) + 1L]] <- c(columns, indicators)
+      }
+    }
+    sums <- unique(extended_sums)
   }
 
   # 2. Write each sum as matching compares it, with sorted columns.
@@ -814,7 +819,7 @@ format_indicator_sum <- function(columns) {
 
 # The columns of a sum as R prints it: c("a", "b") for I(a + b). A part
 # without I() is one column. Any other I() term, such as I(a - b), gives NULL.
-sum_columns <- function(part) {
+split_indicator_sum <- function(part) {
   if (!startsWith(part, "I(")) {
     return(part)
   }
@@ -828,7 +833,7 @@ sum_columns <- function(part) {
 # Write a sum with its columns in sorted order, so that I(b + a) and I(a + b)
 # are the same term. Any other part is returned as it is.
 sort_indicator_sum <- function(part) {
-  columns <- sum_columns(part)
+  columns <- split_indicator_sum(part)
   if (length(columns) < 2L) {
     return(part)
   }
@@ -839,7 +844,7 @@ sort_indicator_sum <- function(part) {
 # TRUE for one generated member contrast, or for a sum of them as R prints it,
 # such as I(c1 + c2). Other expressions, such as I(c1 - c2), give FALSE.
 is_member_contrast_indicator <- function(part) {
-  columns <- sum_columns(part)
+  columns <- split_indicator_sum(part)
   return(
     length(columns) > 0L &&
       all(is_generated_exchangeable_difference_indicator(columns))
@@ -882,7 +887,7 @@ exchangeable_underlying_terms <- function(coefficients, indicator = "1") {
         # Uses of the indicator inside any other expression are not
         # interpreted.
         term_parts <- split_exchangeable_interaction(coefficient)
-        is_sum_or_variable <- length(sum_columns(indicator)) > 1L ||
+        is_sum_or_variable <- length(split_indicator_sum(indicator)) > 1L ||
           indicator %in% parsed_coefficient$variables
         if (
           is.null(term_parts) ||
@@ -1376,7 +1381,7 @@ match_exchangeable_residual_blocks <- function(
     difference_indicators[difference_block_indices]
   )) == 1L
 
-  # Names of the generated columns, used in step 2. Derive both naming forms
+  # 2. Look up the names of the generated columns. Derive both naming forms
   # from the same specifications used for display.
   column_specs <- generated_column_spec_lookup()
   short_member_contrast_name <- column_specs$short_column_pattern[
@@ -1402,7 +1407,7 @@ match_exchangeable_residual_blocks <- function(
       column_specs$column_role == "composition_indicator"
   ]
 
-  # 2. Match each difference block on its own, in the fitted order.
+  # 3. Match each difference block on its own, in the fitted order.
   matched_pairs <- list()
   used_shared_indices <- integer()
   for (difference_block_index in difference_block_indices) {
@@ -1498,7 +1503,7 @@ match_exchangeable_residual_blocks <- function(
     used_shared_indices <- c(used_shared_indices, pair$shared_block_index)
   }
 
-  # 3. Ensure no shared block was assigned to more than one difference block.
+  # 4. Ensure no shared block was assigned to more than one difference block.
   if (anyDuplicated(used_shared_indices)) {
     stop(
       "A shared block matched more than one difference block. Supply `block_pairings` ",
@@ -1760,7 +1765,9 @@ normalize_supplied_exchangeable_pairs <- function(block_pairings) {
       if (is.null(indicator)) {
         next
       }
-      if (startsWith(indicator, "I(") && length(sum_columns(indicator)) < 2L) {
+      is_unsupported_i_term <- startsWith(indicator, "I(") &&
+        length(split_indicator_sum(indicator)) < 2L
+      if (is_unsupported_i_term) {
         stop(
           pair_field_reference(pair_label, field),
           " must be a column name or a sum of columns as R prints it, such ",
