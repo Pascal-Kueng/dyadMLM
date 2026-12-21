@@ -29,8 +29,8 @@ flags. \code{plot()} redraws a check saved with \code{plot = FALSE}.
 \section{Outcome check pages}{
 
 The first row compares outcome distributions. Ordinal responses use bars for
-all defined categories, with separate 95\% ranges per category, so one red
-point outside can occur by chance. Other outcomes show the proportion at or
+all defined categories, and binary responses bars for 0 and 1, with separate
+95\% ranges per category, so one red point outside can occur by chance. Other outcomes show the proportion at or
 below each value (ECDF) for the observations and up to 30 simulated datasets.
 These simulated curves are not an envelope, so short stretches of the
 observed curve outside them are common, even for a correct model.
@@ -38,7 +38,8 @@ observed curve outside them are common, even for a correct model.
 The remaining rows compare the response SD (standard deviation of outcome
 minus prediction), the largest absolute deviation from prediction, and, when
 the composition has simulated zeros (or observed zeros, for count and Tweedie
-families), the number of zeros. The SD includes random effects, so it does
+families), the number of zeros. Binary outcomes show zeros in the first row
+instead. The SD includes random effects, so it does
 not isolate the model's residual variance or dispersion parameter. For
 complete cross-sectional dyads with distinct roles, these SDs match the role
 SDs of \code{\link[=check_partner_dependence]{check_partner_dependence()}} with its default

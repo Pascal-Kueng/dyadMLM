@@ -47,6 +47,7 @@ the observed data. For a complete example see \code{\link[=check_partner_depende
 Supports unweighted \code{glmmTMB} models with the following families:
 \itemize{
 \item \code{gaussian()}
+\item \code{binomial()} with one 0/1 outcome per row
 \item \code{poisson()}, \code{glmmTMB::compois()}, \code{glmmTMB::genpois()}, \code{glmmTMB::bell()}
 \item \code{glmmTMB::nbinom1()}, \code{glmmTMB::nbinom2()}, \code{glmmTMB::nbinom12()}
 \item \code{glmmTMB::truncated_poisson()}, \code{glmmTMB::truncated_nbinom1()},
@@ -72,6 +73,11 @@ Zero-inflated and hurdle versions are supported where available. Checks
 describe the combined response, including zeros, rather than each model
 component separately. Good agreement does not establish that the zero and
 response components each fit well.
+
+Binary outcomes can be numeric 0/1, logical, or a factor. As in glmmTMB,
+\code{FALSE} and the first factor level are scored 0, and the other values 1.
+Grouped binomial responses, such as \code{cbind(successes, failures)}, and
+proportions are not supported.
 
 Ordinal checks use category scores \verb{1, 2, ..., K} in their fitted order,
 matching \link[glmmTMB:family_glmmTMB]{glmmTMB's predictions}. The checks compare

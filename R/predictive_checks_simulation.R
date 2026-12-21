@@ -33,6 +33,7 @@
 #' @section Supported models:
 #' Supports unweighted `glmmTMB` models with the following families:
 #' - `gaussian()`
+#' - `binomial()` with one 0/1 outcome per row
 #' - `poisson()`, `glmmTMB::compois()`, `glmmTMB::genpois()`, `glmmTMB::bell()`
 #' - `glmmTMB::nbinom1()`, `glmmTMB::nbinom2()`, `glmmTMB::nbinom12()`
 #' - `glmmTMB::truncated_poisson()`, `glmmTMB::truncated_nbinom1()`,
@@ -57,6 +58,11 @@
 #' describe the combined response, including zeros, rather than each model
 #' component separately. Good agreement does not establish that the zero and
 #' response components each fit well.
+#'
+#' Binary outcomes can be numeric 0/1, logical, or a factor. As in glmmTMB,
+#' `FALSE` and the first factor level are scored 0, and the other values 1.
+#' Grouped binomial responses, such as `cbind(successes, failures)`, and
+#' proportions are not supported.
 #'
 #' Ordinal checks use category scores `1, 2, ..., K` in their fitted order,
 #' matching [glmmTMB's predictions][glmmTMB::family_glmmTMB]. The checks compare
@@ -128,7 +134,7 @@ simulate_dyad_responses <- function(model, nsim = 1000, seed = NULL) {
 
   family <- stats::family(model)
   supported <- c(
-    "gaussian", "poisson", "nbinom1", "nbinom2", "nbinom12", "compois", "genpois",
+    "gaussian", "binomial", "poisson", "nbinom1", "nbinom2", "nbinom12", "compois", "genpois",
     "truncated_poisson", "truncated_nbinom1", "truncated_nbinom2",
     "truncated_compois", "truncated_genpois", "tweedie", "Gamma", "beta",
     "lognormal", "skewnormal", "bell", "t", "ordinal"
@@ -136,9 +142,6 @@ simulate_dyad_responses <- function(model, nsim = 1000, seed = NULL) {
   if (!family$family %in% supported) {
     stop("Unsupported family. ",
          "See the supported models in ?simulate_dyad_responses.", call. = FALSE)
-  }
-  if (any(stats::weights(model) != 1)) {
-    stop("Predictive checks currently only support unweighted models.", call. = FALSE)
   }
   # For REML fits, glmmTMB's predict(re.form = NA) estimates the fixed effects
   # again without random effects, so the predictions would not match the model.
@@ -167,10 +170,24 @@ simulate_dyad_responses <- function(model, nsim = 1000, seed = NULL) {
       "simulated data. The checks compare observed and simulated scores."
     ), .frequency = "once", .frequency_id = "dyadMLM_ordinal_scores")
   }
+  if (family$family == "binomial") {
+    # Score responses as glmmTMB does: the first factor level is 0.
+    if (is.factor(observed)) observed <- observed != levels(observed)[1L]
+    if (!is.null(dim(observed)) || !all(observed %in% c(0, 1))) {
+      stop("Binomial models are supported only for one 0/1 outcome per row. ",
+           "Grouped responses and proportions are not supported.", call. = FALSE)
+    }
+    observed <- as.numeric(observed)
+  }
   if (!is.numeric(observed) || !is.null(dim(observed)) ||
       any(!is.finite(observed))) {
     stop("Expected one numeric response per fitted row.",
          call. = FALSE)
+  }
+
+  # glmmTMB also stores binomial trials as weights, so check the response first.
+  if (any(stats::weights(model) != 1)) {
+    stop("Predictive checks currently only support unweighted models.", call. = FALSE)
   }
 
   zero_inflation_model_matrix <- stats::model.matrix(model, component = "zi")
@@ -237,6 +254,10 @@ simulate_dyad_responses <- function(model, nsim = 1000, seed = NULL) {
   if (family$family == "ordinal") {
     # Convert factor columns to category scores before creating the matrix.
     simulated[] <- lapply(simulated, as.numeric)
+  }
+  if (family$family == "binomial") {
+    # glmmTMB returns successes and failures for each draw; keep successes.
+    simulated[] <- lapply(simulated, function(draw) draw[, 1])
   }
   # Transpose to an nsim x nrow(frame) matrix.
   simulated <- t(as.matrix(simulated))

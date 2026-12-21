@@ -1,5 +1,11 @@
 # dyadMLM (development version)
 
+* `simulate_dyad_responses()` and the predictive checks now support
+  `binomial()` models with one 0/1 outcome per row (numeric, logical, or a
+  factor). The outcome check shows bars for 0 and 1. Grouped binomial responses
+  and proportions remain unsupported
+  ([#78](https://github.com/Pascal-Kueng/dyadMLM/issues/78)).
+
 * `pool_compositions` in `prepare_dyad_data()` is superseded for APIMs. It
   still works. The fit is equivalent to a model adding up the compositions'
   indicators and member contrasts with `I()` in the formula. `I()` is
