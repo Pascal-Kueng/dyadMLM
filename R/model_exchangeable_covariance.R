@@ -7,9 +7,7 @@
 #' back into the variances of the two members and the covariance between them.
 #' The result is on the fitted random effects' linear-predictor scale.
 #' In non-Gaussian models, it therefore describes a Gaussian latent covariance,
-#' not response-scale residual covariance. For the model specification,
-#' derivation, and interpretation, see the
-#' [exchangeable APIM vignette](https://pascal-kueng.github.io/dyadMLM/articles/apim.html#exchangeable-residual-structure).
+#' not response-scale residual covariance.
 #'
 #' @param model A fitted `glmmTMB` or single-response `brmsfit` model. For
 #'   `glmmTMB`, only conditional-model random effects are processed.
@@ -17,8 +15,8 @@
 #' @param member Column that identifies the persons, such as `personID`. Required
 #'   with `member_contrast` when dyads have repeated observations.
 #' @param member_contrast Names of your own member contrasts, as a character
-#'   vector. A member contrast is `1` for one member and `-1` for the other, and
-#'   `0` for dyads of other compositions. The contrasts that
+#'   vector. A member contrast is `1` in all rows of one member, `-1` in all rows
+#'   of the other, and `0` for dyads of other compositions. The contrasts that
 #'   [prepare_dyad_data()] adds are found without this argument.
 #' @param posterior For `brms` models, return posterior `"mean"` matrices
 #'   (default), `"median"` matrices, or full posterior `"draws"`. Ignored for
@@ -57,8 +55,8 @@
 #' [vignette on multiple dyad compositions](https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.html).
 #'
 #' @section What the result includes:
-#' The function adds up all blocks of the same level. A level is the dyad, for
-#' example, or the dyad on one day. Each level gets its own result, and so do
+#' The function adds up all blocks of the same level that share a term. A level is
+#' the dyad, for example, or the dyad on one day. Each level gets its own result, and so do
 #' blocks over time, such as `ar1(0 + day | coupleID)`.
 #'
 #' - A shared block gives both members the same random effect. Alone, it gives a
@@ -73,11 +71,6 @@
 #' you left them out by accident. A message names blocks that are not included,
 #' such as `(1 | school)` or separate effects for the two roles.
 #' `glmmTMB::VarCorr()` shows role effects on the member scale already.
-#'
-#' @section Backend note:
-#' In `brms`, `unstr()` can estimate the partner correlation of the residuals
-#' directly, if all dyads share one covariance structure. The result does not
-#' include it.
 #'
 #' @return An `exchangeable_covariance` object: a named list with one element
 #'   per level, composition, and set of terms, named `pair_1`, `pair_2`, and so
@@ -176,15 +169,20 @@ recover_exchangeable_covariance <- function(
   # 2. Find out which member and which composition each row belongs to.
   contrasts <- find_member_contrasts(member_contrast, model_frame, data)
   rows <- describe_fitted_rows(dyad_ids, contrasts, model_frame)
-  member_ids <- resolve_fitted_row_argument(
-    rlang::enquo(member), "member", model_frame, data, allow_null = TRUE
+  # The contrasts from prepare_dyad_data() never change within a person.
+  is_generated <- grepl(
+    paste0("^", generated_contrast_pattern, "$"), member_contrast
   )
-  if (!is.null(member_contrast)) {
+  if (!all(is_generated)) {
+    member_ids <- resolve_fitted_row_argument(
+      rlang::enquo(member), "member", model_frame, data, allow_null = TRUE
+    )
     validate_member_signs(rows, member_ids)
   }
 
   # 3. Sort the grouping factors: dyad level, member level, or neither.
   groups <- sort_exchangeable_groups(extracted$group_ids, rows)
+  validate_two_members(extracted$group_ids, groups, rows)
 
   # 4. Add the residual variance as a block with one more intercept per member, at
   # the level where each member has one row. If there are several such levels, it
@@ -544,6 +542,9 @@ extract_exchangeable_residual_blocks <- function(model) {
 
 # Reading and sorting random-effect blocks ------------------------------------
 
+# The names of the contrasts that prepare_dyad_data() adds.
+generated_contrast_pattern <- "\\.member_contrast_[[:alnum:]_.]*arbitrary"
+
 # Find the member contrasts: the generated columns, such as
 # .member_contrast_arbitrary, and the columns named in `member_contrast`.
 # Returns their values per fitted row. The columns can be in the model or, if
@@ -551,7 +552,7 @@ extract_exchangeable_residual_blocks <- function(model) {
 find_member_contrasts <- function(member_contrast, model_frame, data) {
   # 1. Find the names. A generated name can also be part of a sum, such as
   # I(.member_contrast_a_arbitrary + .member_contrast_b_arbitrary).
-  pattern <- "\\.member_contrast_[[:alnum:]_.]*arbitrary"
+  pattern <- generated_contrast_pattern
   columns <- names(model_frame)
   in_model <- regmatches(columns, gregexpr(pattern, columns))
   in_data <- character()
@@ -816,6 +817,22 @@ validate_member_signs <- function(rows, member_ids) {
     )
   }
   return(invisible(rows))
+}
+
+# Two rows in a group of at most two, such as a couple on one day, must be the two
+# members. A mistake in the person IDs can give both rows the same sign.
+validate_two_members <- function(group_ids, groups, rows) {
+  for (level in unique(stats::na.omit(groups$level))) {
+    ids <- group_ids[[level]]
+    if (max(table(ids)) == 2L && !has_one_row_per_member(ids, rows)) {
+      stop(
+        "Some groups of `", level, "` have two rows of the same member. Check ",
+        "the member contrast and the data for duplicates.",
+        call. = FALSE
+      )
+    }
+  }
+  return(invisible(groups))
 }
 
 # Split a coefficient name such as contrast:x into its parts. A double colon, as

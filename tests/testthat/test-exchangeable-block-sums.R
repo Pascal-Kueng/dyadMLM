@@ -739,7 +739,7 @@ test_that("own contrasts and indicators are named or recognized by value", {
   # Without the contrast of b, its shared variance is not a term of a.
   result <- suppressMessages(recover_exchangeable_covariance(
     model, dyad = coupleID, member = personID,
-      member_contrast = "my_diff_a", data = data
+    member_contrast = "my_diff_a", data = data
   ))
   expect_length(result, 1L)
   expect_equal(
@@ -763,7 +763,7 @@ test_that("one own contrast can serve several compositions", {
   # The opposite sign of the generated contrasts in `data` doesn't matter.
   result <- suppressMessages(recover_exchangeable_covariance(
     model, dyad = coupleID, member = personID,
-      member_contrast = "my_diff", data = data
+    member_contrast = "my_diff", data = data
   ))
   expect_identical(result$pair_1$composition, "a")
   expect_identical(result$pair_2$composition, "b")
@@ -1453,7 +1453,7 @@ test_that("sums of own indicators and contrasts can have slopes", {
   )
   result <- recover_exchangeable_covariance(
     model, dyad = coupleID, member = personID,
-      member_contrast = c("diff_a", "diff_b"), data = data
+    member_contrast = c("diff_a", "diff_b"), data = data
   )
   expect_length(result, 1L)
   rows <- which(data$coupleID == 1L & data$day == 1)
@@ -1580,12 +1580,33 @@ test_that("an own contrast must stay the same within persons", {
   )
   expect_error(recover("my_diff"), "`member = personID`", fixed = TRUE)
 
+  # The contrasts from prepare_dyad_data() don't need `member`.
+  expect_length(recover(".member_contrast_arbitrary"), 1L)
+
   # Cross-sectional data don't need `member`, and partners can be missing.
   data <- data[data$day == 1, ][-1L, ]
   expect_length(recover("my_diff"), 1L)
   expect_error(
     recover("gender"),
     "The member contrast is the same for both members in 59 dyads",
+    fixed = TRUE
+  )
+})
+
+test_that("two rows of the same member on one day stop", {
+  skip_if_not_installed("glmmTMB")
+  data <- block_sum_data()
+  # A typo in the person column also changes the contrast made from it.
+  data$label <- ifelse(data$member == 1, "A", "B")
+  data$label[[2L]] <- "A"
+  data$my_diff <- ifelse(data$label == "A", 1, -1)
+  model <- fit_block_sums("us(1 | couple_day) + us(0 + my_diff | couple_day)", data)
+  expect_error(
+    recover_exchangeable_covariance(
+      model, dyad = coupleID, member = label, member_contrast = "my_diff",
+      data = data
+    ),
+    "Some groups of `couple_day` have two rows of the same member",
     fixed = TRUE
   )
 })

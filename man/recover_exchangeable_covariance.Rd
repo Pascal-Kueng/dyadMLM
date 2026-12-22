@@ -23,8 +23,8 @@ recover_exchangeable_covariance(
 with \code{member_contrast} when dyads have repeated observations.}
 
 \item{member_contrast}{Names of your own member contrasts, as a character
-vector. A member contrast is \code{1} for one member and \code{-1} for the other, and
-\code{0} for dyads of other compositions. The contrasts that
+vector. A member contrast is \code{1} in all rows of one member, \code{-1} in all rows
+of the other, and \code{0} for dyads of other compositions. The contrasts that
 \code{\link[=prepare_dyad_data]{prepare_dyad_data()}} adds are found without this argument.}
 
 \item{posterior}{For \code{brms} models, return posterior \code{"mean"} matrices
@@ -68,9 +68,7 @@ member-difference part, which are hard to interpret. This function turns them
 back into the variances of the two members and the covariance between them.
 The result is on the fitted random effects' linear-predictor scale.
 In non-Gaussian models, it therefore describes a Gaussian latent covariance,
-not response-scale residual covariance. For the model specification,
-derivation, and interpretation, see the
-\href{https://pascal-kueng.github.io/dyadMLM/articles/apim.html#exchangeable-residual-structure}{exchangeable APIM vignette}.
+not response-scale residual covariance.
 }
 \details{
 If the data come from \code{\link[=prepare_dyad_data]{prepare_dyad_data()}}, the model and the dyad column are
@@ -102,8 +100,8 @@ as exchangeable, or to pool compositions, see the
 }
 \section{What the result includes}{
 
-The function adds up all blocks of the same level. A level is the dyad, for
-example, or the dyad on one day. Each level gets its own result, and so do
+The function adds up all blocks of the same level that share a term. A level is
+the dyad, for example, or the dyad on one day. Each level gets its own result, and so do
 blocks over time, such as \code{ar1(0 + day | coupleID)}.
 \itemize{
 \item A shared block gives both members the same random effect. Alone, it gives a
@@ -119,13 +117,6 @@ A warning names terms without a shared or without a difference part, in case
 you left them out by accident. A message names blocks that are not included,
 such as \code{(1 | school)} or separate effects for the two roles.
 \code{glmmTMB::VarCorr()} shows role effects on the member scale already.
-}
-
-\section{Backend note}{
-
-In \code{brms}, \code{unstr()} can estimate the partner correlation of the residuals
-directly, if all dyads share one covariance structure. The result does not
-include it.
 }
 
 \examples{
