@@ -13,7 +13,7 @@
 #'   `glmmTMB`, only conditional-model random effects are processed.
 #' @param dyad Column that identifies the dyads, such as `coupleID`.
 #' @param member Column that identifies the persons, such as `personID`. Required
-#'   with `member_contrast` when dyads have repeated observations.
+#'   for your own `member_contrast` when dyads have repeated observations.
 #' @param member_contrast Names of your own member contrasts, as a character
 #'   vector. A member contrast is `1` in all rows of one member, `-1` in all rows
 #'   of the other, and `0` for dyads of other compositions. The contrasts that
@@ -56,8 +56,8 @@
 #'
 #' @section What the result includes:
 #' The function adds up all blocks of the same level that share a term. A level is
-#' the dyad, for example, or the dyad on one day. Each level gets its own result, and so do
-#' blocks over time, such as `ar1(0 + day | coupleID)`.
+#' the dyad, for example, or the dyad on one day. Each level gets its own result,
+#' and so do blocks over time, such as `ar1(0 + day | coupleID)`.
 #'
 #' - A shared block gives both members the same random effect. Alone, it gives a
 #'   correlation of `1`.
@@ -169,11 +169,12 @@ recover_exchangeable_covariance <- function(
   # 2. Find out which member and which composition each row belongs to.
   contrasts <- find_member_contrasts(member_contrast, model_frame, data)
   rows <- describe_fitted_rows(dyad_ids, contrasts, model_frame)
-  # The contrasts from prepare_dyad_data() never change within a person.
-  is_generated <- grepl(
+  # Only the user's own contrasts can have mistakes. Those from
+  # prepare_dyad_data() never change within a person.
+  has_own_contrast <- !all(grepl(
     paste0("^", generated_contrast_pattern, "$"), member_contrast
-  )
-  if (!all(is_generated)) {
+  ))
+  if (has_own_contrast) {
     member_ids <- resolve_fitted_row_argument(
       rlang::enquo(member), "member", model_frame, data, allow_null = TRUE
     )
@@ -182,7 +183,9 @@ recover_exchangeable_covariance <- function(
 
   # 3. Sort the grouping factors: dyad level, member level, or neither.
   groups <- sort_exchangeable_groups(extracted$group_ids, rows)
-  validate_two_members(extracted$group_ids, groups, rows)
+  if (has_own_contrast) {
+    validate_two_members(extracted$group_ids, groups, rows)
+  }
 
   # 4. Add the residual variance as a block with one more intercept per member, at
   # the level where each member has one row. If there are several such levels, it
@@ -798,22 +801,32 @@ validate_member_signs <- function(rows, member_ids) {
   changes <- duplicated(members[c("dyad", "member")])
   if (any(changes)) {
     stop(
-      "The member contrast changes within ",
-      nrow(unique(members[changes, c("dyad", "member")])), " persons, for ",
-      "example in dyad `", members$dyad[changes][[1L]], "`. A person must have ",
-      "the same value in all rows.",
+      "The member contrast changes within a person, for example in dyad `",
+      members$dyad[changes][[1L]], "` (dyads with this problem: ",
+      length(unique(members$dyad[changes])), "). A person must have the same ",
+      "value in all rows.",
       call. = FALSE
     )
   }
   is_same <- duplicated(members[c("dyad", "sign")])
   if (any(is_same)) {
     stop(
-      "The member contrast is the same for both members in ",
-      length(unique(members$dyad[is_same])), " dyads, for example in dyad `",
-      members$dyad[is_same][[1L]], "`. It must be 1 for one member and -1 for ",
-      "the other. If the contrast is right, check the columns in `dyad` and ",
-      "`member`.",
+      "The member contrast is the same for both members, for example in dyad `",
+      members$dyad[is_same][[1L]], "` (dyads with this problem: ",
+      length(unique(members$dyad[is_same])), "). It must be 1 for one member ",
+      "and -1 for the other. If the contrast is right, check the columns in ",
+      "`dyad` and `member`.",
       call. = FALSE
+    )
+  }
+
+  # A mistake in the person IDs can look like a missing partner.
+  n_members <- table(as.character(members$dyad))
+  if (any(n_members == 1L)) {
+    message(
+      "Dyads with rows of only one member: ", sum(n_members == 1L), " of ",
+      length(n_members), ". If both members took part, check the columns in ",
+      "`member` and `member_contrast`."
     )
   }
   return(invisible(rows))

@@ -811,7 +811,7 @@ test_that("wrong or unnamed contrasts stop", {
       model, dyad = coupleID, member = personID,
       member_contrast = "sex", data = data
     ),
-    "The member contrast is the same for both members in 30 dyads",
+    "The member contrast is the same for both members",
     fixed = TRUE
   )
 
@@ -1570,12 +1570,12 @@ test_that("an own contrast must stay the same within persons", {
   }
   expect_error(
     recover("flips", member = personID),
-    "The member contrast changes within 120 persons",
+    "changes within a person, for example in dyad `1` (dyads with this problem: 60)",
     fixed = TRUE
   )
   expect_error(
     recover("gender", member = personID),
-    "The member contrast is the same for both members in 60 dyads",
+    "for example in dyad `1` (dyads with this problem: 60)",
     fixed = TRUE
   )
   expect_error(recover("my_diff"), "`member = personID`", fixed = TRUE)
@@ -1585,10 +1585,15 @@ test_that("an own contrast must stay the same within persons", {
 
   # Cross-sectional data don't need `member`, and partners can be missing.
   data <- data[data$day == 1, ][-1L, ]
-  expect_length(recover("my_diff"), 1L)
+  expect_message(
+    result <- recover("my_diff"),
+    "Dyads with rows of only one member: 1 of 60.",
+    fixed = TRUE
+  )
+  expect_length(result, 1L)
   expect_error(
     recover("gender"),
-    "The member contrast is the same for both members in 59 dyads",
+    "for example in dyad `2` (dyads with this problem: 59)",
     fixed = TRUE
   )
 })
@@ -1600,7 +1605,9 @@ test_that("two rows of the same member on one day stop", {
   data$label <- ifelse(data$member == 1, "A", "B")
   data$label[[2L]] <- "A"
   data$my_diff <- ifelse(data$label == "A", 1, -1)
-  model <- fit_block_sums("us(1 | couple_day) + us(0 + my_diff | couple_day)", data)
+  model <- fit_block_sums(
+    "us(1 | couple_day) + us(0 + my_diff | couple_day)", data
+  )
   expect_error(
     recover_exchangeable_covariance(
       model, dyad = coupleID, member = label, member_contrast = "my_diff",

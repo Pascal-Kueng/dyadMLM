@@ -20,7 +20,7 @@ recover_exchangeable_covariance(
 \item{dyad}{Column that identifies the dyads, such as \code{coupleID}.}
 
 \item{member}{Column that identifies the persons, such as \code{personID}. Required
-with \code{member_contrast} when dyads have repeated observations.}
+for your own \code{member_contrast} when dyads have repeated observations.}
 
 \item{member_contrast}{Names of your own member contrasts, as a character
 vector. A member contrast is \code{1} in all rows of one member, \code{-1} in all rows
@@ -101,8 +101,8 @@ as exchangeable, or to pool compositions, see the
 \section{What the result includes}{
 
 The function adds up all blocks of the same level that share a term. A level is
-the dyad, for example, or the dyad on one day. Each level gets its own result, and so do
-blocks over time, such as \code{ar1(0 + day | coupleID)}.
+the dyad, for example, or the dyad on one day. Each level gets its own result,
+and so do blocks over time, such as \code{ar1(0 + day | coupleID)}.
 \itemize{
 \item A shared block gives both members the same random effect. Alone, it gives a
 correlation of \code{1}.
