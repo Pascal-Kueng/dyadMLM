@@ -1,11 +1,18 @@
 # dyadMLM (development version)
 
-* `recover_exchangeable_covariance()` now pairs blocks automatically when
-  they share some but not all terms, such as a shared time slope without a
-  difference time slope. Before, this stopped with an error. A warning names
-  the terms found in only one block. With `block_pairings`, a message names
-  them instead, and `print()` lists them under each pair
+* `recover_exchangeable_covariance()` now adds up all shared and difference
+  blocks of a level instead of matching pairs of blocks. You can leave out
+  terms or a whole block, or split a block to leave out some correlations. A
+  warning names what has no shared or no difference part
   ([#176](https://github.com/Pascal-Kueng/dyadMLM/issues/176)).
+  - The new argument `dyad` is required. The function uses it to find out which
+    blocks describe dyads or their members. Others, such as `(1 | school)`, are
+    left out, and a message names them.
+  - `block_pairings` was removed. For your own member contrasts, use the new
+    argument `member_contrast`.
+  - Blocks such as `(1 | personID)` and the residual variance of Gaussian
+    models now add to the members' variances, but not to the covariance between
+    them.
 
 * A subset of a `recover_exchangeable_covariance()` result, such as
   `result[2]`, keeps its class and prints like the full result
@@ -45,17 +52,10 @@
   and the shared block adds up their indicators. The terms of a sum can come
   in any order.
 
-* `recover_exchangeable_covariance()` now pairs blocks with a factor written in
+* `recover_exchangeable_covariance()` now recognizes a factor written in
   the formula, such as `ar1(0 + factor(day) | coupleID)` and
-  `ar1(0 + .member_contrast_arbitrary:factor(day) | coupleID)`. Before,
-  automatic matching missed them, and supplying them in `block_pairings` stopped
-  with an error. A factor column, such as `day_f <- factor(day)`, already
-  worked.
-
-* `recover_exchangeable_covariance()` now stops with an error when a
-  random-effect block uses a factor with a colon in a level, such as `08:30`,
-  or a variable with a colon in its name, such as `factor(day %in% 1:5)`. Such
-  a colon could split one coefficient name into several.
+  `ar1(0 + .member_contrast_arbitrary:factor(day) | coupleID)`. A factor
+  column, such as `day_f <- factor(day)`, already worked.
 
 # dyadMLM 0.3.1
 

@@ -2,61 +2,53 @@
 % Please edit documentation in R/model_exchangeable_covariance.R
 \name{recover_exchangeable_covariance}
 \alias{recover_exchangeable_covariance}
-\title{Recover member-level residual covariance from exchangeable random-effect blocks}
+\title{Recover member-level covariance from exchangeable random-effect blocks}
 \usage{
 recover_exchangeable_covariance(
   model,
-  block_pairings = NULL,
-  posterior = c("mean", "median", "draws")
+  dyad,
+  member_contrast = NULL,
+  posterior = c("mean", "median", "draws"),
+  data = NULL
 )
 }
 \arguments{
 \item{model}{A fitted \code{glmmTMB} or single-response \code{brmsfit} model. For
 \code{glmmTMB}, only conditional-model random effects are processed.}
 
-\item{block_pairings}{\code{NULL} (default) for automatic block matching. Otherwise, supply
-one block-pair specification or a list of block-pair specifications. Each
-pair contains:
-\itemize{
-\item \code{shared_block}: a single string naming the shared random-effect term
-copied from the fitted model formula or an equivalent selector (see
-Details), or \code{NULL} if the entire shared block was omitted when fitting;
-\item \code{difference_block}: a single string naming the member-difference random-effect
-term or an equivalent selector, or \code{NULL} if the entire difference block
-was omitted;
-\item \code{difference_indicator}: the exact name of the difference-indicator
-column used in \code{difference_block}, or the sum as R prints it, such as
-\code{I(c1 + c2)}, when the block adds up member contrasts. It is required
-when \code{difference_block} selects a block and optional when
-\code{difference_block = NULL};
-\item \code{shared_indicator}: needed when the shared block uses an indicator
-column instead of an intercept, as mixed-dyad models do for each
-composition. For \code{us(0 + .is_female_x_female | coupleID)}, it is
-\code{".is_female_x_female"}. This column is 1 on the rows of the
-composition and 0 elsewhere. If the shared block adds up indicator
-columns, give the sum with spaces around \code{+}, such as
-\code{"I(.is_female_x_male_female + .is_female_x_male_male)"}. The default
-\code{"1"} is for a shared block with an ordinary intercept, such as
-\code{us(1 | coupleID)}.
-}}
+\item{dyad}{Column that identifies the dyads, such as \code{coupleID}.}
+
+\item{member_contrast}{Names of your own member contrasts, as a character
+vector. A member contrast is \code{1} for one member and \code{-1} for the other, and
+\code{0} for dyads of other compositions. The contrasts that
+\code{\link[=prepare_dyad_data]{prepare_dyad_data()}} adds are found without this argument.}
 
 \item{posterior}{For \code{brms} models, return posterior \code{"mean"} matrices
 (default), \code{"median"} matrices, or full posterior \code{"draws"}. Ignored for
 \code{glmmTMB} models.}
+
+\item{data}{The data used to fit the model. Needed when the model formula does
+not use the \code{dyad} column or a member contrast, for example because you left
+out all difference blocks.}
 }
 \value{
-An \code{exchangeable_covariance} object: a named list with one element per
-matched block pairing. Each element contains \code{shared_term} and
-\code{difference_term} (each a fitted term string or \code{NULL}), plus the member-level
-variance-covariance matrix in \code{varcov} and its standard-deviation/correlation
-representation in \code{sdcor}, with standard deviations on the diagonal and
-correlations off the diagonal. \code{shared_only_terms} and
-\code{difference_only_terms} name the terms fitted in only one of the two
-blocks. They are empty when the blocks have the same terms or one block
-is \code{NULL}. Covariance dimension labels \code{member_1} and
-\code{member_2} denote arbitrary exchangeable positions, not substantive roles
-or encodings. Caller-supplied outer names are preserved; unnamed pairings
-receive stable names \code{pair_1}, \code{pair_2}, and so on in resolved order.
+An \code{exchangeable_covariance} object: a named list with one element
+per level, composition, and set of terms, named \code{pair_1}, \code{pair_2}, and so
+on. Each element contains:
+\itemize{
+\item \code{composition}: the composition it describes, or \code{""} if there is only one. It is
+also \code{""} if the model doesn't identify it. In that case, supply the fitting
+data in \code{data}, or name one contrast per composition in \code{member_contrast};
+\item \code{shared_term}, \code{difference_term} and \code{member_term}: the blocks that were
+added up, as text;
+\item \code{varcov}: the member-level variance-covariance matrix. \code{member_1} and
+\code{member_2} are arbitrary positions, not roles;
+\item \code{sdcor}: the same matrix as standard deviations (diagonal) and
+correlations;
+\item \code{shared_only_terms} and \code{difference_only_terms}: the terms without a
+difference or without a shared part.
+}
+
 \code{varcov} and \code{sdcor} are matrices, except when \code{posterior = "draws"} for a
 \code{brms} model, where they are draw by coefficient by coefficient arrays.
 \code{brms} quantities are transformed draw by draw before summarizing.
@@ -66,24 +58,39 @@ not agree. The median is also taken element by element, so the resulting
 matrix need not be a valid covariance matrix.
 }
 \description{
-Back-transforms covariance matrices from paired shared and member-difference
-random-effect blocks to the covariance structure of two exchangeable
-members. The result is on the fitted random effects' linear-predictor scale.
+Models for exchangeable dyads split random effects into a shared part and a
+member-difference part, which are hard to interpret. This function turns them
+back into the variances of the two members and the covariance between them.
+The result is on the fitted random effects' linear-predictor scale.
 In non-Gaussian models, it therefore describes a Gaussian latent covariance,
 not response-scale residual covariance. For the model specification,
 derivation, and interpretation, see the
 \href{https://pascal-kueng.github.io/dyadMLM/articles/apim.html#exchangeable-residual-structure}{exchangeable APIM vignette}.
 }
 \details{
-Automatic matching recognizes the compact \code{.member_contrast_arbitrary} and
-composition-qualified \verb{.member_contrast_*_arbitrary} names. It first looks
-for the corresponding \verb{.is_*} shared block. The two blocks must use the
-same grouping factor and have at least one term in common. If a term is in
-only one of them, a warning names it. Most models fitted with
-\code{dyadMLM}-generated columns therefore need only:
+If the model uses the member contrasts from \code{\link[=prepare_dyad_data]{prepare_dyad_data()}}, the model and
+the dyad column are usually enough:
 
-\if{html}{\out{<div class="sourceCode r">}}\preformatted{result <- dyadMLM::recover_exchangeable_covariance(model)
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{result <- dyadMLM::recover_exchangeable_covariance(model, dyad = coupleID)
 print(result)
+}\if{html}{\out{</div>}}
+
+A block or slope with a member contrast is a difference block, any other block
+of the dyad is a shared block. The function adds up all blocks of the same
+level, such as the couple or the couple on one day. You can therefore also split
+a block, for example to leave out the correlation between two slopes.
+
+Terms are compared by name, so write them the same way in every block. For
+example, \code{x:day} and \code{I(x * day)} count as two terms.
+
+For your own contrast:
+
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{# us(1 + time | coupleID) + us(0 + my_diff + my_diff:time | coupleID)
+recover_exchangeable_covariance(
+  model,
+  dyad = coupleID,
+  member_contrast = "my_diff"
+)
 }\if{html}{\out{</div>}}
 
 To fit a distinguishable composition as exchangeable, for example to test
@@ -96,111 +103,68 @@ block:
 }\if{html}{\out{</div>}}
 
 To pool compositions, add up their indicators in the shared block and their
-member contrasts in the difference block. The order of the terms in a sum
-does not matter:
+member contrasts in the difference block:
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{us(0 + I(.is_female_x_female + .is_male_x_male) | coupleID) +
   us(0 + I(.member_contrast_female_x_female_arbitrary +
            .member_contrast_male_x_male_arbitrary) | coupleID)
 }\if{html}{\out{</div>}}
-
-Supply \code{block_pairings} when automatic matching is ambiguous or when a
-model uses custom indicators or leaves out a whole block. You can also use
-it to confirm that you left a term out of one block on purpose. You then get
-a message instead of a warning.
-To specify one pair with a custom difference indicator:
-
-\if{html}{\out{<div class="sourceCode r">}}\preformatted{result <- dyadMLM::recover_exchangeable_covariance(
-  model,
-  block_pairings = list(
-    shared_block = "(1 + time | coupleID)",
-    difference_block = "(0 + my_diff + I(my_diff * time) | coupleID)",
-    difference_indicator = "my_diff"
-  )
-)
-}\if{html}{\out{</div>}}
-
-For multiple covariance levels, wrap the pairings in an outer list. For example,
-in a Gaussian \code{glmmTMB} model fitted with \code{dispformula = ~ 0}, this call
-recovers both a stable dyad-level covariance with an omitted difference
-time slope and the same-occasion partner residual covariance:
-
-\if{html}{\out{<div class="sourceCode r">}}\preformatted{result <- dyadMLM::recover_exchangeable_covariance(
-  model,
-  block_pairings = list(
-    dyad = list(
-      shared_block = "(1 + diaryday | coupleID)",
-      difference_block = "(0 + .member_contrast_arbitrary | coupleID)",
-      difference_indicator =
-        ".member_contrast_arbitrary"
-    ),
-    same_occasion = list(
-      shared_block = "(1 | coupleID:diaryday)",
-      difference_block = "(0 + .member_contrast_arbitrary | coupleID:diaryday)",
-      difference_indicator =
-        ".member_contrast_arbitrary"
-    )
-  )
-)
-}\if{html}{\out{</div>}}
-
-At the dyad level, the fitted model includes a shared time slope but no
-difference time slope. Thus, the two members' time random effects are
-identical at this level, with correlation \code{+1} whenever the shared slope
-variance is non-zero; at zero variance, the correlation is undefined.
-Covariances involving the diary-day slope are therefore supplied entirely by
-the shared block.
-
-The random-effect terms may be copied exactly from the model formula.
-Equivalent backend syntax is also recognized, such as
-\code{(1 + time | group)} and \code{us(1 + time | group)}, or
-\code{(0 + x || group)} and \code{diag(0 + x | group)}. A custom difference-indicator
-name is supplied literally. Difference slopes may be written in either
-interaction order or as a simple product inside \code{I()}. For a sum, write
-slopes as \code{I(c1 + c2):time}.
-
-When a difference block is supplied and the fitted model frame retains the
-indicator columns, \code{difference_indicator} must assign \code{-1} and \code{+1} to the
-two arbitrary member positions consistently within each dyad. For
-composition-specific blocks, it must be zero where \code{shared_indicator} is
-zero.
 }
 \section{What omitted blocks and terms mean}{
 
-\code{recover_exchangeable_covariance()} only describes constraints that were already imposed
-when the model was fitted. It does not remove a block, set a variance to zero,
-or otherwise constrain the supplied model. Describe only the structure that
-was actually fitted.
-
-If a term occurs in only one selected block, the function represents the
-missing coordinate as a structural zero:
+You can leave out terms, or a whole shared or difference block. The result
+then shows the model as it was fitted, and a warning names what is missing, in
+case you left it out by accident:
 \itemize{
-\item A term present only in the shared block has no difference component, so
-the two members have identical random effects for that term.
-\item A term present only in the difference block has no shared component, so
-the two members have equal-magnitude, opposite-sign random effects for
-that term.
+\item If only a shared block has the term, both members have the same random effect.
+Their correlation is \code{1}.
+\item If only a difference block has it, the members have opposite random effects.
+Their correlation is \code{-1}.
+\item If only a block such as \code{(1 | personID)} has it, the members' effects are
+unrelated. Their correlation is \code{0}.
 }
 
-Setting \code{difference_block = NULL} or \code{shared_block = NULL} applies the corresponding rule
-to the entire omitted block. This is valid only when that block is truly
-absent from the fitted model. Do not use \code{NULL} merely to ignore an existing
-block; the resulting back-transformation would be incorrect.
+A block such as \code{(1 | personID)} or a residual variance also counts as the
+difference part of its terms. There is no warning then.
 
-See the constrained-block example in the
+See the example in the
 \href{https://pascal-kueng.github.io/dyadMLM/articles/apim.html#fitted-constraints-and-omitted-blocks}{exchangeable APIM vignette}.
+}
+
+\section{Which blocks count}{
+
+\itemize{
+\item Blocks that group by dyad, or by a part of a dyad such as \code{coupleID:day},
+count as shared and difference blocks. Each such level gets its own result.
+\item Blocks that never group the two members together, such as \code{(1 | personID)},
+add to each member's own variance, but not to the covariance between them.
+If no block of the dyad has the same terms, they are left out, and a message
+names them.
+\item Blocks that group members together with other dyads, such as \code{(1 | school)},
+are left out, and a message names them. The result is then the covariance
+beyond these blocks.
+\item If a composition has no data for a day, its result has no term for that day.
+\item Only dyads with a member contrast are described. Role-specific blocks of
+distinguishable dyads are on the member scale already, see
+\code{glmmTMB::VarCorr()}.
+}
+
+The residual variance of a Gaussian model with an identity link is added at the
+level where each member has one row, such as \code{coupleID:day} in diary data. If
+there is no such level, more than one, or no intercept at that level, a
+message gives the residual variance. With a dispersion formula, a t model or a residual correlation such as \code{ar()} in
+\code{brms}, it is not added, and a result at that level gets a warning. A residual
+variance that \code{dispformula = ~ 0} fixes is not added either.
+
+A product computed in the data, such as \code{x_diff <- my_diff * x}, can't be
+recognized as a difference slope of \code{x}. Write \code{my_diff:x} in the formula, not
+\code{I(my_diff * x)}.
 }
 
 \section{Backend note}{
 
 For \code{glmmTMB}, random effects in non-conditional components are ignored with
-a warning. See the vignette's
-\href{https://pascal-kueng.github.io/dyadMLM/articles/apim.html#exchangeable-random-slope-back-transformation}{extension to exchangeable random slopes}
-section for the manual calculation.
-
-Fit Gaussian \code{glmmTMB} models with \code{dispformula = ~ 0}. Otherwise part of
-each member's variance stays in the residual variance, which the recovered
-covariance does not include.
+a warning.
 
 In \code{brms}, cross-sectional and same-occasion partner dependence can be
 represented directly with
@@ -243,14 +207,14 @@ if (requireNamespace("glmmTMB", quietly = TRUE)) {
     data = example_data
   )
 
-  recover_exchangeable_covariance(model)
+  recover_exchangeable_covariance(model, dyad = coupleID)
 }
 
 }
 \seealso{
 The
 \href{https://pascal-kueng.github.io/dyadMLM/articles/apim.html#exchangeable-residual-structure}{exchangeable APIM vignette}
-for the model specification, covariance derivation, and constrained-block
-example. Run \code{vignette("apim", package = "dyadMLM")} to open the installed
+for the model specification, covariance derivation, and an example with
+omitted terms. Run \code{vignette("apim", package = "dyadMLM")} to open the installed
 version.
 }

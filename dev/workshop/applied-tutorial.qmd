@@ -1072,7 +1072,7 @@ apim_exchangeable_comparison_model <- glmmTMB(
 
 summary(apim_exchangeable_comparison_model)
 
-dyadMLM::recover_exchangeable_covariance(apim_exchangeable_comparison_model)
+dyadMLM::recover_exchangeable_covariance(apim_exchangeable_comparison_model, dyad = coupleID)
 
 ```
 
@@ -1680,7 +1680,7 @@ No need to do so by hand. Rotating back with `dyadMLM`:
 
 ```{r}
 
-dyadMLM::recover_exchangeable_covariance(apim_exchangeable_model)
+dyadMLM::recover_exchangeable_covariance(apim_exchangeable_model, dyad = coupleID)
 
 ```
 
@@ -2276,7 +2276,7 @@ persistence $\rho$ are pooled across members.
 ## Backtransform to member-level variance-covariance structure
 
 ```{r}
-dyadMLM::recover_exchangeable_covariance(ild_apim_exchangeable_ar1_model)
+dyadMLM::recover_exchangeable_covariance(ild_apim_exchangeable_ar1_model, dyad = coupleID)
 ```
 
 

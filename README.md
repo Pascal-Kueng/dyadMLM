@@ -239,7 +239,7 @@ printCoefmat(coef(summary(model))$cond)
 Recover the member-level SDs and partner correlation:
 
 ``` r
-covariance <- recover_exchangeable_covariance(model)
+covariance <- recover_exchangeable_covariance(model, dyad = coupleID)
 
 print(covariance, representation = "sdcor")
 #> Recovered exchangeable member-level covariance

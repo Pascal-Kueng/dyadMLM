@@ -141,7 +141,10 @@ test_that("one prepared object supports both distinguishability models", {
     restricted_model,
     full_model
   )
-  recovered <- recover_exchangeable_covariance(restricted_model)
+  recovered <- recover_exchangeable_covariance(
+    restricted_model,
+    dyad = coupleID
+  )
 
   expect_s3_class(comparison, "anova")
   expect_equal(comparison$`Chi Df`[2], 4)
