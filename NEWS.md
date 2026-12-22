@@ -10,6 +10,8 @@
     left out, and a message names them.
   - `block_pairings` was removed. For your own member contrasts, use the new
     argument `member_contrast`.
+  - Slopes with a member contrast must be written with a colon, such as
+    `my_diff:time`. `I(my_diff * time)` now stops with an error.
   - Blocks such as `(1 | personID)` and the residual variance of Gaussian
     models now add to the members' variances, but not to the covariance between
     them.
