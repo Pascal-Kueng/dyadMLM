@@ -83,8 +83,8 @@ All models support cross-sectional and intensive longitudinal dyadic
 data (e.g., daily diary data). The package also supports datasets
 containing multiple dyad compositions.
 
-Preparation options include selecting and pooling compositions, and
-treating selected compositions as exchangeable. APIM/DIM/DSM predictors
+Preparation options include selecting compositions and treating selected
+compositions as exchangeable. APIM/DIM/DSM predictors
 can be centered, decomposed into within-/between-person components, and
 lagged.
 
@@ -137,9 +137,8 @@ prepared_data <- prepare_dyad_data(
   dyad = coupleID,
   member = personID,
 
-  # by specifying a role and requesting the arbitrary contrast alongside it,
-  # we can fit both a distinguishable and an exchangeable model on the same
-  # prepared data.
+  # With a role, the member contrast is added by default, so we can fit both
+  # a distinguishable and an exchangeable model on the same prepared data.
   role = gender,
 
   predictors = provided_support,
@@ -408,8 +407,9 @@ reference](https://pascal-kueng.github.io/dyadMLM/reference/index.html).
 
 | Vignette | Focus |
 |----|----|
-| [Getting Started](https://pascal-kueng.github.io/dyadMLM/articles/getting-started.html) | Data structure, validation, dyad compositions, generated columns, and basic preparation |
+| [Getting Started](https://pascal-kueng.github.io/dyadMLM/articles/getting-started.html) | Data format, what `prepare_dyad_data()` does, the columns it adds, longitudinal options, and dyad compositions |
 | [Actor-Partner Interdependence Model](https://pascal-kueng.github.io/dyadMLM/articles/apim.html) | Cross-sectional and longitudinal APIMs, distinguishability checks, covariance recovery, random slopes, and AR(1) |
+| [Multiple Dyad Compositions](https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.html) | Distinguishable and exchangeable compositions in one APIM, comparing their effects, and pooling them with `I()` |
 | [Dyad-Individual Model](https://pascal-kueng.github.io/dyadMLM/articles/dim.html) | DIM predictor construction, longitudinal models, and an interactive demonstration of equivalence to the exchangeable APIM |
 | [Dyadic Score Model](https://pascal-kueng.github.io/dyadMLM/articles/dsm.html) | DSM predictor-score and contrast construction, longitudinal models, and the relationship to the distinguishable APIM |
 

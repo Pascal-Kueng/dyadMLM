@@ -36,12 +36,12 @@ navbar:
         href: articles/getting-started.html
       - text: Actor-Partner Interdependence Model
         href: articles/apim.html
+      - text: Multiple Dyad Compositions
+        href: articles/multiple-compositions.html
       - text: Dyad-Individual Model
         href: articles/dim.html
       - text: Dyadic Score Model
         href: articles/dsm.html
-      - text: Multiple Dyad Compositions
-        href: articles/multiple-compositions.html
     workshop:
       text: Workshop
       href: workshop/
@@ -52,19 +52,16 @@ navbar:
 
 articles:
 - title: Start here
-  desc: Core data requirements and the main preparation workflow.
+  desc: Data format and an overview of data preparation.
   contents:
   - getting-started
-- title: Model-specific preparation
-  desc: Details for specific dyadic model parameterizations.
+- title: Models
+  desc: Fitting and interpreting the APIM, DIM and DSM, and several dyad compositions in one APIM.
   contents:
   - apim
+  - multiple-compositions
   - dim
   - dsm
-- title: Multiple dyad compositions
-  desc: Distinguishable and exchangeable compositions in one model, pooled as needed.
-  contents:
-  - multiple-compositions
 - title: Simulation studies
   desc: How often predictive checks detect mismatches and raise false alarms.
   contents:
