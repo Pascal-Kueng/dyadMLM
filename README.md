@@ -244,7 +244,7 @@ covariance <- recover_exchangeable_covariance(model, dyad = coupleID)
 print(covariance, representation = "sdcor")
 #> Recovered exchangeable member-level covariance
 #> 
-#> Pair `pair_1`
+#> Covariance 1: level coupleID
 #> Shared:     us(1 | coupleID)
 #> Difference: us(0 + .member_contrast_arbitrary | coupleID)
 #> 

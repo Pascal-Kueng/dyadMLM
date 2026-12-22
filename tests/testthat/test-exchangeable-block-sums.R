@@ -202,6 +202,8 @@ test_that("a split block and a person block give the same result as a pair", {
       diag(stats::sigma(person_model)^2, 2L)
   )
   expect_match(person_result$covariance_1$member_term, "personID", fixed = TRUE)
+  expect_identical(person_result$covariance_1$level, "coupleID")
+  expect_identical(person_result$covariance_2$level, "couple_day")
 })
 
 test_that("blocks beyond the dyad are left out and named", {
