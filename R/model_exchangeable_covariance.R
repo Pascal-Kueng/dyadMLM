@@ -16,7 +16,8 @@
 #' @param dyad Column that identifies the dyads, such as `coupleID`.
 #' @param member_contrast Names of your own member contrasts, as a character
 #'   vector. A member contrast is `1` for one member and `-1` for the other, and
-#'   `0` for dyads of other compositions. The contrasts that
+#'   `0` for dyads of other compositions. In diary data, a member must keep the
+#'   same value on all days. The function cannot check this. The contrasts that
 #'   [prepare_dyad_data()] adds are found without this argument.
 #' @param posterior For `brms` models, return posterior `"mean"` matrices
 #'   (default), `"median"` matrices, or full posterior `"draws"`. Ignored for
@@ -98,15 +99,16 @@
 #'   add to each member's own variance, but not to the covariance between them.
 #'   If no block of the dyad has the same terms, they are left out, and a message
 #'   names them.
-#' - Blocks that group members together with other dyads, such as `(1 | school)`,
-#'   are left out, and a message names them. The result is then the covariance
-#'   beyond these blocks.
+#' - Blocks that group members of different dyads together, such as
+#'   `(1 | school)` or `(1 | gender)`, are left out, and a message names them. The
+#'   result is then the covariance beyond these blocks. Person IDs must therefore
+#'   be unique across dyads, not 1 and 2 in every dyad.
 #' - All covariance structures of `glmmTMB` count, such as `us()`, `diag()`,
 #'   `cs()`, `homcs()`, `ar1()` and `ou()`.
 #' - Blocks over time, such as `ar1(0 + day | coupleID)`, get their own result,
 #'   with one row per member and time point. The result for single occasions does
-#'   not include them. If a composition has no data for a time point, its result
-#'   has no rows for it.
+#'   not include them, so add both to get the whole covariance on one day. If a
+#'   composition has no data for a time point, its result has no rows for it.
 #' - Only dyads with a member contrast are described. Blocks with separate effects
 #'   for the two roles are left out, because `glmmTMB::VarCorr()` shows them on the
 #'   member scale already. If the same terms also have a shared or difference
@@ -122,7 +124,8 @@
 #' `dispformula = ~ 0` fixes is not added either.
 #'
 #' A product computed in the data, such as `x_diff <- my_diff * x`, cannot be
-#' recognized as a difference slope of `x`. Write `my_diff:x` in the formula, not
+#' recognized as a difference slope of `x`. It counts as a shared slope, so the
+#' partner covariance has the wrong sign. Write `my_diff:x` in the formula, not
 #' `I(my_diff * x)`. The same goes for slopes with a composition indicator.
 #'
 #' @section Backend note:
@@ -302,7 +305,7 @@ recover_exchangeable_covariance <- function(
   }
   names(covariances) <- paste0("pair_", seq_along(covariances))
   message_about_left_out_blocks(all_blocks[!is_kept], collected$left_out, rows)
-  warn_about_one_sided_terms(covariances)
+  warn_about_one_sided_terms(covariances, model_frame)
   if (extracted$has_unknown_residual) {
     warn_about_unknown_residual(covariances, residual_levels)
   }
@@ -355,14 +358,22 @@ describe_one_sided_terms <- function(result) {
   return(lines)
 }
 
-# Terms or blocks can be left out on purpose or by accident, so name them.
-warn_about_one_sided_terms <- function(collected) {
+# Terms or blocks can be left out on purpose or by accident, so name them. A slope
+# without a difference part can also be a product with the contrast.
+warn_about_one_sided_terms <- function(collected, model_frame) {
   for (i in seq_along(collected)) {
     lines <- describe_one_sided_terms(collected[[i]])
     if (length(lines) > 0L) {
       warning(
         "`", names(collected)[[i]], "`: ", paste(lines, collapse = ". "),
         ". If this is not on purpose, check the random effects of the model.",
+        if (any(collected[[i]]$shared_only_terms %in% names(model_frame))) {
+          paste0(
+            " If you computed a slope as the product of a predictor and the ",
+            "member contrast, write `contrast:predictor` in the formula ",
+            "instead."
+          )
+        },
         call. = FALSE
       )
     }
@@ -610,7 +621,7 @@ find_member_contrasts <- function(member_contrast, model_frame, data) {
   single_names <- unique(c(unlist(in_model), in_data, member_contrast))
   if (length(single_names) == 0L) {
     stop(
-      "The model has no member contrast, such as `.member_contrast_arbitrary`. ",
+      "No member contrast was found, such as `.member_contrast_arbitrary`. ",
       "If the data come from `prepare_dyad_data()`, supply them in `data`. ",
       "Otherwise, name your contrast in `member_contrast`.",
       call. = FALSE
@@ -678,7 +689,8 @@ describe_fitted_rows <- function(dyad_ids, contrasts, model_frame) {
       stop(
         "The member contrasts must agree on which member is 1. `",
         contrast_name, "` has the opposite sign of another one in ",
-        sum(disagrees), " fitted rows. Multiply one of them by -1.",
+        sum(disagrees), " fitted rows. Use the same sign for a member in all ",
+        "contrasts.",
         call. = FALSE
       )
     }
@@ -735,8 +747,8 @@ describe_fitted_rows <- function(dyad_ids, contrasts, model_frame) {
 # - `is_member_level`: whether it never groups two partners together, as
 #   personID does. Its `level` is then the dyad-level factor that it splits by
 #   member.
-# A factor that groups partners together with other dyads, such as school, is a
-# source of its own and left out.
+# A factor that groups members of different dyads together, such as school or
+# gender, is a source of its own and left out.
 sort_exchangeable_groups <- function(group_ids, rows) {
   has_sign <- rows$sign != 0
   dyads <- rows$dyad[has_sign]
@@ -751,17 +763,18 @@ sort_exchangeable_groups <- function(group_ids, rows) {
   )
 
   # 1. Find the factors that never group partners together, and those that group
-  # within dyads. A person can belong to several dyads, so compare partners
-  # within each dyad.
+  # within dyads. A few persons can belong to several dyads, so compare partners
+  # within each dyad. But a group with members of more than two dyads on average
+  # is no person: gender, for example, or person IDs that repeat in every dyad.
   for (i in seq_len(nrow(groups))) {
     ids <- group_ids[[i]][has_sign]
     in_dyad <- paste(dyads, ids)
     in_member <- paste(in_dyad, signs)
     is_joined <- in_dyad %in% in_dyad[signs == 1] &
       in_dyad %in% in_dyad[signs == -1]
-    groups$is_member_level[[i]] <- !any(is_joined)
-    groups$is_dyad_level[[i]] <- any(is_joined) &&
-      length(unique(in_dyad)) == length(unique(ids))
+    dyads_per_group <- length(unique(in_dyad)) / length(unique(ids))
+    groups$is_member_level[[i]] <- !any(is_joined) && dyads_per_group <= 2
+    groups$is_dyad_level[[i]] <- any(is_joined) && dyads_per_group == 1
     # The first row of each row's group is the same for factors with the same
     # groups. As one text, the row numbers are easy to compare.
     groups$ids_in_dyads[[i]] <- paste(match(in_dyad, in_dyad), collapse = " ")
@@ -849,10 +862,18 @@ validate_member_signs <- function(group_ids, groups, rows, member_contrast) {
   # 2. Otherwise a dyad with one sign may also miss a partner.
   members <- unique(rows[rows$sign != 0, c("dyad", "sign")])
   n_signs <- table(as.character(members$dyad))
+  if (!any(n_signs == 2L)) {
+    stop(
+      "The member contrast has only one sign in every dyad. Check the columns ",
+      "in `dyad` and `member_contrast`.", hint,
+      call. = FALSE
+    )
+  }
   if (any(n_signs == 1L)) {
     warning(
       "The member contrast has only one sign in ", sum(n_signs == 1L), " of ",
-      length(n_signs), " dyads. This is fine if their partners are missing.",
+      length(n_signs), " dyads. This is fine if their partners are missing. ",
+      "Otherwise, the results are wrong.",
       hint,
       call. = FALSE
     )
@@ -877,7 +898,7 @@ split_indicator_sum <- function(part) {
 # .is_active_cwp_actor start the same way, but an indicator is 0 or 1 in all rows
 # of a member.
 is_generated_indicator <- function(name, model_frame, rows) {
-  pattern <- "^\\.(is_|composition)[[:alnum:]_.]*$"
+  pattern <- "^\\.(is_|composition)[^()*]*$"
   if (!all(grepl(pattern, split_indicator_sum(name)))) {
     return(FALSE)
   }
@@ -1059,8 +1080,13 @@ collect_exchangeable_covariances <- function(
         ))
       }
       is_kept <- !selected$is_left_out
+      # The residual variance would hide a random intercept that is coded
+      # differently, so the check leaves it out.
+      is_checked <- is_kept & selected$group != "residual variance"
+      validate_same_coding(
+        selected[is_checked, ], values[, is_checked, drop = FALSE]
+      )
       selected <- selected[is_kept, ]
-      validate_same_coding(selected, values[, is_kept, drop = FALSE])
 
       # 5. Add up the blocks of each result.
       for (result_id in unique(selected$result_id)) {
@@ -1264,7 +1290,7 @@ add_up_exchangeable_blocks <- function(blocks, coefficients) {
       stop(
         "`", block$term, "` estimates a covariance between shared and ",
         "difference effects, so the two members are not exchangeable. Put ",
-        "them in separate blocks.",
+        "the difference effects in their own block that starts with `0 +`.",
         call. = FALSE
       )
     }
@@ -1307,15 +1333,23 @@ message_about_left_out_blocks <- function(other_blocks, left_out, rows) {
   }
   if (length(left_out) > 0L) {
     message(
-      "Left out: ", paste(left_out, collapse = ", "),
-      ". No result includes these blocks."
+      "Left out: ", paste(left_out, collapse = ", "), ".",
+      if (any(startsWith(left_out, "`residual variance`"))) {
+        paste0(
+          " The residual variance is only added at a level where each member ",
+          "has one row and an intercept. For diary data, this needs a block ",
+          "such as `(1 | coupleID:day)`. Otherwise, check that the IDs in ",
+          "`dyad` are unique."
+        )
+      }
     )
   }
   n_dyads <- length(unique(rows$dyad[rows$sign == 0]))
   if (n_dyads > 0L) {
     message(
       "The result does not cover ", n_dyads, " dyads, because the model has ",
-      "no member contrast for them. If they are exchangeable, supply the ",
+      "no member contrast for them. For dyads with separate effects for the ",
+      "two roles, see `VarCorr()`. If they are exchangeable, supply the ",
       "fitting data in `data`, and name your own contrasts in ",
       "`member_contrast`."
     )
@@ -1332,7 +1366,8 @@ warn_about_unknown_residual <- function(collected, residual_levels) {
         "`", names(collected)[[i]], "` is at the residual level, but does not ",
         "include the model's residual variance, because it varies between ",
         "rows, has its own formula, is correlated, or is not Gaussian. The ",
-        "member variances are too small.",
+        "member variances are too small, and the partner correlations too far ",
+        "from 0.",
         call. = FALSE
       )
     }
@@ -1512,11 +1547,13 @@ brms_extract_exchangeable_residual_blocks <- function(model) {
     return(list(backend = "brms", blocks = list(), group_ids = list()))
   }
   model_frame <- stats::model.frame(model)
-  if (any(nzchar(c(re_terms$by, re_terms$cov), keepNA = TRUE), na.rm = TRUE)) {
+  # The SDs that brms reports for Student-t random effects are only scales.
+  if (any(nzchar(c(re_terms$by, re_terms$cov), keepNA = TRUE), na.rm = TRUE) ||
+      any(re_terms$dist == "student")) {
     stop(
-      "Random-effect terms using `gr(..., by = ...)` or `gr(..., cov = ...)` ",
-      "are not supported. Refit the exchangeable blocks without them before ",
-      "using `recover_exchangeable_covariance()`.",
+      "Random-effect terms using `gr(..., by = ...)`, `gr(..., cov = ...)` or ",
+      "`gr(..., dist = \"student\")` are not supported. Refit the exchangeable ",
+      "blocks without them before using `recover_exchangeable_covariance()`.",
       call. = FALSE
     )
   }

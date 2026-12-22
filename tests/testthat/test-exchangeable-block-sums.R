@@ -691,7 +691,7 @@ test_that("role blocks are left out together with shared blocks", {
       "The blocks of `coupleID` for a combine effects per role",
       fixed = TRUE
     ),
-    "`us(0 + .is_a | coupleID)` for a. No result includes these blocks.",
+    "`us(0 + .is_a | coupleID)` for a.",
     fixed = TRUE
   )
   expect_length(result, 1L)
@@ -716,7 +716,7 @@ test_that("own contrasts and indicators are named or recognized by value", {
   )
   expect_error(
     recover_exchangeable_covariance(model, dyad = coupleID),
-    "The model has no member contrast",
+    "No member contrast was found",
     fixed = TRUE
   )
   result <- suppressMessages(recover_exchangeable_covariance(
@@ -1327,7 +1327,6 @@ test_that("blocks with other covariance structures are added up", {
     )
   }
 
-  # Other structures than diag() estimate a covariance between the two parts.
   model <- fit_block_sums("cs(1 + D | coupleID)", data)
   expect_error(
     recover_exchangeable_covariance(model, coupleID),
@@ -1499,5 +1498,76 @@ test_that("a sum-coded composition keeps its coefficient name", {
   expect_equal(
     result_covariance(result$pair_1, c(1, 0, -1)),
     fitted_covariance(model, data, 60L, 1:2)
+  )
+})
+
+test_that("the residual variance does not hide a term that is coded differently", {
+  skip_if_not_installed("glmmTMB")
+  data <- block_sum_data()
+  data$phase <- factor(ifelse(data$day < 3, "early", "late"))
+  model <- fit_block_sums(
+    "us(1 | couple_day) + diag(0 + D:phase | couple_day)", data, dispformula = ~1
+  )
+  expect_error(
+    recover_exchangeable_covariance(model, dyad = coupleID, data = data),
+    "code the same terms differently",
+    fixed = TRUE
+  )
+})
+
+test_that("a person ID that repeats in every dyad is left out", {
+  skip_if_not_installed("glmmTMB")
+  data <- block_sum_data()
+  model <- fit_block_sums("(1 | coupleID) + (1 | member)", data)
+  expect_message(
+    expect_warning(
+      result <- recover_exchangeable_covariance(
+        model, dyad = coupleID, data = data
+      ),
+      "No difference part: `(Intercept)`",
+      fixed = TRUE
+    ),
+    "Left out: `us(1 | member)`.",
+    fixed = TRUE
+  )
+  expect_length(result$pair_1$member_term, 0L)
+})
+
+test_that("a computed product that counts as a shared slope gives a hint", {
+  skip_if_not_installed("glmmTMB")
+  data <- block_sum_data()
+  data$x_diff <- data$.member_contrast_arbitrary * data$x
+  model <- fit_block_sums("(1 + x_diff | coupleID) + (0 + D | coupleID)", data)
+  expect_warning(
+    recover_exchangeable_covariance(model, dyad = coupleID),
+    "write `contrast:predictor` in the formula",
+    fixed = TRUE
+  )
+})
+
+test_that("a contrast with one sign per dyad stops", {
+  skip_if_not_installed("glmmTMB")
+  data <- block_sum_data()
+  data$gender <- ifelse(data$coupleID <= 30, 1, -1)
+  model <- fit_block_sums("(1 | coupleID) + (0 + gender | coupleID)", data)
+  expect_error(
+    recover_exchangeable_covariance(
+      model, dyad = coupleID, member_contrast = "gender"
+    ),
+    "The member contrast has only one sign in every dyad.",
+    fixed = TRUE
+  )
+})
+
+test_that("a residual variance without a level says what to add", {
+  skip_if_not_installed("glmmTMB")
+  data <- block_sum_data()
+  model <- fit_block_sums(
+    "(1 | coupleID) + (0 + D | coupleID)", data, dispformula = ~1
+  )
+  expect_message(
+    recover_exchangeable_covariance(model, dyad = coupleID),
+    "For diary data, this needs a block such as `(1 | coupleID:day)`.",
+    fixed = TRUE
   )
 })

@@ -20,7 +20,8 @@ recover_exchangeable_covariance(
 
 \item{member_contrast}{Names of your own member contrasts, as a character
 vector. A member contrast is \code{1} for one member and \code{-1} for the other, and
-\code{0} for dyads of other compositions. The contrasts that
+\code{0} for dyads of other compositions. In diary data, a member must keep the
+same value on all days. The function cannot check this. The contrasts that
 \code{\link[=prepare_dyad_data]{prepare_dyad_data()}} adds are found without this argument.}
 
 \item{posterior}{For \code{brms} models, return posterior \code{"mean"} matrices
@@ -143,15 +144,16 @@ count as shared and difference blocks. Each such level gets its own result.
 add to each member's own variance, but not to the covariance between them.
 If no block of the dyad has the same terms, they are left out, and a message
 names them.
-\item Blocks that group members together with other dyads, such as \code{(1 | school)},
-are left out, and a message names them. The result is then the covariance
-beyond these blocks.
+\item Blocks that group members of different dyads together, such as
+\code{(1 | school)} or \code{(1 | gender)}, are left out, and a message names them. The
+result is then the covariance beyond these blocks. Person IDs must therefore
+be unique across dyads, not 1 and 2 in every dyad.
 \item All covariance structures of \code{glmmTMB} count, such as \code{us()}, \code{diag()},
 \code{cs()}, \code{homcs()}, \code{ar1()} and \code{ou()}.
 \item Blocks over time, such as \code{ar1(0 + day | coupleID)}, get their own result,
 with one row per member and time point. The result for single occasions does
-not include them. If a composition has no data for a time point, its result
-has no rows for it.
+not include them, so add both to get the whole covariance on one day. If a
+composition has no data for a time point, its result has no rows for it.
 \item Only dyads with a member contrast are described. Blocks with separate effects
 for the two roles are left out, because \code{glmmTMB::VarCorr()} shows them on the
 member scale already. If the same terms also have a shared or difference
@@ -168,7 +170,8 @@ added, and a result at that level gets a warning. A residual variance that
 \code{dispformula = ~ 0} fixes is not added either.
 
 A product computed in the data, such as \code{x_diff <- my_diff * x}, cannot be
-recognized as a difference slope of \code{x}. Write \code{my_diff:x} in the formula, not
+recognized as a difference slope of \code{x}. It counts as a shared slope, so the
+partner covariance has the wrong sign. Write \code{my_diff:x} in the formula, not
 \code{I(my_diff * x)}. The same goes for slopes with a composition indicator.
 }
 

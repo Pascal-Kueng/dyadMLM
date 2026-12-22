@@ -98,7 +98,7 @@ test_that("backend adapters return aligned common block records", {
   }
 
   descriptor <- function(block) {
-    block[c("group", "coefficients", "correlated")]
+    block[c("group", "coefficients")]
   }
   expect_equal(
     lapply(glmm_blocks$blocks, descriptor),
@@ -193,7 +193,8 @@ test_that("unsupported brms random-effect structures fail clearly", {
   dimnames(relatedness) <- list(levels(data$couple), levels(data$couple))
   formulas <- list(
     outcome ~ 1 + (1 + time | gr(couple, by = role)),
-    outcome ~ 1 + (1 | gr(couple, cov = relatedness))
+    outcome ~ 1 + (1 | gr(couple, cov = relatedness)),
+    outcome ~ 1 + (1 | gr(couple, dist = "student"))
   )
   for (formula in formulas) {
     grouped <- brms::brm(
@@ -201,7 +202,7 @@ test_that("unsupported brms random-effect structures fail clearly", {
     )
     expect_error(
       brms_extract_exchangeable_residual_blocks(grouped),
-      "`gr(..., by = ...)` or `gr(..., cov = ...)` are not supported",
+      "Random-effect terms using `gr(..., by = ...)`",
       fixed = TRUE
     )
   }
