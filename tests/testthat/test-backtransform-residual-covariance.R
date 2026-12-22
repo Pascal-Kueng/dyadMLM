@@ -330,6 +330,7 @@ test_that("the public function returns member-level glmmTMB matrices", {
     result[[1L]],
     c(
       "composition",
+      "level",
       "shared_term",
       "difference_term",
       "member_term",
@@ -359,7 +360,7 @@ test_that("the public function returns member-level glmmTMB matrices", {
     result[[1L]]$sdcor[1L, 2L],
     member_covariance / member_variance
   )
-  expect_named(result, "pair_1")
+  expect_named(result, "covariance_1")
   expect_identical(result[[1L]]$shared_term, extracted$blocks[[1L]]$term)
   expect_identical(result[[1L]]$difference_term, extracted$blocks[[2L]]$term)
 })
@@ -387,7 +388,7 @@ test_that("the rules for a singular fit flag the right terms", {
       shared_only_terms = shared_only_terms,
       difference_only_terms = character()
     )
-    warn_about_singular_fit(model, list(pair_1 = pair))
+    warn_about_singular_fit(model, list(covariance_1 = pair))
   }
 
   expect_no_warning(warn(0.5, 0.5))
@@ -395,14 +396,14 @@ test_that("the rules for a singular fit flag the right terms", {
   # 1. Practically zero SD
   expect_warning(
     warn(tiny, 0.5),
-    "`(Intercept)` in `pair_1`: the SD is practically zero",
+    "`(Intercept)` in `covariance_1`: the SD is practically zero",
     fixed = TRUE
   )
   # A slope counts with the size of its predictor: 0.001 x 100 is not small.
   expect_no_warning(warn(0.5, tiny))
   expect_warning(
     warn(0.5, tiny / 100),
-    "`slope` in `pair_1`: the SD is practically zero",
+    "`slope` in `covariance_1`: the SD is practically zero",
     fixed = TRUE
   )
 
@@ -449,13 +450,13 @@ test_that("singular fits of diary models are flagged", {
   # No stable dyad-level variance at all.
   expect_warning(
     recover_from_diary(stable_dyad_sd = 0),
-    "`(Intercept)` in `pair_1`: the SD is practically zero",
+    "`(Intercept)` in `covariance_1`: the SD is practically zero",
     fixed = TRUE
   )
   # Stable dyad-level variance, but no stable differences between members.
   expect_warning(
     recover_from_diary(stable_dyad_sd = 1),
-    "`(Intercept)` in `pair_1`: the partner correlation is practically +1",
+    "`(Intercept)` in `covariance_1`: the partner correlation is practically +1",
     fixed = TRUE
   )
 })
@@ -550,10 +551,10 @@ test_that("AR(1) terms with factor() in the formula pair like a factor column", 
     models[["factor(diaryday)"]],
     dyad = coupleID
   )
-  expect_identical(dim(inline_result$pair_1$varcov), c(10L, 10L))
+  expect_identical(dim(inline_result$covariance_1$varcov), c(10L, 10L))
   expect_equal(
-    unname(inline_result$pair_1$varcov),
-    unname(column_result$pair_1$varcov),
+    unname(inline_result$covariance_1$varcov),
+    unname(column_result$covariance_1$varcov),
     tolerance = 1e-6
   )
 })
@@ -579,7 +580,7 @@ test_that("composition AR(1) terms with factor() in the formula are paired", {
     models[["factor(diaryday)"]],
     dyad = coupleID
   )
-  expect_named(inline_result, c("pair_1", "pair_2"))
+  expect_named(inline_result, c("covariance_1", "covariance_2"))
   for (pair_name in names(inline_result)) {
     expect_equal(
       unname(inline_result[[pair_name]]$varcov),
@@ -612,7 +613,7 @@ test_that("colons in factor levels and variable names are no problem", {
       recover_exchangeable_covariance(model, dyad = coupleID)
     )
     expect_length(result, 1L)
-    results[[day]] <- result$pair_1$varcov
+    results[[day]] <- result$covariance_1$varcov
   }
   expect_equal(dim(results$hour_f), c(6L, 6L))
   expect_identical(rownames(results$slot)[[1L]], "member_1: slot08:00")
@@ -679,7 +680,9 @@ test_that("exchangeable covariance results print structured pairings", {
     dimnames = dimnames(varcov)
   )
   result <- structure(
-    list(dyad = list(
+    list(covariance_1 = list(
+      composition = "",
+      level = "coupleID",
       shared_term = "us(1 | coupleID)",
       difference_term = "us(0 + IDIFF | coupleID)",
       varcov = varcov,
@@ -733,33 +736,34 @@ test_that("exchangeable covariance results print structured pairings", {
     c(unclass(result), unclass(result)),
     class = c("exchangeable_covariance", "list")
   )
-  names(multiple) <- c(
-    "dyad",
-    "family"
-  )
-  multiple[[2L]]$shared_term <- "us(1 | familyID)"
-  multiple[[2L]]$difference_term <- "us(0 + IDIFF | familyID)"
+  names(multiple) <- c("covariance_1", "covariance_2")
+  multiple[[2L]]$composition <- "female_x_male"
+  multiple[[2L]]$level <- "coupleID:day"
+  multiple[[2L]]$shared_term <- "us(1 | coupleID:day)"
+  multiple[[2L]]$difference_term <- "us(0 + IDIFF | coupleID:day)"
   multiple_printed <- capture.output(print(multiple, representation = "varcov"))
   expect_true(any(grepl(
-    "Recovered exchangeable member-level covariances (2 pairs)",
+    "Recovered exchangeable member-level covariances (2)",
     multiple_printed,
     fixed = TRUE
   )))
-  expect_equal(sum(multiple_printed == "Pair `dyad`"), 1L)
-  expect_equal(sum(multiple_printed == "Pair `family`"), 1L)
+  first_heading <- "Covariance 1: level coupleID"
+  second_heading <- "Covariance 2: female_x_male, level coupleID:day"
+  expect_equal(sum(multiple_printed == first_heading), 1L)
+  expect_equal(sum(multiple_printed == second_heading), 1L)
   expect_false(any(grepl("No difference part", multiple_printed, fixed = TRUE)))
 
   # A subset keeps the class and prints like the full result.
   expect_s3_class(multiple[2], "exchangeable_covariance")
-  expect_identical(multiple["family"], multiple[2])
+  expect_identical(multiple["covariance_2"], multiple[2])
   subset_printed <- capture.output(print(multiple[2], "sdcor"))
-  expect_true(any(subset_printed == "Pair `family`"))
-  expect_false(any(subset_printed == "Pair `dyad`"))
+  expect_true(any(subset_printed == second_heading))
+  expect_false(any(subset_printed == first_heading))
   expect_error(
-    multiple["dayd"],
+    multiple["covariance_3"],
     paste(
-      "The selection includes pairs that are not in the result.",
-      "Its pairs are `dyad`, `family`."
+      "The selection includes covariances that are not in the result.",
+      "The result contains `covariance_1`, `covariance_2`."
     ),
     fixed = TRUE
   )
@@ -768,8 +772,8 @@ test_that("exchangeable covariance results print structured pairings", {
 
   # Each block gets one line for the terms fitted only there.
   one_sided <- result
-  one_sided$dyad$shared_only_terms <- c("time", "support")
-  one_sided$dyad$difference_only_terms <- "stress"
+  one_sided$covariance_1$shared_only_terms <- c("time", "support")
+  one_sided$covariance_1$difference_only_terms <- "stress"
   one_sided_printed <- capture.output(print(one_sided, "varcov"))
   expect_true(any(
     one_sided_printed ==
@@ -789,7 +793,9 @@ test_that("printing brms results does not dump posterior draw arrays", {
   )
   result <- structure(
     list(
-      pair_1 = list(
+      covariance_1 = list(
+        composition = "",
+        level = "coupleID",
         shared_term = "(1 | coupleID)",
         difference_term = NULL,
         varcov = draws,

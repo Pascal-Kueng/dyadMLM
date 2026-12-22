@@ -901,7 +901,7 @@ residual covariance is decomposed into two parts:
   the AR(1) standard deviation represents how large it is.
 - The part of the residual that does **not** persist across days. This is the
   same-day residual variance that is back-transformed via
-  `recover_exchangeable_covariance()` (the second pair). Its partner
+  `recover_exchangeable_covariance()` (`covariance_2`). Its partner
   correlation describes only this day-specific part.
 
 For the whole same-day residual, add the AR(1) variance to each member's
@@ -914,12 +914,12 @@ ar1_block <- glmmTMB::VarCorr(
 )$cond[["coupleID.personID"]]
 ar1_variance <- ar1_block[1, 1]
 
-whole_same_day <- recovered_covariance$pair_2$varcov + diag(ar1_variance, 2)
+whole_same_day <- recovered_covariance$covariance_2$varcov + diag(ar1_variance, 2)
 sqrt(diag(whole_same_day)) # SDs
 stats::cov2cor(whole_same_day) # partner correlation
 ```
 
-Report this value as the same-day residual partner correlation. The second pair alone
+Report this value as the same-day residual partner correlation. `covariance_2` alone
 gives a correlation further from zero, because it leaves out the persistent
 part.
 

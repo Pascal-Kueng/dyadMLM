@@ -92,7 +92,7 @@ test_that("omitted terms and blocks give the fitted covariance and a warning", {
       "If this is not on purpose, check the random effects of the model.",
       fixed = TRUE
     )
-    pair <- result$pair_1
+    pair <- result$covariance_1
     expect_identical(pair$shared_only_terms, case[[3L]])
     expect_identical(pair$difference_only_terms, case[[4L]])
     expect_equal(
@@ -118,7 +118,7 @@ test_that("a missing shared block gives a warning, whatever else is there", {
       paste0("No shared part: `", missing_terms[[i]], "`"),
       fixed = TRUE
     )
-    expect_identical(result$pair_1$difference_only_terms, missing_terms[[i]])
+    expect_identical(result$covariance_1$difference_only_terms, missing_terms[[i]])
   }
 
   # The residual makes the members differ, so nothing is missing here.
@@ -126,7 +126,7 @@ test_that("a missing shared block gives a warning, whatever else is there", {
   result <- expect_no_warning(
     recover_exchangeable_covariance(model, dyad = coupleID, data = first_day)
   )
-  expect_identical(result$pair_1$shared_only_terms, character())
+  expect_identical(result$covariance_1$shared_only_terms, character())
 })
 
 test_that("a shared intercept and an independent difference slope stay separate", {
@@ -139,12 +139,12 @@ test_that("a shared intercept and an independent difference slope stay separate"
     recover_exchangeable_covariance(model, dyad = coupleID)
   ))
   expect_length(result, 2L)
-  expect_identical(result$pair_1$shared_only_terms, "(Intercept)")
-  expect_identical(result$pair_2$difference_only_terms, "x")
+  expect_identical(result$covariance_1$shared_only_terms, "(Intercept)")
+  expect_identical(result$covariance_2$difference_only_terms, "x")
   x <- data$x[1:2]
   expect_equal(
-    result_covariance(result$pair_1, 1) +
-      result_covariance(result$pair_2, x[[1L]], x[[2L]]),
+    result_covariance(result$covariance_1, 1) +
+      result_covariance(result$covariance_2, x[[1L]], x[[2L]]),
     fitted_covariance(model, data, 1L, 1:2)
   )
 })
@@ -170,13 +170,13 @@ test_that("a split block and a person block give the same result as a pair", {
   ))
   expect_length(split_result, 1L)
   expect_equal(
-    split_result$pair_1$varcov["member_1: x", c("member_1: z", "member_2: z")],
+    split_result$covariance_1$varcov["member_1: x", c("member_1: z", "member_2: z")],
     c(0, 0),
     ignore_attr = TRUE
   )
   expect_equal(
     result_covariance(
-      split_result$pair_1, c(1, x[[1L]], z[[1L]]), c(1, x[[2L]], z[[2L]])
+      split_result$covariance_1, c(1, x[[1L]], z[[1L]]), c(1, x[[2L]], z[[2L]])
     ),
     fitted_covariance(split_model, data, 1L, 1:4)
   )
@@ -192,16 +192,16 @@ test_that("a split block and a person block give the same result as a pair", {
     data = data
   ))
   expect_equal(
-    result_covariance(person_result$pair_1, 1),
+    result_covariance(person_result$covariance_1, 1),
     fitted_covariance(person_model, data, 1L, 1:2)
   )
   # At the day level, the residual is each member's own variance.
   expect_equal(
-    result_covariance(person_result$pair_2, 1),
+    result_covariance(person_result$covariance_2, 1),
     fitted_covariance(person_model, data, 1L, 3L) +
       diag(stats::sigma(person_model)^2, 2L)
   )
-  expect_match(person_result$pair_1$member_term, "personID", fixed = TRUE)
+  expect_match(person_result$covariance_1$member_term, "personID", fixed = TRUE)
 })
 
 test_that("blocks beyond the dyad are left out and named", {
@@ -231,7 +231,7 @@ test_that("blocks beyond the dyad are left out and named", {
     )
     n_blocks <- length(gregexpr("coupleID", terms, fixed = TRUE)[[1L]])
     expect_equal(
-      result_covariance(result$pair_1, 1),
+      result_covariance(result$covariance_1, 1),
       fitted_covariance(model, data, 1L, seq_len(n_blocks))
     )
   }
@@ -243,7 +243,7 @@ test_that("blocks beyond the dyad are left out and named", {
     recover_exchangeable_covariance(model, dyad = coupleID, data = data)
   )
   expect_equal(
-    result_covariance(result$pair_1, 1),
+    result_covariance(result$covariance_1, 1),
     fitted_covariance(model, data, 1L, 1:2)
   )
 
@@ -325,10 +325,10 @@ test_that("a predictor whose name starts like an indicator is a slope", {
     expect_length(result, 2L)
     variances <- unlist(glmmTMB::VarCorr(model)$cond)
     expect_identical(
-      rownames(result$pair_1$varcov), paste0("member_", 1:2, ": ", predictor)
+      rownames(result$covariance_1$varcov), paste0("member_", 1:2, ": ", predictor)
     )
     expect_equal(
-      unname(result$pair_1$varcov[1L, ]),
+      unname(result$covariance_1$varcov[1L, ]),
       unname(c(sum(variances[1:2]), variances[[1L]] - variances[[2L]]))
     )
   }
@@ -348,14 +348,14 @@ test_that("each composition gets its own sum of blocks", {
   result <- suppressWarnings(suppressMessages(
     recover_exchangeable_covariance(model, dyad = coupleID)
   ))
-  expect_identical(result$pair_1$composition, "a")
+  expect_identical(result$covariance_1$composition, "a")
   expect_equal(
-    result_covariance(result$pair_1, 1),
+    result_covariance(result$covariance_1, 1),
     fitted_covariance(model, data, 1L, 1:3)
   )
-  expect_identical(result$pair_2$composition, "b")
+  expect_identical(result$covariance_2$composition, "b")
   expect_equal(
-    result_covariance(result$pair_2, 1),
+    result_covariance(result$covariance_2, 1),
     fitted_covariance(model, data, 60L, c(1L, 4L))
   )
 
@@ -367,7 +367,7 @@ test_that("each composition gets its own sum of blocks", {
   )
   expect_message(
     result <- recover_exchangeable_covariance(model, dyad = coupleID),
-    "The result does not cover 30 dyads",
+    "The result does not include 30 dyads",
     fixed = TRUE
   )
   expect_length(result, 1L)
@@ -375,7 +375,7 @@ test_that("each composition gets its own sum of blocks", {
     recover_exchangeable_covariance(model, dyad = coupleID, data = data)
   ))
   expect_equal(
-    result_covariance(result$pair_2, 1),
+    result_covariance(result$covariance_2, 1),
     fitted_covariance(model, data, 60L, 3L)
   )
 })
@@ -404,8 +404,8 @@ test_that("compositions with a pooled difference block get their own names", {
     result <- recover_exchangeable_covariance(
       model, dyad = coupleID, data = fitting_data
     )
-    expect_identical(result$pair_1$composition, "a + b1")
-    expect_identical(result$pair_2$composition, "b2")
+    expect_identical(result$covariance_1$composition, "a + b1")
+    expect_identical(result$covariance_2$composition, "b2")
   }
 
   # Without `data`, the model only identifies the dyads with an additional block.
@@ -422,7 +422,7 @@ test_that("compositions with a pooled difference block get their own names", {
       model, dyad = coupleID, data = fitting_data
     )
     expect_setequal(
-      c(result$pair_1$composition, result$pair_2$composition),
+      c(result$covariance_1$composition, result$covariance_2$composition),
       c("a + b1", if (is.null(fitting_data)) "" else "b2")
     )
   }
@@ -444,13 +444,13 @@ test_that("a composition that the model doesn't identify has no name", {
     data = data
   ))
   result <- recover_exchangeable_covariance(model, dyad = coupleID)
-  names_without_data <- c(result$pair_1$composition, result$pair_2$composition)
+  names_without_data <- c(result$covariance_1$composition, result$covariance_2$composition)
   expect_true("" %in% names_without_data)
   expect_false("male_x_male + female_x_male" %in% names_without_data)
 
   result <- recover_exchangeable_covariance(model, dyad = coupleID, data = data)
   expect_setequal(
-    c(result$pair_1$composition, result$pair_2$composition),
+    c(result$covariance_1$composition, result$covariance_2$composition),
     c("male_x_male", "female_x_male")
   )
 })
@@ -474,7 +474,7 @@ test_that("role slopes are left out", {
     recover_exchangeable_covariance(model, dyad = coupleID, data = data)
   )
   expect_length(result, 1L)
-  expect_identical(result$pair_1$composition, "a")
+  expect_identical(result$covariance_1$composition, "a")
 })
 
 test_that("generated factors work like the indicator columns", {
@@ -503,7 +503,7 @@ test_that("generated factors work like the indicator columns", {
     # Female-male dyads have no contrast, so none of their terms may show up.
     expect_identical(
       vapply(result, `[[`, character(1L), "composition"),
-      c(pair_1 = "female_x_female", pair_2 = "male_x_male")
+      c(covariance_1 = "female_x_female", covariance_2 = "male_x_male")
     )
     for (i in 1:2) {
       dyad <- data$coupleID[data$.composition == result[[i]]$composition][[1L]]
@@ -554,7 +554,7 @@ test_that("a composition factor can have slopes", {
     recover_exchangeable_covariance(model, dyad = coupleID)
   ))
   expect_equal(
-    unname(result$pair_1$varcov),
+    unname(result$covariance_1$varcov),
     fitted_covariance(model, data, 1L, 1:2)
   )
 })
@@ -615,8 +615,8 @@ test_that("a composition factor works in brms", {
     .package = "brms"
   )
   result <- recover_exchangeable_covariance(model, dyad = coupleID)
-  expect_equal(unname(result$pair_1$varcov), matrix(c(5, -2, -2, 5), 2L))
-  expect_equal(unname(result$pair_2$varcov), matrix(c(7, -2, -2, 7), 2L))
+  expect_equal(unname(result$covariance_1$varcov), matrix(c(5, -2, -2, 5), 2L))
+  expect_equal(unname(result$covariance_2$varcov), matrix(c(7, -2, -2, 7), 2L))
 })
 
 test_that("a missing partner does not make roles exchangeable", {
@@ -657,7 +657,7 @@ test_that("a missing partner does not make roles exchangeable", {
     }
     expect_identical(
       vapply(result, `[[`, character(1L), "composition"),
-      stats::setNames(expected, paste0("pair_", seq_along(expected)))
+      stats::setNames(expected, paste0("covariance_", seq_along(expected)))
     )
   }
 
@@ -680,7 +680,7 @@ test_that("role blocks are left out together with shared blocks", {
     "Left out: `us(0 + .is_a_first + .is_a_second | coupleID)` for a.",
     fixed = TRUE
   )
-  expect_identical(result$pair_1$composition, "b")
+  expect_identical(result$covariance_1$composition, "b")
   expect_length(result, 1L)
 
   model <- fit_block_sums(
@@ -697,7 +697,7 @@ test_that("role blocks are left out together with shared blocks", {
   )
   expect_length(result, 1L)
   expect_equal(
-    unname(result$pair_1$varcov), fitted_covariance(model, data, 60L, 1:2)
+    unname(result$covariance_1$varcov), fitted_covariance(model, data, 60L, 1:2)
   )
 })
 
@@ -728,11 +728,11 @@ test_that("own contrasts and indicators are named or recognized by value", {
     data = data
   ))
   expect_equal(
-    result_covariance(result$pair_1, 1),
+    result_covariance(result$covariance_1, 1),
     fitted_covariance(model, data, 1L, 1:2)
   )
   expect_equal(
-    result_covariance(result$pair_2, 1),
+    result_covariance(result$covariance_2, 1),
     fitted_covariance(model, data, 60L, c(1L, 3L))
   )
 
@@ -743,7 +743,7 @@ test_that("own contrasts and indicators are named or recognized by value", {
   ))
   expect_length(result, 1L)
   expect_equal(
-    unname(result$pair_1$varcov),
+    unname(result$covariance_1$varcov),
     fitted_covariance(model, data, 1L, 1:2)
   )
 })
@@ -765,10 +765,10 @@ test_that("one own contrast can serve several compositions", {
     model, dyad = coupleID, member = personID,
     member_contrast = "my_diff", data = data
   ))
-  expect_identical(result$pair_1$composition, "a")
-  expect_identical(result$pair_2$composition, "b")
+  expect_identical(result$covariance_1$composition, "a")
+  expect_identical(result$covariance_2$composition, "b")
   expect_equal(
-    result_covariance(result$pair_2, 1),
+    result_covariance(result$covariance_2, 1),
     fitted_covariance(model, data, 60L, 2:3)
   )
 })
@@ -916,7 +916,7 @@ test_that("difference slopes are read in any order", {
     )
     pair <- suppressWarnings(suppressMessages(
       recover_exchangeable_covariance(model, dyad = coupleID)
-    ))$pair_1
+    ))$covariance_1
     expect_identical(pair$shared_only_terms, character())
     # Day 1 has the same value for all terms, so also compare the variance on
     # day 3 with the sum of the two blocks.
@@ -965,10 +965,10 @@ test_that("other calculations inside `I()` are terms of their own", {
   result <- suppressMessages(suppressWarnings(
     recover_exchangeable_covariance(model, dyad = coupleID)
   ))
-  expect_identical(result$pair_1$shared_only_terms, "I(pre + post * day)")
+  expect_identical(result$covariance_1$shared_only_terms, "I(pre + post * day)")
   variances <- glmmTMB::VarCorr(model)$cond
   expect_equal(
-    result$pair_1$varcov["member_1: day", "member_2: day"],
+    result$covariance_1$varcov["member_1: day", "member_2: day"],
     variances[[1L]][2L, 2L] - variances[[2L]][2L, 2L]
   )
 })
@@ -993,10 +993,10 @@ test_that("a day that one composition lacks is no problem", {
       recover_exchangeable_covariance(model, dyad = coupleID)
     ))
     expect_length(result, 2L)
-    expect_identical(result$pair_2$shared_only_terms, character())
+    expect_identical(result$covariance_2$shared_only_terms, character())
     # The result of b has its three days only.
     expect_equal(
-      result_covariance(result$pair_2, c(1, 0, 0)),
+      result_covariance(result$covariance_2, c(1, 0, 0)),
       fitted_covariance(model, data, 60L, c(i, i + 2L))
     )
   }
@@ -1019,7 +1019,7 @@ test_that("a day that only dyads without a contrast have is no term", {
     ))
     expect_length(result, 1L)
     expect_equal(
-      result_covariance(result$pair_1, c(1, 0, 0)),
+      result_covariance(result$covariance_1, c(1, 0, 0)),
       fitted_covariance(model, data, 1L, 1:2)
     )
   }
@@ -1039,7 +1039,7 @@ test_that("a day with a single row is no problem", {
       recover_exchangeable_covariance(model, dyad = coupleID)
     ))
     expect_equal(
-      result_covariance(result$pair_1, c(1, 0, 0, 0)),
+      result_covariance(result$covariance_1, c(1, 0, 0, 0)),
       fitted_covariance(model, diary, 1L, 1:2)
     )
   }
@@ -1068,8 +1068,8 @@ test_that("a composition can have one time point or one dyad only", {
     result <- suppressWarnings(suppressMessages(
       recover_exchangeable_covariance(model, dyad = coupleID)
     ))
-    expect_identical(result$pair_1$composition, "a")
-    expect_identical(result$pair_2$composition, "b")
+    expect_identical(result$covariance_1$composition, "a")
+    expect_identical(result$covariance_2$composition, "b")
   }
 })
 
@@ -1097,7 +1097,7 @@ test_that("different predictors with the same values stay different terms", {
   )
   expect_length(result, 1L)
   expect_identical(
-    rownames(result$pair_1$varcov)[1:2],
+    rownames(result$covariance_1$varcov)[1:2],
     c("member_1: (Intercept)", "member_1: holiday")
   )
 
@@ -1124,7 +1124,7 @@ test_that("different predictors with the same values stay different terms", {
     )
   }
   expect_equal(
-    result_covariance(result$pair_1, c(1, 0, 0)),
+    result_covariance(result$covariance_1, c(1, 0, 0)),
     fitted_covariance(model, data, 1L, 1:3)
   )
 })
@@ -1145,10 +1145,10 @@ test_that("an interaction stays its own term where it equals its main effect", {
   result <- suppressMessages(suppressWarnings(
     recover_exchangeable_covariance(model, dyad = coupleID)
   ))
-  expect_identical(result$pair_1$shared_only_terms, "time:post")
+  expect_identical(result$covariance_1$shared_only_terms, "time:post")
   variances <- glmmTMB::VarCorr(model)$cond
   expect_equal(
-    result$pair_1$varcov["member_1: time", "member_2: time"],
+    result$covariance_1$varcov["member_1: time", "member_2: time"],
     variances[[1L]][2L, 2L] - variances[[2L]][2L, 2L]
   )
 })
@@ -1172,7 +1172,7 @@ test_that("indicator slopes match the other blocks in any order", {
       result <- suppressMessages(suppressWarnings(
         recover_exchangeable_covariance(model, dyad = coupleID)
       ))
-      pair <- result$pair_1
+      pair <- result$covariance_1
       expect_identical(
         rownames(pair$varcov)[1:2],
         c("member_1: (Intercept)", "member_1: x")
@@ -1199,7 +1199,7 @@ test_that("indicator slopes match the other blocks in any order", {
     recover_exchangeable_covariance(model, dyad = coupleID)
   ))
   expect_length(result, 1L)
-  expect_equal(dim(result$pair_1$varcov), c(4L, 4L))
+  expect_equal(dim(result$covariance_1$varcov), c(4L, 4L))
 })
 
 test_that("the residual variance is added once, or named", {
@@ -1210,7 +1210,7 @@ test_that("the residual variance is added once, or named", {
     recover_exchangeable_covariance(day_model, dyad = coupleID, data = data)
   )
   expect_equal(
-    result_covariance(result$pair_1, 1),
+    result_covariance(result$covariance_1, 1),
     fitted_covariance(day_model, data, 1L, 1L) +
       diag(stats::sigma(day_model)^2, 2L)
   )
@@ -1224,7 +1224,7 @@ test_that("the residual variance is added once, or named", {
     fixed = TRUE
   )
   expect_equal(
-    result_covariance(result$pair_1, 1),
+    result_covariance(result$covariance_1, 1),
     fitted_covariance(dyad_model, data, 1L, 1:2)
   )
 
@@ -1278,16 +1278,16 @@ test_that("brms draws are added up draw by draw", {
   }
 
   draws <- recover("draws")
-  expect_equal(unname(draws$pair_1$varcov[, 1L, 1L]), c(1.75, 6, 4))
-  expect_equal(unname(draws$pair_1$varcov[, 1L, 2L]), c(0.5, 3, -1))
+  expect_equal(unname(draws$covariance_1$varcov[, 1L, 1L]), c(1.75, 6, 4))
+  expect_equal(unname(draws$covariance_1$varcov[, 1L, 2L]), c(0.5, 3, -1))
   # Correlations are summarized over the draws, not taken from the mean.
   correlations <- c(0.5 / 1.75, 3 / 6, -1 / 4)
   means <- recover("mean")
-  expect_equal(means$pair_1$varcov[[1L, 2L]], mean(c(0.5, 3, -1)))
-  expect_equal(means$pair_1$sdcor[[1L, 2L]], mean(correlations))
+  expect_equal(means$covariance_1$varcov[[1L, 2L]], mean(c(0.5, 3, -1)))
+  expect_equal(means$covariance_1$sdcor[[1L, 2L]], mean(correlations))
   medians <- recover("median")
-  expect_equal(medians$pair_1$varcov[[1L, 1L]], 4)
-  expect_equal(medians$pair_1$sdcor[[1L, 2L]], 0.5 / 1.75)
+  expect_equal(medians$covariance_1$varcov[[1L, 1L]], 4)
+  expect_equal(medians$covariance_1$sdcor[[1L, 2L]], 0.5 / 1.75)
 })
 
 test_that("a composition without the residual variance is named", {
@@ -1309,8 +1309,8 @@ test_that("a composition without the residual variance is named", {
     "Left out: `residual variance` for a.",
     fixed = TRUE
   )
-  expect_identical(result$pair_1$member_term, character())
-  expect_identical(result$pair_2$member_term, "residual variance")
+  expect_identical(result$covariance_1$member_term, character())
+  expect_identical(result$covariance_2$member_term, "residual variance")
 })
 
 test_that("blocks with other covariance structures are added up", {
@@ -1330,7 +1330,7 @@ test_that("blocks with other covariance structures are added up", {
     )
     result <- suppressWarnings(recover_exchangeable_covariance(model, coupleID))
     expect_equal(
-      result_covariance(result$pair_1, c(1, x[[1L]]), c(1, x[[2L]])),
+      result_covariance(result$covariance_1, c(1, x[[1L]]), c(1, x[[2L]])),
       fitted_covariance(model, data, 1L, 1:2)
     )
   }
@@ -1356,8 +1356,8 @@ test_that("a pooled result does not hide a residual variance that is left out", 
     "Left out: `residual variance` for a.",
     fixed = TRUE
   )
-  expect_identical(result$pair_1$composition, "a + b")
-  expect_identical(result$pair_2$member_term, "residual variance")
+  expect_identical(result$covariance_1$composition, "a + b")
+  expect_identical(result$covariance_2$member_term, "residual variance")
 })
 
 test_that("ou() processes give one matrix per composition", {
@@ -1433,7 +1433,7 @@ test_that("a brms residual with ar(), se() or mi(error) is not added", {
       "No difference part",
       fixed = TRUE
     )
-    expect_equal(result$pair_1$varcov[[1L, 1L]], 1)
+    expect_equal(result$covariance_1$varcov[[1L, 1L]], 1)
   }
 })
 
@@ -1459,7 +1459,7 @@ test_that("sums of own indicators and contrasts can have slopes", {
   rows <- which(data$coupleID == 1L & data$day == 1)
   expect_equal(
     result_covariance(
-      result$pair_1, c(1, data$x[rows[[1L]]]), c(1, data$x[rows[[2L]]])
+      result$covariance_1, c(1, data$x[rows[[1L]]]), c(1, data$x[rows[[2L]]])
     ),
     fitted_covariance(model, data, 1L, 1:2)
   )
@@ -1502,10 +1502,10 @@ test_that("a sum-coded composition keeps its coefficient name", {
     recover_exchangeable_covariance(model, coupleID, data = data)
   )
   expect_identical(
-    rownames(result$pair_1$varcov)[[3L]], "member_1: .composition1"
+    rownames(result$covariance_1$varcov)[[3L]], "member_1: .composition1"
   )
   expect_equal(
-    result_covariance(result$pair_1, c(1, 0, -1)),
+    result_covariance(result$covariance_1, c(1, 0, -1)),
     fitted_covariance(model, data, 60L, 1:2)
   )
 })
@@ -1539,7 +1539,7 @@ test_that("a person ID that repeats in every dyad is left out", {
     "Left out: `us(1 | member)`.",
     fixed = TRUE
   )
-  expect_length(result$pair_1$member_term, 0L)
+  expect_length(result$covariance_1$member_term, 0L)
 })
 
 test_that("a computed product that counts as a shared slope gives a hint", {

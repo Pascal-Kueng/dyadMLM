@@ -73,13 +73,14 @@
 #' `glmmTMB::VarCorr()` shows role effects on the member scale already.
 #'
 #' @return An `exchangeable_covariance` object: a named list with one element
-#'   per level, composition, and set of terms, named `pair_1`, `pair_2`, and so
-#'   on. Each element contains:
+#'   per level, composition, and set of terms, named `covariance_1`,
+#'   `covariance_2`, and so on. Each element contains:
 #'
 #'   - `composition`: the composition it describes, or `""` if there is only
 #'     one. It is also `""` if the model doesn't identify it. In that case, supply
 #'     the fitting data in `data`, or name one contrast per composition in
 #'     `member_contrast`.
+#'   - `level`: the grouping factor of the level, such as `coupleID:day`.
 #'   - `shared_term`, `difference_term` and `member_term`: the blocks that were
 #'     added up, as text. `member_term` also names the residual variance if it
 #'     was added.
@@ -244,7 +245,7 @@ recover_exchangeable_covariance <- function(
       call. = FALSE
     )
   }
-  names(covariances) <- paste0("pair_", seq_along(covariances))
+  names(covariances) <- paste0("covariance_", seq_along(covariances))
   message_about_left_out_blocks(all_blocks[!is_kept], collected$left_out, rows)
   warn_about_one_sided_terms(covariances, model_frame)
   if (extracted$has_unknown_residual) {
@@ -266,8 +267,9 @@ recover_exchangeable_covariance <- function(
       result$sdcor[is.nan(result$sdcor)] <- NA_real_
     }
     results[[i]] <- result[c(
-      "composition", "shared_term", "difference_term", "member_term",
-      "varcov", "sdcor", "shared_only_terms", "difference_only_terms"
+      "composition", "level", "shared_term", "difference_term",
+      "member_term", "varcov", "sdcor", "shared_only_terms",
+      "difference_only_terms"
     )]
   }
 
@@ -322,8 +324,8 @@ warn_about_one_sided_terms <- function(collected, model_frame) {
   return(invisible(collected))
 }
 
-# Warn about singular fits in a glmmTMB model. Every term of every pair is
-# checked for two cases:
+# Warn about singular fits in a glmmTMB model. Every term of every result
+# is checked for two cases:
 # 1. Its SD is practically zero: the SD times the typical size of the term's
 #    predictor is below 1% of the outcome SD. This needs the outcome's scale,
 #    so it covers Gaussian identity-link models only.
@@ -431,19 +433,20 @@ print.exchangeable_covariance <- function(
   title <- if (length(x) == 1L) {
     "Recovered exchangeable member-level covariance"
   } else {
-    paste0(
-      "Recovered exchangeable member-level covariances (",
-      length(x),
-      " pairs)"
-    )
+    paste0("Recovered exchangeable member-level covariances (", length(x), ")")
   }
   cat(title, "\n", sep = "")
 
   for (i in seq_along(x)) {
-    cat("\nPair `", names(x)[[i]], "`\n", sep = "")
+    # For example "Covariance 1: female_x_male, level coupleID:day".
+    cat(
+      "\n", sub("^covariance_", "Covariance ", names(x)[[i]]), ": ",
+      if (nzchar(x[[i]]$composition)) paste0(x[[i]]$composition, ", "),
+      "level ", x[[i]]$level, "\n",
+      sep = ""
+    )
 
     block_terms <- list(
-      "Composition: " = x[[i]]$composition,
       "Shared:     " = x[[i]]$shared_term,
       "Difference: " = x[[i]]$difference_term,
       "Per member: " = x[[i]]$member_term
@@ -499,25 +502,26 @@ print.exchangeable_covariance <- function(
 #' result.
 #'
 #' @param x An object returned by [recover_exchangeable_covariance()].
-#' @param i The pairs to keep, by position or name.
+#' @param i The covariances to keep, by position or name.
 #'
-#' @return An `exchangeable_covariance` object with the selected pairs.
+#' @return An `exchangeable_covariance` object with the selected
+#'   covariances.
 #'
 #' @keywords internal
 #'
 #' @export
 `[.exchangeable_covariance` <- function(x, i) {
-  selected_pairs <- unclass(x)[i]
-  # An unknown name or a position past the end gives a pair named NA.
-  if (anyNA(names(selected_pairs))) {
+  selected_covariances <- unclass(x)[i]
+  # An unknown name or a position past the end gives an element named NA.
+  if (anyNA(names(selected_covariances))) {
     stop(
-      "The selection includes pairs that are not in the result. Its pairs ",
-      "are ", paste0("`", names(x), "`", collapse = ", "), ".",
+      "The selection includes covariances that are not in the result. The ",
+      "result contains ", paste0("`", names(x), "`", collapse = ", "), ".",
       call. = FALSE
     )
   }
-  class(selected_pairs) <- class(x)
-  return(selected_pairs)
+  class(selected_covariances) <- class(x)
+  return(selected_covariances)
 }
 
 # Backend dispatch ------------------------------------------------------------
@@ -1314,11 +1318,12 @@ message_about_left_out_blocks <- function(other_blocks, left_out, rows) {
   n_dyads <- length(unique(rows$dyad[rows$sign == 0]))
   if (n_dyads > 0L) {
     message(
-      "The result does not cover ", n_dyads, " dyads, because the model has ",
-      "no member contrast for them. For dyads with separate effects for the ",
-      "two roles, see `VarCorr()`. If they are exchangeable, supply the ",
-      "fitting data in `data`, and name your own contrasts in ",
-      "`member_contrast`."
+      "The result does not include ", n_dyads, " dyads, because the model has ",
+      "no member contrast for them. This is usually the case when they are ",
+      "modelled as distinguishable. To see their variances and correlations, ",
+      "use `VarCorr()`. If you modelled them as exchangeable, supply the data ",
+      "used to fit the model in `data`. If you made the member contrast ",
+      "yourself, also name it in `member_contrast`."
     )
   }
   return(invisible(left_out))

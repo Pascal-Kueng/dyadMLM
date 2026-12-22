@@ -14,6 +14,9 @@
     that the function can check that a contrast never changes within a person.
   - Write slopes with a member contrast as `my_diff:time`, not
     `I(my_diff * time)`.
+  - The results are named `covariance_1`, `covariance_2`, and so on. The printed
+    heading of each one shows its composition and its level, such as
+    `coupleID:day`. The level is also available as `result$covariance_1$level`.
 
 * A subset of a `recover_exchangeable_covariance()` result, such as
   `result[2]`, keeps its class and prints like the full result

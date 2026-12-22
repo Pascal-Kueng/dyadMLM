@@ -9,10 +9,11 @@
 \arguments{
 \item{x}{An object returned by \code{\link[=recover_exchangeable_covariance]{recover_exchangeable_covariance()}}.}
 
-\item{i}{The pairs to keep, by position or name.}
+\item{i}{The covariances to keep, by position or name.}
 }
 \value{
-An \code{exchangeable_covariance} object with the selected pairs.
+An \code{exchangeable_covariance} object with the selected
+covariances.
 }
 \description{
 Keeps the class, so that a subset such as \code{result[2]} prints like the full

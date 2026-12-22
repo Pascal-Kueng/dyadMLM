@@ -36,13 +36,14 @@ the member contrast, is not in the model formula.}
 }
 \value{
 An \code{exchangeable_covariance} object: a named list with one element
-per level, composition, and set of terms, named \code{pair_1}, \code{pair_2}, and so
-on. Each element contains:
+per level, composition, and set of terms, named \code{covariance_1},
+\code{covariance_2}, and so on. Each element contains:
 \itemize{
 \item \code{composition}: the composition it describes, or \code{""} if there is only
 one. It is also \code{""} if the model doesn't identify it. In that case, supply
 the fitting data in \code{data}, or name one contrast per composition in
 \code{member_contrast}.
+\item \code{level}: the grouping factor of the level, such as \code{coupleID:day}.
 \item \code{shared_term}, \code{difference_term} and \code{member_term}: the blocks that were
 added up, as text. \code{member_term} also names the residual variance if it
 was added.

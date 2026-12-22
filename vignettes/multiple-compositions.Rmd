@@ -614,7 +614,7 @@ print(
 )
 ```
 
-`recover_exchangeable_covariance()` returns the exchangeable pairs. The
+`recover_exchangeable_covariance()` returns the exchangeable covariances. The
 female-male blocks are already on the member scale, so obtain them directly
 from `summary(ild_same_day_model)`.
 
