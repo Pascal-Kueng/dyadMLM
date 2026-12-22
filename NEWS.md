@@ -1,20 +1,18 @@
 # dyadMLM (development version)
 
-* `recover_exchangeable_covariance()` now adds up all shared and difference
-  blocks of a level instead of matching pairs of blocks. You can leave out
-  terms or a whole block, or split a block to leave out some correlations. A
-  warning names what has no shared or no difference part
+* `recover_exchangeable_covariance()` now works automatically when a model leaves
+  out a whole shared or difference block, or terms in either block. Splitting
+  the blocks into multiple parts to remove correlations between certain terms,
+  or using other structures like `homcs()` or `diag()`, is also supported. It
+  warns about what's missing
   ([#176](https://github.com/Pascal-Kueng/dyadMLM/issues/176)).
-  - The new argument `dyad` is required. The function uses it to find out which
-    blocks describe dyads or their members. Others, such as `(1 | school)`, are
-    left out, and a message names them.
-  - `block_pairings` was removed. For your own member contrasts, use the new
-    argument `member_contrast`.
-  - Slopes with a member contrast must be written with a colon, such as
-    `my_diff:time`. `I(my_diff * time)` now stops with an error.
-  - Blocks such as `(1 | personID)` and the residual variance of Gaussian
-    models now add to the members' variances, but not to the covariance between
-    them.
+  - The new argument `dyad` is required:
+    `recover_exchangeable_covariance(model, dyad = coupleID)`.
+  - `block_pairings` was removed. Name your own member contrasts in
+    `member_contrast` instead, if not using the function on dyadMLM prepared
+    data.
+  - Write slopes with a member contrast as `my_diff:time`, not
+    `I(my_diff * time)`.
 
 * A subset of a `recover_exchangeable_covariance()` result, such as
   `result[2]`, keeps its class and prints like the full result

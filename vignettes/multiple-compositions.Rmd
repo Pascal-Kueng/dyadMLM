@@ -618,8 +618,7 @@ print(
 female-male blocks are already on the member scale, so obtain them directly
 from `summary(ild_same_day_model)`.
 
-To add random slopes, include the slope in every stable block of a
-composition. For example, to include an actor slope in this example, replace
+To add random slopes, include the slope in the stable blocks of a composition. For example, to include an actor slope in this example, replace
 the stable blocks with:
 
 ```{r ild-random-slopes, eval = FALSE}

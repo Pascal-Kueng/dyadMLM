@@ -1212,7 +1212,7 @@ test_that("the residual variance is added once, or named", {
   )
   expect_message(
     result <- recover_exchangeable_covariance(dyad_model, dyad = coupleID),
-    "No result includes the model's residual variance",
+    "Left out: `residual variance`.",
     fixed = TRUE
   )
   expect_equal(
@@ -1298,7 +1298,7 @@ test_that("a composition without the residual variance is named", {
     result <- suppressWarnings(
       recover_exchangeable_covariance(model, coupleID, data = data)
     ),
-    "No result for a includes the model's residual variance",
+    "Left out: `residual variance` for a.",
     fixed = TRUE
   )
   expect_identical(result$pair_1$member_term, character())
@@ -1336,6 +1336,23 @@ test_that("blocks with other covariance structures are added up", {
   )
 })
 
+test_that("a pooled result does not hide a residual variance that is left out", {
+  skip_if_not_installed("glmmTMB")
+  data <- block_sum_data()
+  model <- fit_block_sums(
+    "us(1 | coupleID) + us(0 + I(D_a + D_b) | coupleID) + us(0 + .is_b | couple_day)",
+    data,
+    dispformula = ~1
+  )
+  expect_message(
+    result <- recover_exchangeable_covariance(model, coupleID, data = data),
+    "Left out: `residual variance` for a.",
+    fixed = TRUE
+  )
+  expect_identical(result$pair_1$composition, "a + b")
+  expect_identical(result$pair_2$member_term, "residual variance")
+})
+
 test_that("ou() processes give one matrix per composition", {
   skip_if_not_installed("glmmTMB")
   data <- block_sum_data()
@@ -1370,7 +1387,7 @@ test_that("ou() processes give one matrix per composition", {
   }
 })
 
-test_that("a brms residual with ar() or se() is not added", {
+test_that("a brms residual with ar(), se() or mi(error) is not added", {
   skip_if_not_installed("brms")
 
   data <- expand.grid(position = c(-1, 1), day = 1:3, coupleID = seq_len(20))
@@ -1393,7 +1410,8 @@ test_that("a brms residual with ar() or se() is not added", {
   )
   formulas <- list(
     outcome ~ 1 + (1 | couple_day) + ar(time = day, gr = personID),
-    outcome | se(error, sigma = TRUE) ~ 1 + (1 | couple_day)
+    outcome | se(error, sigma = TRUE) ~ 1 + (1 | couple_day),
+    outcome | mi(error) ~ 1 + (1 | couple_day)
   )
   for (formula in formulas) {
     model <- brms::brm(formula, data = data, empty = TRUE)
@@ -1436,5 +1454,50 @@ test_that("sums of own indicators and contrasts can have slopes", {
       result$pair_1, c(1, data$x[rows[[1L]]]), c(1, data$x[rows[[2L]]])
     ),
     fitted_covariance(model, data, 1L, 1:2)
+  )
+})
+
+test_that("a contrast or role that hides in a slope stops", {
+  skip_if_not_installed("glmmTMB")
+  data <- block_sum_data()
+  signs <- data$.member_contrast_a_arbitrary + data$.member_contrast_b_arbitrary
+  data$my_diff <- -signs
+  data$my_role <- as.numeric(signs == 1)
+  formulas <- c(
+    "ar1(0 + day_f | coupleID) + ar1(0 + my_diff:day_f | coupleID)",
+    "us(1 + x + my_role:x | coupleID) + us(0 + D | coupleID)"
+  )
+  for (formula in formulas) {
+    model <- fit_block_sums(formula, data)
+    expect_error(
+      recover_exchangeable_covariance(model, dyad = coupleID, data = data),
+      "tells the two members apart in the same way",
+      fixed = TRUE
+    )
+  }
+})
+
+test_that("a sum-coded composition keeps its coefficient name", {
+  skip_if_not_installed("glmmTMB")
+  data <- block_sum_data()
+  data$.composition <- factor(ifelse(data$.is_a == 1, "a", "b"))
+  stats::contrasts(data$.composition) <- stats::contr.sum(2)
+  data$phase <- factor(ifelse(data$day < 3, "early", "late"))
+  model <- fit_block_sums(
+    paste(
+      "cs(0 + phase + .composition | coupleID) +",
+      "cs(0 + phase + .composition | personID) + (1 | couple_day)"
+    ),
+    data
+  )
+  result <- suppressWarnings(
+    recover_exchangeable_covariance(model, coupleID, data = data)
+  )
+  expect_identical(
+    rownames(result$pair_1$varcov)[[3L]], "member_1: .composition1"
+  )
+  expect_equal(
+    result_covariance(result$pair_1, c(1, 0, -1)),
+    fitted_covariance(model, data, 60L, 1:2)
   )
 })

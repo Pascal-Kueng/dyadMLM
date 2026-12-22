@@ -876,7 +876,10 @@ spaced occasions, see [`ou()`](#unequal-spacing-ou).
 
 For the fitted AR model, we can recover the member-level covariance matrices for
 both the stable dyad effects and the same-occasion residual dependence. The two
-levels are returned separately. A message says that the AR(1) term is left out:
+levels are returned separately. The AR(1) term is left out, with a message,
+because it is estimated per person and needs no back-transformation.
+Couple-level AR(1) terms, with a shared and a difference process, are recovered
+(see the [vignette on multiple compositions](multiple-compositions.html#persistence-across-days)).
 
 ```{r backtransform-ild-exchangeable-apim, eval = has_glmmTMB, warning = FALSE}
 

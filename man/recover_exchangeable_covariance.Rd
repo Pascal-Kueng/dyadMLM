@@ -79,8 +79,9 @@ print(result)
 
 A block or slope with a member contrast is a difference block, any other block
 of the dyad is a shared block. The function adds up all blocks of the same
-level, such as the couple or the couple on one day. You can therefore also split
-a block, for example to leave out the correlation between two slopes.
+level that have a term in common. The level is the couple, for example, or the
+couple on one day. You can therefore also split a block, for example to leave
+out the correlation between two slopes.
 
 Terms are compared by name, so write them the same way in every block. For
 example, \code{x:day} and \code{I(x * day)} count as two terms.
@@ -145,27 +146,30 @@ names them.
 \item Blocks that group members together with other dyads, such as \code{(1 | school)},
 are left out, and a message names them. The result is then the covariance
 beyond these blocks.
-\item If a composition has no data for a day, its result has no term for that day.
-\item \code{ar1()} and \code{ou()} blocks that group by dyad get their own result, with one
-row per member and time point. The result for single occasions does not
-include them.
+\item All covariance structures of \code{glmmTMB} count, such as \code{us()}, \code{diag()},
+\code{cs()}, \code{homcs()}, \code{ar1()} and \code{ou()}.
+\item Blocks over time, such as \code{ar1(0 + day | coupleID)}, get their own result,
+with one row per member and time point. The result for single occasions does
+not include them. If a composition has no data for a time point, its result
+has no rows for it.
 \item Only dyads with a member contrast are described. Blocks with separate effects
 for the two roles are left out, because \code{glmmTMB::VarCorr()} shows them on the
 member scale already. If the same terms also have a shared or difference
-block, all of these blocks are left out, with a warning.
+block, all of these blocks are left out, with a warning. Supply \code{data} to
+see this for dyads whose member contrast is not in the model.
 }
 
 The residual variance of a Gaussian model with an identity link is added at
 the level where each member has one row, such as \code{coupleID:day} in diary data.
-If there is no such level, more than one, or no intercept at that level, a
-message gives the residual variance. With a dispersion formula, a t model, or
-\code{se()} or a residual correlation such as \code{ar()} in \code{brms}, it is not added, and
-a result at that level gets a warning. A residual variance that \code{dispformula = ~ 0} fixes is
-not added either.
+If there is no such level, more than one, or no intercept at that level, it is
+left out, and a message names it. With a dispersion formula, a t model, or
+\code{se()}, \code{mi(error)} or a residual correlation such as \code{ar()} in \code{brms}, it is not
+added, and a result at that level gets a warning. A residual variance that
+\code{dispformula = ~ 0} fixes is not added either.
 
 A product computed in the data, such as \code{x_diff <- my_diff * x}, cannot be
 recognized as a difference slope of \code{x}. Write \code{my_diff:x} in the formula, not
-\code{I(my_diff * x)}.
+\code{I(my_diff * x)}. The same goes for slopes with a composition indicator.
 }
 
 \section{Backend note}{
