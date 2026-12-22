@@ -146,14 +146,16 @@ If no block of the dyad has the same terms, they are left out, and a message
 names them.
 \item Blocks that group members of different dyads together, such as
 \code{(1 | school)} or \code{(1 | gender)}, are left out, and a message names them. The
-result is then the covariance beyond these blocks. Person IDs must therefore
-be unique across dyads, not 1 and 2 in every dyad.
+result is then the covariance beyond these blocks. This also happens with
+person IDs that are 1 and 2 in every dyad, and with persons who are in more
+than two dyads on average.
 \item All covariance structures of \code{glmmTMB} count, such as \code{us()}, \code{diag()},
 \code{cs()}, \code{homcs()}, \code{ar1()} and \code{ou()}.
 \item Blocks over time, such as \code{ar1(0 + day | coupleID)}, get their own result,
 with one row per member and time point. The result for single occasions does
-not include them, so add both to get the whole covariance on one day. If a
-composition has no data for a time point, its result has no rows for it.
+not include them. For the whole covariance on one day, add the values that
+the blocks over time have for this day. If a composition has no data for a
+time point, its result has no rows for it.
 \item Only dyads with a member contrast are described. Blocks with separate effects
 for the two roles are left out, because \code{glmmTMB::VarCorr()} shows them on the
 member scale already. If the same terms also have a shared or difference

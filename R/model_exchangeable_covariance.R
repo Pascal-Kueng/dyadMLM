@@ -101,14 +101,16 @@
 #'   names them.
 #' - Blocks that group members of different dyads together, such as
 #'   `(1 | school)` or `(1 | gender)`, are left out, and a message names them. The
-#'   result is then the covariance beyond these blocks. Person IDs must therefore
-#'   be unique across dyads, not 1 and 2 in every dyad.
+#'   result is then the covariance beyond these blocks. This also happens with
+#'   person IDs that are 1 and 2 in every dyad, and with persons who are in more
+#'   than two dyads on average.
 #' - All covariance structures of `glmmTMB` count, such as `us()`, `diag()`,
 #'   `cs()`, `homcs()`, `ar1()` and `ou()`.
 #' - Blocks over time, such as `ar1(0 + day | coupleID)`, get their own result,
 #'   with one row per member and time point. The result for single occasions does
-#'   not include them, so add both to get the whole covariance on one day. If a
-#'   composition has no data for a time point, its result has no rows for it.
+#'   not include them. For the whole covariance on one day, add the values that
+#'   the blocks over time have for this day. If a composition has no data for a
+#'   time point, its result has no rows for it.
 #' - Only dyads with a member contrast are described. Blocks with separate effects
 #'   for the two roles are left out, because `glmmTMB::VarCorr()` shows them on the
 #'   member scale already. If the same terms also have a shared or difference
@@ -1334,7 +1336,7 @@ message_about_left_out_blocks <- function(other_blocks, left_out, rows) {
   if (length(left_out) > 0L) {
     message(
       "Left out: ", paste(left_out, collapse = ", "), ".",
-      if (any(startsWith(left_out, "`residual variance`"))) {
+      if ("`residual variance`" %in% left_out) {
         paste0(
           " The residual variance is only added at a level where each member ",
           "has one row and an intercept. For diary data, this needs a block ",
@@ -1366,8 +1368,8 @@ warn_about_unknown_residual <- function(collected, residual_levels) {
         "`", names(collected)[[i]], "` is at the residual level, but does not ",
         "include the model's residual variance, because it varies between ",
         "rows, has its own formula, is correlated, or is not Gaussian. The ",
-        "member variances are too small, and the partner correlations too far ",
-        "from 0.",
+        "member variances are too small, and the partner correlations can be ",
+        "wrong too.",
         call. = FALSE
       )
     }
