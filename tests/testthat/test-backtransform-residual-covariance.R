@@ -189,16 +189,22 @@ test_that("unsupported brms random-effect structures fail clearly", {
     fixed = TRUE
   )
 
-  by_model <- brms::brm(
+  relatedness <- diag(nlevels(data$couple))
+  dimnames(relatedness) <- list(levels(data$couple), levels(data$couple))
+  formulas <- list(
     outcome ~ 1 + (1 + time | gr(couple, by = role)),
-    data = data,
-    empty = TRUE
+    outcome ~ 1 + (1 | gr(couple, cov = relatedness))
   )
-  expect_error(
-    brms_extract_exchangeable_residual_blocks(by_model),
-    "Refit the exchangeable blocks without `by`",
-    fixed = TRUE
-  )
+  for (formula in formulas) {
+    grouped <- brms::brm(
+      formula, data = data, data2 = list(relatedness = relatedness), empty = TRUE
+    )
+    expect_error(
+      brms_extract_exchangeable_residual_blocks(grouped),
+      "`gr(..., by = ...)` or `gr(..., cov = ...)` are not supported",
+      fixed = TRUE
+    )
+  }
 })
 
 test_that("brms ignores non-mean random effects", {
@@ -286,11 +292,10 @@ test_that("the SD-correlation representation handles boundaries explicitly", {
   expect_true(is.na(zero_sdcor[1, 1, 2]))
   expect_true(is.na(zero_sdcor[1, 2, 1]))
 
-  negative_variance <- zero_variance
-  negative_variance[1, 1, 1] <- -0.1
+  zero_variance[1, 2, 2] <- NaN
   expect_error(
-    covariance_array_to_sdcor(negative_variance),
-    "contains a negative variance",
+    covariance_array_to_sdcor(zero_variance),
+    "random-effect covariances that are not finite",
     fixed = TRUE
   )
 })
@@ -488,10 +493,8 @@ test_that("a time-structured term outside the pairs is flagged", {
     dispformula = ~0, data = data
   ))
   expect_message(
-    expect_warning(
-      recover_exchangeable_covariance(ar1_model, dyad = coupleID),
-      "The result does not include `ar1(0 + factor(day) | personID)`",
-      fixed = TRUE
+    expect_no_warning(
+      recover_exchangeable_covariance(ar1_model, dyad = coupleID)
     ),
     "Left out: `ar1(0 + factor(day) | personID)`",
     fixed = TRUE

@@ -269,9 +269,68 @@ test_that("groups that join partners in some dyads only stop", {
   )
   expect_error(
     recover_exchangeable_covariance(model, dyad = coupleID, data = data),
-    "`household` groups the two members together in some dyads, but not in others",
+    "`household` groups the two members together in some dyads, but never in 30 others",
     fixed = TRUE
   )
+
+  # Per day, this can also be a missing common day, so it is a warning.
+  data$household_day <- paste(data$household, data$day)
+  model <- fit_block_sums("us(1 | household_day)", data, dispformula = ~1)
+  expect_warning(
+    recover_exchangeable_covariance(model, dyad = coupleID, data = data),
+    "`household_day` groups the two members together in some dyads, but never in 30 others",
+    fixed = TRUE
+  )
+})
+
+test_that("a contrast must describe both members of a dyad", {
+  skip_if_not_installed("glmmTMB")
+  data <- block_sum_data()
+  # Same-sex and mixed dyads, with a contrast per sex instead of per composition.
+  is_woman <- data$.is_a == 1 | (data$coupleID > 50 & data$member == 1)
+  data$diff_women <- data$.member_contrast_arbitrary * is_woman
+  data$diff_men <- data$.member_contrast_arbitrary * !is_woman
+  model <- fit_block_sums(
+    "us(1 | coupleID) + us(0 + diff_women | coupleID) + us(0 + diff_men | coupleID)",
+    data
+  )
+  expect_error(
+    recover_exchangeable_covariance(
+      model, dyad = coupleID, member_contrast = c("diff_women", "diff_men")
+    ),
+    "Some dyads belong to more than one composition",
+    fixed = TRUE
+  )
+})
+
+test_that("a predictor whose name starts like an indicator is a slope", {
+  skip_if_not_installed("glmmTMB")
+  data <- block_sum_data()
+  data$is_active <- as.numeric(data$x > 0)
+  data <- prepare_dyad_data(
+    data[c("coupleID", "personID", "day", "couple_day", "is_active", "outcome")],
+    dyad = coupleID, member = personID, time = day, predictors = is_active,
+    seed = 123
+  )
+  for (predictor in c(".is_active_actor", ".is_active_cwp_actor")) {
+    model <- fit_block_sums(
+      paste0(
+        "us(0 + ", predictor, " | coupleID) + us(0 + D:", predictor,
+        " | coupleID) + us(1 | couple_day)"
+      ),
+      data
+    )
+    result <- suppressWarnings(recover_exchangeable_covariance(model, coupleID))
+    expect_length(result, 2L)
+    variances <- unlist(glmmTMB::VarCorr(model)$cond)
+    expect_identical(
+      rownames(result$pair_1$varcov), paste0("member_", 1:2, ": ", predictor)
+    )
+    expect_equal(
+      unname(result$pair_1$varcov[1L, ]),
+      unname(c(sum(variances[1:2]), variances[[1L]] - variances[[2L]]))
+    )
+  }
 })
 
 test_that("each composition gets its own sum of blocks", {
@@ -362,7 +421,8 @@ test_that("compositions with a pooled difference block get their own names", {
       model, dyad = coupleID, data = fitting_data
     )
     expect_setequal(
-      c(result$pair_1$composition, result$pair_2$composition), c("a + b1", "b2")
+      c(result$pair_1$composition, result$pair_2$composition),
+      c("a + b1", if (is.null(fitting_data)) "" else "b2")
     )
   }
 })
@@ -586,9 +646,8 @@ test_that("a missing partner does not make roles exchangeable", {
       ),
       data
     )
-    result <- expect_no_message(
-      recover_exchangeable_covariance(model, dyad = coupleID),
-      message = "Left out"
+    result <- suppressMessages(
+      recover_exchangeable_covariance(model, dyad = coupleID)
     )
     # The male-male couples have no block.
     expected <- "female_x_female"
@@ -601,18 +660,43 @@ test_that("a missing partner does not make roles exchangeable", {
     )
   }
 
-  mixed <- fit_block_sums(
-    paste(
-      "us(1 | coupleID) + us(0 + .member_contrast_female_x_male_arbitrary |",
-      "coupleID) + diag(0 + .is_female_x_male_female + .is_female_x_male_male |",
-      "coupleID)"
+})
+
+test_that("role blocks are left out together with shared blocks", {
+  skip_if_not_installed("glmmTMB")
+  data <- block_sum_data()
+  # Dyads of composition a have two roles.
+  data$.is_a_first <- data$.is_a * (data$member == 1)
+  data$.is_a_second <- data$.is_a * (data$member == 2)
+  b_blocks <- "us(0 + .is_b | coupleID) + us(0 + D_b | coupleID)"
+  roles <- "us(0 + .is_a_first + .is_a_second | coupleID)"
+
+  model <- fit_block_sums(paste(b_blocks, "+", roles), data)
+  expect_message(
+    result <- expect_no_warning(
+      recover_exchangeable_covariance(model, coupleID, data = data)
     ),
-    data
-  )
-  expect_error(
-    recover_exchangeable_covariance(mixed, dyad = coupleID),
-    "Their sum is not an exchangeable covariance.",
+    "Left out: `us(0 + .is_a_first + .is_a_second | coupleID)` for a.",
     fixed = TRUE
+  )
+  expect_identical(result$pair_1$composition, "b")
+  expect_length(result, 1L)
+
+  model <- fit_block_sums(
+    paste(b_blocks, "+", roles, "+ us(0 + .is_a | coupleID)"), data
+  )
+  expect_message(
+    expect_warning(
+      result <- recover_exchangeable_covariance(model, coupleID, data = data),
+      "The blocks of `coupleID` for a combine effects per role",
+      fixed = TRUE
+    ),
+    "`us(0 + .is_a | coupleID)` for a. No result includes these blocks.",
+    fixed = TRUE
+  )
+  expect_length(result, 1L)
+  expect_equal(
+    unname(result$pair_1$varcov), fitted_covariance(model, data, 60L, 1:2)
   )
 })
 
@@ -1198,20 +1282,104 @@ test_that("brms draws are added up draw by draw", {
   expect_equal(medians$pair_1$sdcor[[1L, 2L]], 0.5 / 1.75)
 })
 
-test_that("the residual variance of a brms model with ar() is not added", {
+test_that("a composition without the residual variance is named", {
+  skip_if_not_installed("glmmTMB")
+  data <- block_sum_data()
+  data <- data[data$.is_b == 1 | data$day == 1, ]
+  model <- fit_block_sums(
+    paste(
+      "us(0 + .is_a | coupleID) + us(0 + D_a | coupleID) +",
+      "us(0 + .is_b | couple_day)"
+    ),
+    data,
+    dispformula = ~1
+  )
+  expect_message(
+    result <- suppressWarnings(
+      recover_exchangeable_covariance(model, coupleID, data = data)
+    ),
+    "No result for a includes the model's residual variance",
+    fixed = TRUE
+  )
+  expect_identical(result$pair_1$member_term, character())
+  expect_identical(result$pair_2$member_term, "residual variance")
+})
+
+test_that("blocks with other covariance structures are added up", {
+  skip_if_not_installed("glmmTMB")
+  data <- block_sum_data()
+  x <- data$x[data$coupleID == 1 & data$day == 1]
+  structures <- c("diag", "cs", "toep", "rr")
+  if (utils::packageVersion("glmmTMB") >= "1.1.12") {
+    structures <- c(structures, "homcs", "homtoep")
+  }
+  for (structure in structures) {
+    model <- fit_block_sums(
+      paste0(
+        structure, "(1 + x | coupleID) + ", structure, "(0 + D + D:x | coupleID)"
+      ),
+      data
+    )
+    result <- suppressWarnings(recover_exchangeable_covariance(model, coupleID))
+    expect_equal(
+      result_covariance(result$pair_1, c(1, x[[1L]]), c(1, x[[2L]])),
+      fitted_covariance(model, data, 1L, 1:2)
+    )
+  }
+
+  # Other structures than diag() estimate a covariance between the two parts.
+  model <- fit_block_sums("cs(1 + D | coupleID)", data)
+  expect_error(
+    recover_exchangeable_covariance(model, coupleID),
+    "estimates a covariance between shared and difference effects",
+    fixed = TRUE
+  )
+})
+
+test_that("ou() processes give one matrix per composition", {
+  skip_if_not_installed("glmmTMB")
+  data <- block_sum_data()
+  data$elapsed_time <- glmmTMB::numFactor(c(0, 1.5, 4, 9)[data$day])
+  model <- fit_block_sums(
+    paste(
+      "ou(0 + .is_a:elapsed_time | coupleID) + ou(0 + D_a:elapsed_time | coupleID) +",
+      "ou(0 + .is_b:elapsed_time | coupleID) + ou(0 + D_b:elapsed_time | coupleID)"
+    ),
+    data,
+    dispformula = ~1
+  )
+  result <- suppressMessages(
+    recover_exchangeable_covariance(model, coupleID, data = data)
+  )
+  covariances <- glmmTMB::VarCorr(model)$cond
+  for (i in 1:2) {
+    shared <- matrix(covariances[[2L * i - 1L]], 4L)
+    difference <- matrix(covariances[[2L * i]], 4L)
+    expect_identical(result[[i]]$composition, c("a", "b")[[i]])
+    expect_identical(
+      rownames(result[[i]]$varcov)[1:2],
+      c("member_1: elapsed_time(0)", "member_1: elapsed_time(1.5)")
+    )
+    expect_equal(
+      unname(result[[i]]$varcov),
+      rbind(
+        cbind(shared + difference, shared - difference),
+        cbind(shared - difference, shared + difference)
+      )
+    )
+  }
+})
+
+test_that("a brms residual with ar() or se() is not added", {
   skip_if_not_installed("brms")
 
   data <- expand.grid(position = c(-1, 1), day = 1:3, coupleID = seq_len(20))
   data$personID <- paste(data$coupleID, data$position)
   data$couple_day <- paste(data$coupleID, data$day)
   data$.member_contrast_arbitrary <- data$position
+  data$error <- 1 + data$position / 2
   set.seed(456)
   data$outcome <- stats::rnorm(nrow(data))
-  model <- brms::brm(
-    outcome ~ 1 + (1 | couple_day) + ar(time = day, gr = personID),
-    data = data,
-    empty = TRUE
-  )
   testthat::local_mocked_bindings(
     VarCorr = function(...) {
       list(
@@ -1223,16 +1391,50 @@ test_that("the residual variance of a brms model with ar() is not added", {
     },
     .package = "brms"
   )
-  expect_warning(
-    expect_warning(
-      result <- recover_exchangeable_covariance(
-        model, dyad = coupleID, data = data
-      ),
-      "does not include the model's residual variance",
-      fixed = TRUE
-    ),
-    "No difference part",
-    fixed = TRUE
+  formulas <- list(
+    outcome ~ 1 + (1 | couple_day) + ar(time = day, gr = personID),
+    outcome | se(error, sigma = TRUE) ~ 1 + (1 | couple_day)
   )
-  expect_equal(result$pair_1$varcov[[1L, 1L]], 1)
+  for (formula in formulas) {
+    model <- brms::brm(formula, data = data, empty = TRUE)
+    expect_warning(
+      expect_warning(
+        result <- recover_exchangeable_covariance(
+          model, dyad = coupleID, data = data
+        ),
+        "does not include the model's residual variance",
+        fixed = TRUE
+      ),
+      "No difference part",
+      fixed = TRUE
+    )
+    expect_equal(result$pair_1$varcov[[1L, 1L]], 1)
+  }
+})
+
+test_that("sums of own indicators and contrasts can have slopes", {
+  skip_if_not_installed("glmmTMB")
+  data <- block_sum_data()
+  data$my_a <- data$.is_a
+  data$my_b <- data$.is_b
+  data$diff_a <- data$.member_contrast_a_arbitrary
+  data$diff_b <- data$.member_contrast_b_arbitrary
+  model <- fit_block_sums(
+    paste(
+      "us(0 + I(my_a + my_b) + I(my_a + my_b):x | coupleID) +",
+      "us(0 + I(diff_a + diff_b) + I(diff_a + diff_b):x | coupleID)"
+    ),
+    data
+  )
+  result <- recover_exchangeable_covariance(
+    model, dyad = coupleID, member_contrast = c("diff_a", "diff_b")
+  )
+  expect_length(result, 1L)
+  rows <- which(data$coupleID == 1L & data$day == 1)
+  expect_equal(
+    result_covariance(
+      result$pair_1, c(1, data$x[rows[[1L]]]), c(1, data$x[rows[[2L]]])
+    ),
+    fitted_covariance(model, data, 1L, 1:2)
+  )
 })

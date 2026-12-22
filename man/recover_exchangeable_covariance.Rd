@@ -41,7 +41,8 @@ one. It is also \code{""} if the model doesn't identify it. In that case, supply
 the fitting data in \code{data}, or name one contrast per composition in
 \code{member_contrast}.
 \item \code{shared_term}, \code{difference_term} and \code{member_term}: the blocks that were
-added up, as text.
+added up, as text. \code{member_term} also names the residual variance if it
+was added.
 \item \code{varcov}: the member-level variance-covariance matrix. \code{member_1} and
 \code{member_2} are arbitrary positions, not roles.
 \item \code{sdcor}: the same matrix as standard deviations (diagonal) and
@@ -115,18 +116,18 @@ member contrasts in the difference block:
 
 You can leave out terms, or a whole shared or difference block. The result
 then shows the model as it was fitted, and a warning names what is missing, in
-case you left it out by accident:
+case you left it out by accident. Without the other parts:
 \itemize{
-\item If only a shared block has the term, both members have the same random effect.
-Their correlation is \code{1}.
-\item If only a difference block has it, the members have opposite random effects.
-Their correlation is \code{-1}.
-\item If only a block such as \code{(1 | personID)} has it, the members' effects are
-unrelated. Their correlation is \code{0}.
+\item A shared block gives both members the same random effect. Their correlation
+is \code{1}.
+\item A difference block gives the members opposite random effects. Their
+correlation is \code{-1}.
+\item A block such as \code{(1 | personID)} or a residual variance gives the members
+unrelated effects. Their correlation is \code{0}.
 }
 
-A block such as \code{(1 | personID)} or a residual variance also counts as the
-difference part of its terms. There is no warning then.
+A block such as \code{(1 | personID)} or a residual variance can replace the
+difference block, so there is no warning about a missing difference part then.
 
 See the example in the
 \href{https://pascal-kueng.github.io/dyadMLM/articles/apim.html#fitted-constraints-and-omitted-blocks}{exchangeable APIM vignette}.
@@ -145,17 +146,21 @@ names them.
 are left out, and a message names them. The result is then the covariance
 beyond these blocks.
 \item If a composition has no data for a day, its result has no term for that day.
-\item Only dyads with a member contrast are described. Role-specific blocks of
-distinguishable dyads are on the member scale already, see
-\code{glmmTMB::VarCorr()}.
+\item \code{ar1()} and \code{ou()} blocks that group by dyad get their own result, with one
+row per member and time point. The result for single occasions does not
+include them.
+\item Only dyads with a member contrast are described. Blocks with separate effects
+for the two roles are left out, because \code{glmmTMB::VarCorr()} shows them on the
+member scale already. If the same terms also have a shared or difference
+block, all of these blocks are left out, with a warning.
 }
 
 The residual variance of a Gaussian model with an identity link is added at
 the level where each member has one row, such as \code{coupleID:day} in diary data.
 If there is no such level, more than one, or no intercept at that level, a
-message gives the residual variance. With a dispersion formula, a t model or a
-residual correlation such as \code{ar()} in \code{brms}, it is not added, and a result at
-that level gets a warning. A residual variance that \code{dispformula = ~ 0} fixes is
+message gives the residual variance. With a dispersion formula, a t model, or
+\code{se()} or a residual correlation such as \code{ar()} in \code{brms}, it is not added, and
+a result at that level gets a warning. A residual variance that \code{dispformula = ~ 0} fixes is
 not added either.
 
 A product computed in the data, such as \code{x_diff <- my_diff * x}, cannot be
