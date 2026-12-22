@@ -14,138 +14,70 @@
 #' @param model A fitted `glmmTMB` or single-response `brmsfit` model. For
 #'   `glmmTMB`, only conditional-model random effects are processed.
 #' @param dyad Column that identifies the dyads, such as `coupleID`.
+#' @param member Column that identifies the persons, such as `personID`. Required
+#'   with `member_contrast` when dyads have repeated observations.
 #' @param member_contrast Names of your own member contrasts, as a character
 #'   vector. A member contrast is `1` for one member and `-1` for the other, and
-#'   `0` for dyads of other compositions. In diary data, a member must keep the
-#'   same value on all days. The function cannot check this. The contrasts that
+#'   `0` for dyads of other compositions. The contrasts that
 #'   [prepare_dyad_data()] adds are found without this argument.
 #' @param posterior For `brms` models, return posterior `"mean"` matrices
 #'   (default), `"median"` matrices, or full posterior `"draws"`. Ignored for
 #'   `glmmTMB` models.
-#' @param data The data used to fit the model. Needed when the model formula does
-#'   not use the `dyad` column or a member contrast, for example because you left
-#'   out all difference blocks.
+#' @param data The data used to fit the model. Needed when a column named here, or
+#'   the member contrast, is not in the model formula.
 #'
 #' @details
-#' If the model uses the member contrasts from [prepare_dyad_data()], the model and
-#' the dyad column are usually enough:
+#' If the data come from [prepare_dyad_data()], the model and the dyad column are
+#' usually enough:
 #'
 #' ```r
-#' result <- dyadMLM::recover_exchangeable_covariance(model, dyad = coupleID)
-#' print(result)
+#' recover_exchangeable_covariance(model, dyad = coupleID)
 #' ```
 #'
-#' A block or slope with a member contrast is a difference block, any other block
-#' of the dyad is a shared block. The function adds up all blocks of the same
-#' level that have a term in common. The level is the couple, for example, or the
-#' couple on one day. You can therefore also split a block, for example to leave
-#' out the correlation between two slopes.
-#'
-#' Terms are compared by name, so write them the same way in every block. For
-#' example, `x:day` and `I(x * day)` count as two terms.
-#'
-#' For your own contrast:
+#' With your own member contrast:
 #'
 #' ```r
 #' # us(1 + time | coupleID) + us(0 + my_diff + my_diff:time | coupleID)
 #' recover_exchangeable_covariance(
 #'   model,
 #'   dyad = coupleID,
-#'   member_contrast = "my_diff"
+#'   member = personID,
+#'   member_contrast = "my_diff",
+#'   data = my_data
 #' )
 #' ```
 #'
-#' To fit a distinguishable composition as exchangeable, for example to test
-#' whether it is distinguishable with [compare_nested_models()], add up its role
-#' indicators in the shared block and use its member contrast in the difference
-#' block:
+#' Blocks with a member contrast are difference blocks, the other blocks of the
+#' dyad are shared blocks. Write a term the same way in every block, and slopes
+#' with a contrast as `my_diff:time`.
 #'
-#' ```r
-#' us(0 + I(.is_female_x_male_female + .is_female_x_male_male) | coupleID) +
-#'   us(0 + .member_contrast_female_x_male_arbitrary | coupleID)
-#' ```
+#' You can leave out terms or whole blocks, split blocks, and use other covariance
+#' structures, such as `diag()` or `ar1()`. To treat a distinguishable composition
+#' as exchangeable, or to pool compositions, see the
+#' [vignette on multiple dyad compositions](https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.html).
 #'
-#' To pool compositions, add up their indicators in the shared block and their
-#' member contrasts in the difference block:
+#' @section What the result includes:
+#' The function adds up all blocks of the same level. A level is the dyad, for
+#' example, or the dyad on one day. Each level gets its own result, and so do
+#' blocks over time, such as `ar1(0 + day | coupleID)`.
 #'
-#' ```r
-#' us(0 + I(.is_female_x_female + .is_male_x_male) | coupleID) +
-#'   us(0 + I(.member_contrast_female_x_female_arbitrary +
-#'            .member_contrast_male_x_male_arbitrary) | coupleID)
-#' ```
+#' - A shared block gives both members the same random effect. Alone, it gives a
+#'   correlation of `1`.
+#' - A difference block gives the members opposite random effects. Alone, it gives
+#'   a correlation of `-1`.
+#' - A block per person, such as `(1 | personID)`, and the residual variance of a
+#'   Gaussian model give the members unrelated effects. They add to the variances
+#'   only.
 #'
-#' @section What omitted blocks and terms mean:
-#' You can leave out terms, or a whole shared or difference block. The result
-#' then shows the model as it was fitted, and a warning names what is missing, in
-#' case you left it out by accident. Without the other parts:
-#'
-#' - A shared block gives both members the same random effect. Their correlation
-#'   is `1`.
-#' - A difference block gives the members opposite random effects. Their
-#'   correlation is `-1`.
-#' - A block such as `(1 | personID)` or a residual variance gives the members
-#'   unrelated effects. Their correlation is `0`.
-#'
-#' A block such as `(1 | personID)` or a residual variance can replace the
-#' difference block, so there is no warning about a missing difference part then.
-#'
-#' See the example in the
-#' [exchangeable APIM vignette](https://pascal-kueng.github.io/dyadMLM/articles/apim.html#fitted-constraints-and-omitted-blocks).
-#'
-#' @section Which blocks count:
-#' - Blocks that group by dyad, or by a part of a dyad such as `coupleID:day`,
-#'   count as shared and difference blocks. Each such level gets its own result.
-#' - Blocks that never group the two members together, such as `(1 | personID)`,
-#'   add to each member's own variance, but not to the covariance between them.
-#'   If no block of the dyad has the same terms, they are left out, and a message
-#'   names them.
-#' - Blocks that group members of different dyads together, such as
-#'   `(1 | school)` or `(1 | gender)`, are left out, and a message names them. The
-#'   result is then the covariance beyond these blocks. This also happens with
-#'   person IDs that are 1 and 2 in every dyad, and with persons who are in more
-#'   than two dyads on average.
-#' - All covariance structures of `glmmTMB` count, such as `us()`, `diag()`,
-#'   `cs()`, `homcs()`, `ar1()` and `ou()`.
-#' - Blocks over time, such as `ar1(0 + day | coupleID)`, get their own result,
-#'   with one row per member and time point. The result for single occasions does
-#'   not include them. For the whole covariance on one day, add the values that
-#'   the blocks over time have for this day. If a composition has no data for a
-#'   time point, its result has no rows for it.
-#' - Only dyads with a member contrast are described. Blocks with separate effects
-#'   for the two roles are left out, because `glmmTMB::VarCorr()` shows them on the
-#'   member scale already. If the same terms also have a shared or difference
-#'   block, all of these blocks are left out, with a warning. Supply `data` to
-#'   see this for dyads whose member contrast is not in the model.
-#'
-#' The residual variance of a Gaussian model with an identity link is added at
-#' the level where each member has one row, such as `coupleID:day` in diary data.
-#' If there is no such level, more than one, or no intercept at that level, it is
-#' left out, and a message names it. With a dispersion formula, a t model, or
-#' `se()`, `mi(error)` or a residual correlation such as `ar()` in `brms`, it is not
-#' added, and a result at that level gets a warning. A residual variance that
-#' `dispformula = ~ 0` fixes is not added either.
-#'
-#' A product computed in the data, such as `x_diff <- my_diff * x`, cannot be
-#' recognized as a difference slope of `x`. It counts as a shared slope, so the
-#' partner covariance has the wrong sign. Write `my_diff:x` in the formula, not
-#' `I(my_diff * x)`. The same goes for slopes with a composition indicator.
+#' A warning names terms without a shared or without a difference part, in case
+#' you left them out by accident. A message names blocks that are not included,
+#' such as `(1 | school)` or separate effects for the two roles.
+#' `glmmTMB::VarCorr()` shows role effects on the member scale already.
 #'
 #' @section Backend note:
-#' In `brms`, cross-sectional and same-occasion partner dependence can be
-#' represented directly with
-#' `unstr(time = member_position, gr = residual_group)`. With Gaussian
-#' outcomes, `sigma ~ 1` supplies the common residual scale. For families
-#' such as Poisson and negative binomial, `unstr()` adds a latent residual
-#' scale and correlation on the linear-predictor scale. Here, `member_position`
-#' identifies the same two arbitrary positions within every group, and
-#' `residual_group` identifies dyads in cross-sectional data or dyad-occasions in
-#' longitudinal data. This direct specification applies when
-#' one covariance structure is sufficient. Separate composition-specific
-#' `unstr()` structures for mixed dyad types are not currently supported in a
-#' standard single-response `brms` model. For Gaussian mixed-dyad residual
-#' covariance, use `glmmTMB`. Shared/difference blocks remain relevant for
-#' higher-level random effects and can represent latent link-scale covariance
-#' in non-Gaussian models.
+#' In `brms`, `unstr()` can estimate the partner correlation of the residuals
+#' directly, if all dyads share one covariance structure. The result does not
+#' include it.
 #'
 #' @return An `exchangeable_covariance` object: a named list with one element
 #'   per level, composition, and set of terms, named `pair_1`, `pair_2`, and so
@@ -209,6 +141,7 @@
 recover_exchangeable_covariance <- function(
   model,
   dyad,
+  member = NULL,
   member_contrast = NULL,
   posterior = c("mean", "median", "draws"),
   data = NULL
@@ -243,10 +176,15 @@ recover_exchangeable_covariance <- function(
   # 2. Find out which member and which composition each row belongs to.
   contrasts <- find_member_contrasts(member_contrast, model_frame, data)
   rows <- describe_fitted_rows(dyad_ids, contrasts, model_frame)
+  member_ids <- resolve_fitted_row_argument(
+    rlang::enquo(member), "member", model_frame, data, allow_null = TRUE
+  )
+  if (!is.null(member_contrast)) {
+    validate_member_signs(rows, member_ids)
+  }
 
   # 3. Sort the grouping factors: dyad level, member level, or neither.
   groups <- sort_exchangeable_groups(extracted$group_ids, rows)
-  validate_member_signs(extracted$group_ids, groups, rows, member_contrast)
 
   # 4. Add the residual variance as a block with one more intercept per member, at
   # the level where each member has one row. If there are several such levels, it
@@ -838,45 +776,42 @@ has_one_row_per_member <- function(ids, rows) {
   return(!anyDuplicated(data.frame(ids, rows$sign)[has_sign, ]))
 }
 
-# A contrast that the user named can have the same sign for both members, such
-# as sex in same-sex couples.
-validate_member_signs <- function(group_ids, groups, rows, member_contrast) {
-  if (is.null(member_contrast)) {
-    return(invisible(rows))
-  }
-  hint <- paste0(
-    " It must be 1 for one member and -1 for the other, and 0 for dyads that ",
-    "are not exchangeable in the model."
-  )
-
-  # 1. Two rows in a group of at most two are the two members.
-  for (group in unique(stats::na.omit(groups$level))) {
-    ids <- group_ids[[group]]
-    if (max(table(ids)) == 2L && !has_one_row_per_member(ids, rows)) {
+# Check that the user's member contrast stays the same for a person, and that it
+# differs between the two members of a dyad.
+validate_member_signs <- function(rows, member_ids) {
+  has_sign <- rows$sign != 0
+  if (is.null(member_ids)) {
+    if (max(table(as.character(rows$dyad[has_sign]))) > 2L) {
       stop(
-        "The member contrast has the same sign for both members in some ",
-        "groups of `", group, "`, or the data have a member twice.", hint,
+        "Supply the column that identifies the persons, such as ",
+        "`member = personID`. It is needed to check `member_contrast`, because ",
+        "dyads have more than two rows.",
         call. = FALSE
       )
     }
+    # With two rows per dyad, each row is one person.
+    member_ids <- seq_len(nrow(rows))
   }
 
-  # 2. Otherwise a dyad with one sign may also miss a partner.
-  members <- unique(rows[rows$sign != 0, c("dyad", "sign")])
-  n_signs <- table(as.character(members$dyad))
-  if (!any(n_signs == 2L)) {
+  members <- unique(tibble::tibble(rows, member = member_ids)[has_sign, ])
+  changes <- duplicated(members[c("dyad", "member")])
+  if (any(changes)) {
     stop(
-      "The member contrast has only one sign in every dyad. Check the columns ",
-      "in `dyad` and `member_contrast`.", hint,
+      "The member contrast changes within ",
+      nrow(unique(members[changes, c("dyad", "member")])), " persons, for ",
+      "example in dyad `", members$dyad[changes][[1L]], "`. A person must have ",
+      "the same value in all rows.",
       call. = FALSE
     )
   }
-  if (any(n_signs == 1L)) {
-    warning(
-      "The member contrast has only one sign in ", sum(n_signs == 1L), " of ",
-      length(n_signs), " dyads. This is fine if their partners are missing. ",
-      "Otherwise, the results are wrong.",
-      hint,
+  is_same <- duplicated(members[c("dyad", "sign")])
+  if (any(is_same)) {
+    stop(
+      "The member contrast is the same for both members in ",
+      length(unique(members$dyad[is_same])), " dyads, for example in dyad `",
+      members$dyad[is_same][[1L]], "`. It must be 1 for one member and -1 for ",
+      "the other. If the contrast is right, check the columns in `dyad` and ",
+      "`member`.",
       call. = FALSE
     )
   }

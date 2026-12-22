@@ -296,7 +296,8 @@ test_that("a contrast must describe both members of a dyad", {
   )
   expect_error(
     recover_exchangeable_covariance(
-      model, dyad = coupleID, member_contrast = c("diff_women", "diff_men")
+      model, dyad = coupleID, member = personID,
+      member_contrast = c("diff_women", "diff_men"), data = data
     ),
     "Some dyads belong to more than one composition",
     fixed = TRUE
@@ -722,7 +723,9 @@ test_that("own contrasts and indicators are named or recognized by value", {
   result <- suppressMessages(recover_exchangeable_covariance(
     model,
     dyad = coupleID,
-    member_contrast = c("my_diff_a", "my_diff_b")
+    member = personID,
+    member_contrast = c("my_diff_a", "my_diff_b"),
+    data = data
   ))
   expect_equal(
     result_covariance(result$pair_1, 1),
@@ -735,7 +738,8 @@ test_that("own contrasts and indicators are named or recognized by value", {
 
   # Without the contrast of b, its shared variance is not a term of a.
   result <- suppressMessages(recover_exchangeable_covariance(
-    model, dyad = coupleID, member_contrast = "my_diff_a"
+    model, dyad = coupleID, member = personID,
+      member_contrast = "my_diff_a", data = data
   ))
   expect_length(result, 1L)
   expect_equal(
@@ -758,7 +762,8 @@ test_that("one own contrast can serve several compositions", {
   )
   # The opposite sign of the generated contrasts in `data` doesn't matter.
   result <- suppressMessages(recover_exchangeable_covariance(
-    model, dyad = coupleID, member_contrast = "my_diff", data = data
+    model, dyad = coupleID, member = personID,
+      member_contrast = "my_diff", data = data
   ))
   expect_identical(result$pair_1$composition, "a")
   expect_identical(result$pair_2$composition, "b")
@@ -803,9 +808,10 @@ test_that("wrong or unnamed contrasts stop", {
   )
   expect_error(
     recover_exchangeable_covariance(
-      model, dyad = coupleID, member_contrast = "sex"
+      model, dyad = coupleID, member = personID,
+      member_contrast = "sex", data = data
     ),
-    "has the same sign for both members in some groups of `couple_day`",
+    "The member contrast is the same for both members in 30 dyads",
     fixed = TRUE
   )
 
@@ -825,7 +831,8 @@ test_that("wrong or unnamed contrasts stop", {
   )
   expect_error(
     recover_exchangeable_covariance(
-      model, dyad = coupleID, member_contrast = "opposite"
+      model, dyad = coupleID, member = personID,
+      member_contrast = "opposite", data = data
     ),
     "The member contrasts must agree on which member is 1.",
     fixed = TRUE
@@ -834,7 +841,8 @@ test_that("wrong or unnamed contrasts stop", {
   model <- fit_block_sums("us(1 | coupleID) + us(0 + half | coupleID)", data)
   expect_error(
     recover_exchangeable_covariance(
-      model, dyad = coupleID, member_contrast = "half"
+      model, dyad = coupleID, member = personID,
+      member_contrast = "half", data = data
     ),
     "`half` must be 1 for one member and -1 for the other",
     fixed = TRUE
@@ -1444,7 +1452,8 @@ test_that("sums of own indicators and contrasts can have slopes", {
     data
   )
   result <- recover_exchangeable_covariance(
-    model, dyad = coupleID, member_contrast = c("diff_a", "diff_b")
+    model, dyad = coupleID, member = personID,
+      member_contrast = c("diff_a", "diff_b"), data = data
   )
   expect_length(result, 1L)
   rows <- which(data$coupleID == 1L & data$day == 1)
@@ -1545,16 +1554,38 @@ test_that("a computed product that counts as a shared slope gives a hint", {
   )
 })
 
-test_that("a contrast with one sign per dyad stops", {
+test_that("an own contrast must stay the same within persons", {
   skip_if_not_installed("glmmTMB")
   data <- block_sum_data()
+  data$my_diff <- data$.member_contrast_arbitrary
+  data$flips <- ifelse(data$day == 2, -1, 1) * data$my_diff
   data$gender <- ifelse(data$coupleID <= 30, 1, -1)
-  model <- fit_block_sums("(1 | coupleID) + (0 + gender | coupleID)", data)
+  recover <- function(contrast, ...) {
+    model <- fit_block_sums(
+      paste0("us(1 | coupleID) + us(0 + ", contrast, " | coupleID)"), data
+    )
+    return(recover_exchangeable_covariance(
+      model, dyad = coupleID, member_contrast = contrast, data = data, ...
+    ))
+  }
   expect_error(
-    recover_exchangeable_covariance(
-      model, dyad = coupleID, member_contrast = "gender"
-    ),
-    "The member contrast has only one sign in every dyad.",
+    recover("flips", member = personID),
+    "The member contrast changes within 120 persons",
+    fixed = TRUE
+  )
+  expect_error(
+    recover("gender", member = personID),
+    "The member contrast is the same for both members in 60 dyads",
+    fixed = TRUE
+  )
+  expect_error(recover("my_diff"), "`member = personID`", fixed = TRUE)
+
+  # Cross-sectional data don't need `member`, and partners can be missing.
+  data <- data[data$day == 1, ][-1L, ]
+  expect_length(recover("my_diff"), 1L)
+  expect_error(
+    recover("gender"),
+    "The member contrast is the same for both members in 59 dyads",
     fixed = TRUE
   )
 })
