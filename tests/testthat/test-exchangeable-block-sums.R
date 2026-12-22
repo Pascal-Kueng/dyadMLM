@@ -269,7 +269,7 @@ test_that("groups that join partners in some dyads only stop", {
   )
   expect_error(
     recover_exchangeable_covariance(model, dyad = coupleID, data = data),
-    "`household` groups the two partners together in some dyads, but not in others",
+    "`household` groups the two members together in some dyads, but not in others",
     fixed = TRUE
   )
 })

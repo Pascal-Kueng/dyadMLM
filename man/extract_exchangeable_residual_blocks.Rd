@@ -10,14 +10,20 @@ extract_exchangeable_residual_blocks(model)
 \item{model}{A fitted model. Supported classes are \code{glmmTMB} and \code{brmsfit}.}
 }
 \value{
-A list containing the model \code{backend}, one normalized record per
-random-effect block, and one grouping-factor ID per fitted row.
-Every block record contains \code{group}, \code{coefficients}, \code{correlated}, \code{term},
-and an estimate/draw-by-coefficients covariance array.
+A list with:
+\itemize{
+\item \code{backend}: \code{"glmmTMB"} or \code{"brms"}
+\item \code{blocks}: one record per random-effect block, with its \code{group},
+\code{coefficients}, their \code{values} on the fitted rows, \code{correlated}, \code{term},
+and \code{covariance}, an array of draws by coefficients by coefficients
+\item \code{group_ids}: the group of each fitted row, for each grouping factor
+\item \code{residual_variance}: the draws of a single Gaussian residual variance, or
+\code{NULL}
+\item \code{has_unknown_residual}: whether the model has another residual variance
+}
 }
 \description{
-Normalizes the random-effect coefficients and fitted covariance parameters
-needed by \code{\link[=recover_exchangeable_covariance]{recover_exchangeable_covariance()}} while keeping backend-specific work in two
-small adapters.
+Brings the random-effect blocks of \code{glmmTMB} and \code{brms} models into the same
+form for \code{\link[=recover_exchangeable_covariance]{recover_exchangeable_covariance()}}.
 }
 \keyword{internal}

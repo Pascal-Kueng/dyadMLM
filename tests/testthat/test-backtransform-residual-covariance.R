@@ -725,12 +725,6 @@ test_that("exchangeable covariance results print structured pairings", {
     fixed = TRUE
   )))
 
-  expect_error(
-    print(result, what = "varcov"),
-    "`what` has been renamed to `representation`",
-    fixed = TRUE
-  )
-
   multiple <- structure(
     c(unclass(result), unclass(result)),
     class = c("exchangeable_covariance", "list")
@@ -743,7 +737,7 @@ test_that("exchangeable covariance results print structured pairings", {
   multiple[[2L]]$difference_term <- "us(0 + IDIFF | familyID)"
   multiple_printed <- capture.output(print(multiple, representation = "varcov"))
   expect_true(any(grepl(
-    "Recovered exchangeable member-level covariances (2 results)",
+    "Recovered exchangeable member-level covariances (2 pairs)",
     multiple_printed,
     fixed = TRUE
   )))
@@ -779,7 +773,7 @@ test_that("exchangeable covariance results print structured pairings", {
   ))
   expect_true(any(
     one_sided_printed ==
-      "No shared part: `stress` (the two members can't be positively correlated)"
+      "No shared part: `stress` (the two members cannot be positively correlated)"
   ))
 })
 

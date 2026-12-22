@@ -36,15 +36,16 @@ An \code{exchangeable_covariance} object: a named list with one element
 per level, composition, and set of terms, named \code{pair_1}, \code{pair_2}, and so
 on. Each element contains:
 \itemize{
-\item \code{composition}: the composition it describes, or \code{""} if there is only one. It is
-also \code{""} if the model doesn't identify it. In that case, supply the fitting
-data in \code{data}, or name one contrast per composition in \code{member_contrast};
+\item \code{composition}: the composition it describes, or \code{""} if there is only
+one. It is also \code{""} if the model doesn't identify it. In that case, supply
+the fitting data in \code{data}, or name one contrast per composition in
+\code{member_contrast}.
 \item \code{shared_term}, \code{difference_term} and \code{member_term}: the blocks that were
-added up, as text;
+added up, as text.
 \item \code{varcov}: the member-level variance-covariance matrix. \code{member_1} and
-\code{member_2} are arbitrary positions, not roles;
+\code{member_2} are arbitrary positions, not roles.
 \item \code{sdcor}: the same matrix as standard deviations (diagonal) and
-correlations;
+correlations.
 \item \code{shared_only_terms} and \code{difference_only_terms}: the terms without a
 difference or without a shared part.
 }
@@ -149,33 +150,30 @@ distinguishable dyads are on the member scale already, see
 \code{glmmTMB::VarCorr()}.
 }
 
-The residual variance of a Gaussian model with an identity link is added at the
-level where each member has one row, such as \code{coupleID:day} in diary data. If
-there is no such level, more than one, or no intercept at that level, a
-message gives the residual variance. With a dispersion formula, a t model or a residual correlation such as \code{ar()} in
-\code{brms}, it is not added, and a result at that level gets a warning. A residual
-variance that \code{dispformula = ~ 0} fixes is not added either.
+The residual variance of a Gaussian model with an identity link is added at
+the level where each member has one row, such as \code{coupleID:day} in diary data.
+If there is no such level, more than one, or no intercept at that level, a
+message gives the residual variance. With a dispersion formula, a t model or a
+residual correlation such as \code{ar()} in \code{brms}, it is not added, and a result at
+that level gets a warning. A residual variance that \code{dispformula = ~ 0} fixes is
+not added either.
 
-A product computed in the data, such as \code{x_diff <- my_diff * x}, can't be
+A product computed in the data, such as \code{x_diff <- my_diff * x}, cannot be
 recognized as a difference slope of \code{x}. Write \code{my_diff:x} in the formula, not
 \code{I(my_diff * x)}.
 }
 
 \section{Backend note}{
 
-For \code{glmmTMB}, random effects in non-conditional components are ignored with
-a warning.
-
 In \code{brms}, cross-sectional and same-occasion partner dependence can be
 represented directly with
 \code{unstr(time = member_position, gr = residual_group)}. With Gaussian
 outcomes, \code{sigma ~ 1} supplies the common residual scale. For families
 such as Poisson and negative binomial, \code{unstr()} adds a latent residual
-scale and correlation on the linear-predictor scale.
-Here,
-\code{member_position} identifies the same two arbitrary positions within every
-group, and \code{residual_group} identifies dyads in cross-sectional data or
-dyad-occasions in longitudinal data. This direct specification applies when
+scale and correlation on the linear-predictor scale. Here, \code{member_position}
+identifies the same two arbitrary positions within every group, and
+\code{residual_group} identifies dyads in cross-sectional data or dyad-occasions in
+longitudinal data. This direct specification applies when
 one covariance structure is sufficient. Separate composition-specific
 \code{unstr()} structures for mixed dyad types are not currently supported in a
 standard single-response \code{brms} model. For Gaussian mixed-dyad residual
@@ -215,6 +213,6 @@ if (requireNamespace("glmmTMB", quietly = TRUE)) {
 The
 \href{https://pascal-kueng.github.io/dyadMLM/articles/apim.html#exchangeable-residual-structure}{exchangeable APIM vignette}
 for the model specification, covariance derivation, and an example with
-omitted terms. Run \code{vignette("apim", package = "dyadMLM")} to open the installed
-version.
+omitted terms. Run \code{vignette("apim", package = "dyadMLM")} to open the
+installed version.
 }
