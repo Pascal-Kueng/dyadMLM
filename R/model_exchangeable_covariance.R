@@ -333,30 +333,28 @@ recover_exchangeable_covariance <- function(
   # A residual variance that is not in a result can still be a part of the others.
   is_residual <- groups$group == "residual variance" & is.na(groups$level)
   other_blocks <- if (any(is_residual)) all_blocks[length(all_blocks)]
+  residual_term <- "residual variance"
+  if (extracted$has_single_answers) {
+    # A yes/no or ordinal answer has a fixed residual variance on the link scale.
+    # If the random effects describe every single answer of a composition, they
+    # can take it over, and their size is then arbitrary.
+    extracted$residual_changes <- outer(
+      rows$composition_id, unique(rows$composition_id), "=="
+    )
+    residual_term <- "single answers"
+  }
   if (!is.null(extracted$residual_changes)) {
     values <- cbind(1, extracted$residual_changes)
     other_blocks <- list(list(
       group = "residual variance",
       values = values,
-      term = "residual variance",
+      term = residual_term,
       covariance = array(0, c(1L, ncol(values), ncol(values))),
       structure = "dispformula"
     ))
   }
-  # A yes/no or ordinal answer has a fixed residual variance on the link scale.
-  # Random effects for every single answer can take it over.
-  if (extracted$has_single_answers) {
-    other_blocks <- list(list(
-      group = "residual variance",
-      values = rep(1, nrow(rows)),
-      term = "residual variance",
-      covariance = array(1, c(1L, 1L, 1L)),
-      structure = "us"
-    ))
-  }
   arbitrary <- warn_about_arbitrary_results(
-    covariances, c(extracted$blocks, other_blocks), extracted$group_ids, rows,
-    extracted$has_single_answers
+    covariances, c(extracted$blocks, other_blocks), extracted$group_ids, rows
   )
   # The other warnings would contradict the advice for these results.
   warn_about_one_sided_terms(
@@ -395,7 +393,8 @@ recover_exchangeable_covariance <- function(
   # 8. Warn about singular fits.
   if (identical(extracted$backend, "glmmTMB")) {
     warn_about_singular_fit(
-      model, results[!names(results) %in% arbitrary], covariances, model_frame
+      results[!names(results) %in% arbitrary], covariances,
+      stats::family(model), stats::model.response(model_frame)
     )
   }
   class(results) <- c("exchangeable_covariance", "list")
@@ -523,13 +522,7 @@ warn_about_one_sided_terms <- function(
 # the times, so it already includes the random intercept of the couple. The model
 # then divides the variance between the two arbitrarily, often without a
 # convergence warning. Returns the names of the results that this concerns.
-warn_about_arbitrary_results <- function(
-  collected,
-  blocks,
-  group_ids,
-  rows,
-  has_single_answers
-) {
+warn_about_arbitrary_results <- function(collected, blocks, group_ids, rows) {
   # 1. The covariance between two rows of a dyad is a sum over the blocks. Split
   # each block into the parts that the model estimates separately.
   parts <- list()
@@ -643,24 +636,29 @@ warn_about_arbitrary_results <- function(
 
   # 5. Say which random effects are concerned, and what helps.
   if (length(affected) > 0L) {
-    is_residual <- terms == "residual variance"
-    warning(
+    is_residual <- terms %in% c("residual variance", "single answers")
+    problem <- paste0(
       paste0("`", affected, "`", collapse = " and "),
       ": The data can't determine all of these random effects: ",
       paste0("`", terms[!is_residual], "`", collapse = ", "),
       ". This means that other values would fit the data equally well, so do ",
-      "not interpret these results, even if the model converged.",
-      "\n\nCheck which of these reasons applies, and change the model:\n\n",
-      if (any(is_residual) && has_single_answers) {
-        paste0(
-          "- Each row has only one yes/no or ordinal answer. This is not enough ",
-          "for both a shared random effect and one with the member contrast (or ",
-          "for each person) at this level. Use only one, usually the shared one. ",
-          "If its variance is almost zero, try the one with the member contrast ",
-          "instead. Until then, the size of all other variances and of the fixed ",
-          "effects can also be wrong.\n"
-        )
-      } else if (any(is_residual)) {
+      "not interpret these results, even if the model converged.\n\n"
+    )
+    if ("single answers" %in% terms) {
+      warning(
+        problem, "Each person has only one yes/no or ordinal answer at this ",
+        "level. This is not enough for both a shared random effect and one with ",
+        "the member contrast (or one for each person or role). Use only one, ",
+        "usually the shared one. If its variance is almost zero, try the one ",
+        "with the member contrast instead. Until then, all other variances and ",
+        "the fixed effects can also have the wrong size.",
+        call. = FALSE
+      )
+      return(affected)
+    }
+    warning(
+      problem, "Check which of these reasons applies, and change the model:\n\n",
+      if (any(is_residual)) {
         paste0(
           "- The model can't separate the residual variance from the random ",
           "effects for some measurements. If the random effects already describe ",
@@ -787,17 +785,10 @@ split_block_covariance <- function(block, block_number) {
 # arbitrary. They are looser than lme4's tolerance of 1e-4, because glmmTMB
 # estimates log-SDs and stops at small values instead of zero. There is no
 # consensus on a tolerance yet, so adapt the cutoffs once there is one.
-warn_about_singular_fit <- function(
-  model,
-  results,
-  covariances,
-  frame = stats::model.frame(model)
-) {
-  family <- stats::family(model)
-  is_outcome_scale <- family$family == "gaussian" && family$link == "identity"
+warn_about_singular_fit <- function(results, covariances, family, outcome) {
   reference_size <- NA_real_
-  if (is_outcome_scale) {
-    reference_size <- stats::sd(stats::model.response(frame))
+  if (family$family == "gaussian" && family$link == "identity") {
+    reference_size <- stats::sd(outcome)
   } else if (family$link %in% c("log", "logit", "probit", "cloglog", "cauchit")) {
     reference_size <- 1
   }
@@ -806,8 +797,7 @@ warn_about_singular_fit <- function(
   for (i in seq_along(results)) {
     sdcor <- results[[i]]$sdcor
     coefficients <- covariances[[names(results)[[i]]]]$coefficients
-    member_1 <- seq_len(nrow(sdcor) / 2)
-    terms <- sub("^member_1: ", "", rownames(sdcor)[member_1])
+    terms <- unique(coefficients$term)
     for (k in seq_along(terms)) {
       term <- terms[[k]]
       label <- paste0("`", term, "` in `", names(results)[[i]], "`")
@@ -817,17 +807,9 @@ warn_about_singular_fit <- function(
       effect_size <- sdcor[k, k] * predictor_size
       if (isTRUE(effect_size > 0 && effect_size < 0.01 * reference_size)) {
         notes <- c(notes, paste0(
-          label, ": This random effect ",
-          if (is_outcome_scale) {
-            paste0(
-              "explains almost no variation in the outcome (below 1% of its ",
-              "standard deviation)"
-            )
-          } else {
-            "is estimated to be almost zero"
-          },
-          ". This means that its correlations can't be interpreted. Consider ",
-          "removing the random effects for it."
+          label, ": This random effect explains almost no variation in the ",
+          "outcome. This means that its correlations can't be interpreted. ",
+          "Consider removing the random effects for it."
         ))
         next
       }

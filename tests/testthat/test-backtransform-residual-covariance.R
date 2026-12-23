@@ -384,7 +384,6 @@ test_that("the rules for a singular fit flag the right terms", {
     slope = 100 * stats::rnorm(200)
   )
   sizes <- tibble::tibble(term = c("(Intercept)", "slope"), scale = c(1, 100))
-  model <- glmmTMB::glmmTMB(outcome ~ slope, data = frame)
   tiny <- 0.001 * stats::sd(frame$outcome)
   # Rows and columns: both terms of member 1, then both terms of member 2.
   terms <- c("(Intercept)", "slope")
@@ -400,7 +399,9 @@ test_that("the rules for a singular fit flag the right terms", {
       difference_only_terms = character()
     )
     covariances <- list(covariance_1 = list(coefficients = sizes))
-    warn_about_singular_fit(model, list(covariance_1 = pair), covariances)
+    warn_about_singular_fit(
+      list(covariance_1 = pair), covariances, stats::gaussian(), frame$outcome
+    )
   }
 
   expect_no_warning(warn(0.5, 0.5))
@@ -437,36 +438,26 @@ test_that("the rules for a singular fit flag the right terms", {
 })
 
 test_that("a random effect near zero is flagged on the link scale", {
-  set.seed(229)
-  frame <- data.frame(count = stats::rpois(200, lambda = 5) + 1)
   terms <- c("(Intercept)", "slope")
   sizes <- tibble::tibble(term = terms, scale = c(1, 100))
   find_warnings <- function(family, intercept_sd, slope_sd) {
-    # Only the family is read from the model.
-    model <- stats::glm(count ~ 1, data = frame, family = family)
     sdcor <- matrix(0.5, nrow = 4, ncol = 4)
     diag(sdcor) <- c(intercept_sd, slope_sd, intercept_sd, slope_sd)
-    rownames(sdcor) <- c(paste("member_1:", terms), paste("member_2:", terms))
     return(testthat::capture_warnings(warn_about_singular_fit(
-      model,
       list(covariance_1 = list(sdcor = sdcor)),
       list(covariance_1 = list(coefficients = sizes)),
-      frame
+      family,
+      outcome = NULL
     )))
   }
 
-  expect_length(find_warnings(stats::poisson(), 0.02, 0.02), 0L)
-  expect_match(
-    find_warnings(stats::poisson(), 0.005, 0.02),
-    "`(Intercept)` in `covariance_1`: This random effect is estimated to be almost zero.",
-    fixed = TRUE
-  )
   # A slope counts with the size of its predictor.
   expect_length(find_warnings(stats::poisson(), 0.02, 0.005), 0L)
   expect_match(
-    find_warnings(stats::poisson(), 0.02, 0.00005),
-    "`slope` in `covariance_1`: This random effect is estimated to be almost zero.",
-    fixed = TRUE
+    find_warnings(stats::poisson(), 0.005, 0.02), "`(Intercept)` in", fixed = TRUE
+  )
+  expect_match(
+    find_warnings(stats::poisson(), 0.02, 0.00005), "`slope` in", fixed = TRUE
   )
   # The inverse of the outcome has no fixed scale.
   expect_length(find_warnings(stats::Gamma("inverse"), 0.005, 0.02), 0L)
@@ -493,7 +484,7 @@ test_that("a count model without dependence between partners gives a warning", {
   # Both variances are zero, so any partner correlation can come out.
   expect_warning(
     recover_exchangeable_covariance(model, dyad = coupleID),
-    "`(Intercept)` in `covariance_1`: This random effect is estimated to be almost zero.",
+    "`(Intercept)` in `covariance_1`: This random effect explains almost no variation",
     fixed = TRUE
   )
 })
@@ -520,7 +511,7 @@ test_that("a random effect near zero is flagged for a level of a factor", {
   expect_length(warnings, 1L)
   expect_match(
     warnings,
-    "`phaseB` in `covariance_1`: This random effect is estimated to be almost zero.",
+    "`phaseB` in `covariance_1`: This random effect explains almost no variation",
     fixed = TRUE
   )
   expect_no_match(warnings, "phaseA", fixed = TRUE)

@@ -2044,7 +2044,7 @@ test_that("random effects for every single answer give a warning", {
       recover_exchangeable_covariance(model, dyad = coupleID, data = data_used)
     )))
   }
-  single_answer <- "Each row has only one yes/no or ordinal answer"
+  single_answer <- "Each person has only one yes/no or ordinal answer"
   couple <- "us(1 | coupleID) + us(0 + D | coupleID)"
   day <- "us(1 | couple_day) + us(0 + D | couple_day)"
 
@@ -2066,6 +2066,17 @@ test_that("random effects for every single answer give a warning", {
   warnings <- find_warnings(paste(couple, "+", day), data[-(1:9 * 7), ])
   expect_match(
     warnings, "`covariance_2`: The data can't determine", fixed = TRUE, all = FALSE
+  )
+  # Only one of two compositions has both blocks.
+  warnings <- find_warnings(
+    paste(
+      "us(0 + .is_a | coupleID) + us(0 + .is_b | coupleID) +",
+      "us(0 + .member_contrast_a_arbitrary | coupleID)"
+    ),
+    first_day
+  )
+  expect_match(
+    warnings, "`covariance_1`: The data can't determine", fixed = TRUE, all = FALSE
   )
   if ("ordinal" %in% getNamespaceExports("glmmTMB")) {
     expect_match(
@@ -2124,7 +2135,7 @@ test_that("brms models with one answer per row give the same warning", {
     ))
   }
 
-  single_answer <- "Each row has only one yes/no or ordinal answer"
+  single_answer <- "Each person has only one yes/no or ordinal answer"
   expect_match(
     find_warnings("answer", brms::bernoulli()), single_answer, fixed = TRUE
   )
