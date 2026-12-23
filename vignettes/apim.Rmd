@@ -731,6 +731,10 @@ component. They are not correlations of the complete residual and do not
 describe dependence between partners. The dyad-day block continues to describe the
 remaining same-day variances and partner covariance.
 
+The example data also contain carryover between partners, which this model
+leaves out. For models that include it, see the
+[vignette on multiple compositions](multiple-compositions.html#persistence-across-days).
+
 #### Unequally spaced occasions {#unequal-spacing-ou}
 
 `ar1()` assumes equally spaced occasions and goes by position. This works, for
@@ -934,9 +938,13 @@ sqrt(diag(whole_same_day)) # SDs
 stats::cov2cor(whole_same_day) # partner correlation
 ```
 
-Report this value as the same-day residual partner correlation. `covariance_2` alone
-gives a correlation further from zero, because it leaves out the persistent
-part.
+If the partners' persistent parts are unrelated, report this value as the
+same-day residual partner correlation. `covariance_2` alone gives a correlation
+further from zero, because it leaves out the persistent part. In these data, the
+persistent parts are related, because they carry over between partners, so the
+value above is too low. A shared and a difference AR(1) process allow for this
+(see the
+[vignette on multiple compositions](multiple-compositions.html#persistence-across-days)).
 
 The `cwp` terms estimate actor and partner associations for occasion-specific
 deviations from each member's usual support. The `cbp` terms estimate actor and
@@ -1104,7 +1112,8 @@ ild_apim_data_dynamic <- dyadMLM::prepare_dyad_data(
 This returns lag-1 raw and within-person closeness scores. Lags match exactly
 `diaryday - 1`, so omitted diary days are not bridged.
 
-These data were generated with residual AR(1), not a lagged-outcome mean model.
+These data were generated with persistence and carryover in the residuals, not
+with a lagged-outcome mean model.
 The following unevaluated model demonstrates the specification only; its
 coefficients would not recover the data-generating process.
 
@@ -1152,8 +1161,9 @@ model the initial outcomes jointly with those stable levels
 [@gistelinckMultilevelAutoregressiveDyadic2020].
 
 Independent member AR(1) terms do not represent cross-partner residual
-carryover. A full residual VAR or RDSEM is a different model and is not directly
-available through the `glmmTMB` interface used here
+carryover. For distinguishable dyads, a full residual VAR or RDSEM is a
+different model and is not directly available through the `glmmTMB` interface
+used here
 [@asparouhovComparisonModelsAnalysis2020; @mcneishPrimerTwoLevel2020].
 
 

@@ -362,13 +362,13 @@ print(
 )
 ```
 
-The pooled female-male SD (1.09) is larger than either role's SD in the full
-model, where female-male dyads are distinguishable (0.94 and 0.91).
-The partner correlation is close to zero (-0.04), whereas before it was 0.30.
+The pooled female-male SD (1.18) is larger than either role's SD in the full
+model, where female-male dyads are distinguishable (1.03 and 1.05).
+The partner correlation is much lower (0.13), whereas before it was 0.44.
 This is because in these data, women systematically score higher than men
-(intercepts of 5.50 and 4.52 in the full model). Once both roles share one
+(intercepts of 5.54 and 4.57 in the full model). Once both roles share one
 intercept and the same effects, the model predicts women's closeness too low
-by 0.49 on average and men's too high by 0.49. These differences move into the
+by 0.48 on average and men's too high by 0.48. These differences move into the
 residuals, which raises the SD. Because they go in opposite directions,
 they also lower the partner correlation. In this instance, a model comparison
 using `compare_nested_models()` shows that this model fits worse than the full
@@ -459,10 +459,10 @@ print(
 )
 ```
 
-The pooled SD and partner correlation (1.07 and 0.46) are larger than in either
-composition before (0.95 and 0.92, and 0.28 and 0.34). At average
+The pooled SD and partner correlation (1.22 and 0.58) are larger than in either
+composition before (1.08 and 1.10, and 0.43 and 0.54). At average
 support, predicted closeness is higher for female-female than for male-male
-dyads (5.43 against 4.30). With one shared intercept, that difference moves
+dyads (5.44 against 4.25). With one shared intercept, that difference moves
 into the shared block, which raises both
 members' SD and their correlation. This model also fits worse than the
 previous one (p < 0.001). Yet, for the sake of this example, we will keep
@@ -735,7 +735,8 @@ ild_ar_roles_model <- update(
 sapply(list(exchangeable = ild_ar_model, roles = ild_ar_roles_model), logLik)
 ```
 
-Here, the two fit about equally well.
+Here, the shared VAR(1) fits better, because the data contain carryover between
+members.
 
 #### Add a shared couple process
 
@@ -758,9 +759,8 @@ they are hard to tell apart, and glmmTMB may then give wrong estimates without
 a warning. A sign of this is a log-likelihood lower than that of a smaller
 model nested in it.
 
-Here, the shared process has an SD of about zero, because the data were
-simulated without a couple process, and glmmTMB reports a convergence problem.
-In such a case, keep the previous model.
+Here, the shared process improves the fit. If its SD is about zero and glmmTMB
+reports a convergence problem, keep the previous model.
 
 #### Model carryover in the mean
 

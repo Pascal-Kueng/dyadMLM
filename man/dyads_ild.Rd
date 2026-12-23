@@ -30,11 +30,14 @@ dyads and exchangeable female-female and male-male dyads. Each dyad has two
 members observed on 14 diary days.
 }
 \details{
-The Gaussian outcome includes independent member-specific stationary AR(1)
-residual components. Their marginal standard deviation is 0.60 for both
-genders, with lag-1 correlations within these components of 0.55 for female
-members and 0.50 for male members. Separate shared and difference residuals
-induce same-occasion partner covariance.
+The Gaussian outcome includes a residual part that persists across days and
+carries over between partners. Each day, it depends on the member's own value
+of the day before (coefficient 0.65, for men in female-male dyads 0.60), on
+the partner's value of the day before, and on a new independent shock with an
+SD of 0.60. The coefficient for the partner's value is 0.20 in same-gender
+dyads. In female-male dyads, it is 0.30 from women to men and 0.10 from men to
+women. Separate day-specific shared and difference residuals add further
+same-occasion partner covariance.
 
 Prepare with \code{dyad = coupleID}, \code{member = personID}, \code{role = gender}, and
 \code{time = diaryday}. These data contain three compositions. Use

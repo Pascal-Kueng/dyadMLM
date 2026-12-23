@@ -187,10 +187,10 @@ print(prepared_data, n = 4)
 #> # A tibble: 240 × 15
 #>   personID coupleID gender closeness provided_support .composition 
 #>      <int>    <int> <fct>      <dbl>            <dbl> <fct>        
-#> 1        1        1 female      4.71             4.49 female_x_male
-#> 2        2        1 male        4.61             4.76 female_x_male
-#> 3        3        2 female      6.69             4.09 female_x_male
-#> 4        4        2 male        5.98             6.20 female_x_male
+#> 1        1        1 female      4.61             4.49 female_x_male
+#> 2        2        1 male        4.43             4.76 female_x_male
+#> 3        3        2 female      6.75             4.09 female_x_male
+#> 4        4        2 male        6.05             6.20 female_x_male
 #> # ℹ 236 more rows
 #> # ℹ 9 more variables: .composition_role <fct>, .is_female <dbl>,
 #> #   .is_male <dbl>, .member_contrast_arbitrary <dbl>,
@@ -229,9 +229,9 @@ Inspect the fixed effects:
 ``` r
 printCoefmat(coef(summary(model))$cond)
 #>                               Estimate Std. Error z value Pr(>|z|)    
-#> (Intercept)                   5.119168   0.068890 74.3095  < 2e-16 ***
-#> .provided_support_gmc_actor   1.284590   0.094077 13.6546  < 2e-16 ***
-#> .provided_support_gmc_partner 0.175526   0.094077  1.8658  0.06207 .  
+#> (Intercept)                   5.162267   0.081093 63.6589   <2e-16 ***
+#> .provided_support_gmc_actor   1.254175   0.098525 12.7296   <2e-16 ***
+#> .provided_support_gmc_partner 0.160837   0.098525  1.6325   0.1026    
 #> ---
 #> Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
 ```
@@ -249,9 +249,9 @@ print(covariance, representation = "sdcor")
 #> Difference: us(0 + .member_contrast_arbitrary | coupleID)
 #> 
 #> Standard deviations (diagonal) and correlations:
-#>                         1      2     
-#> 1 member_1: (Intercept) 1.089  -0.039
-#> 2 member_2: (Intercept) -0.039 1.089
+#>                         1     2    
+#> 1 member_1: (Intercept) 1.183 0.127
+#> 2 member_2: (Intercept) 0.127 1.183
 ```
 
 Exchangeability gives both partners the same residual variance, while
@@ -261,7 +261,7 @@ For illustration, the path diagram from the [APIM
 vignette](https://pascal-kueng.github.io/dyadMLM/articles/apim.html#fitting-the-restricted-exchangeable-apim-with-glmmtmb)
 shows these estimates:
 
-<img src="man/figures/README-cross-sectional-diagram-1.svg" alt="Fitted exchangeable APIM. Intercept 5.12, actor effect 1.28, partner effect 0.18, common residual SD 1.09, and residual correlation -0.04." width="100%" />
+<img src="man/figures/README-cross-sectional-diagram-1.svg" alt="Fitted exchangeable APIM. Intercept 5.16, actor effect 1.25, partner effect 0.16, common residual SD 1.18, and residual correlation 0.13." width="100%" />
 
 ### Model checks
 
@@ -384,8 +384,8 @@ compare_nested_models(model, model_distinguishable)
 #> Assumes mathematical nesting and an appropriate chi-squared reference distribution.
 #> 
 #>                       Df    AIC    BIC  logLik deviance  Chisq Chi Df
-#> model                  5 731.67 749.07 -360.83   721.67              
-#> model_distinguishable  9 652.22 683.55 -317.11   634.22 87.448      4
+#> model                  5 769.87 787.28 -379.94   759.87              
+#> model_distinguishable  9 692.01 723.34 -337.01   674.01 85.862      4
 #>                       Pr(>Chisq)    
 #> model                               
 #> model_distinguishable  < 2.2e-16 ***

@@ -26,8 +26,9 @@ couples <- tibble::tibble(
   )
 )
 
-# One row per person. `member_position` is used only by this simulation to give
-# the two members opposite signs for member-contrast random effects.
+# One row per person. `member_position` is used only by this simulation, for the
+# opposite signs of the member-contrast random effects and for carryover between
+# partners.
 persons <- dplyr::bind_rows(
   dplyr::transmute(
     couples,
@@ -174,43 +175,65 @@ stable_effects <- dplyr::bind_rows(stable_effect_rows)
 residual_process <- dplyr::bind_rows(residual_rows)
 
 ###############################################################################
-### MEMBER-SPECIFIC AR(1) RESIDUAL PROCESSES
+### PERSISTENT RESIDUALS WITH CARRYOVER BETWEEN PARTNERS
 ###############################################################################
 
-# Female and male members have separate stationary AR(1) processes with the
-# same marginal variability and deliberately similar persistence.
-ar1_parameters <- tibble::tribble(
-  ~gender, ~ar1_sd, ~ar1_rho,
-  "female",     0.60,     0.55,
-  "male",       0.60,     0.50
+# Each member's persistent residual depends on their own and their partner's
+# value of the day before, plus a new independent shock. Rows are the members
+# today, columns the members the day before.
+female_male_carryover <- rbind(
+  c(0.65, 0.10), # Women
+  c(0.30, 0.60)  # Men
 )
+# Both members share the same values, as exchangeability requires.
+same_gender_carryover <- rbind(
+  c(0.65, 0.20),
+  c(0.20, 0.65)
+)
+shock_sd <- 0.60
 
 set.seed(81029)
-ar1_rows <- vector("list", nrow(persons))
+persistent_rows <- vector("list", nrow(couples))
 
-for (person_index in seq_len(nrow(persons))) {
-  person <- persons[person_index, ]
-  parameters <- ar1_parameters[
-    ar1_parameters$gender == person$gender,
-  ]
-  ar1_values <- numeric(length(diary_days))
-  ar1_values[1L] <- stats::rnorm(1L, 0, parameters$ar1_sd)
-  innovation_sd <- parameters$ar1_sd * sqrt(1 - parameters$ar1_rho^2)
-
-  for (day_index in 2:length(diary_days)) {
-    ar1_values[day_index] <-
-      parameters$ar1_rho * ar1_values[day_index - 1L] +
-      stats::rnorm(1L, 0, innovation_sd)
+for (couple_index in seq_len(nrow(couples))) {
+  if (couples$dyad_composition[couple_index] == "female_x_male") {
+    carryover <- female_male_carryover
+  } else {
+    carryover <- same_gender_carryover
   }
 
-  ar1_rows[[person_index]] <- tibble::tibble(
-    personID = person$personID,
-    diaryday = diary_days,
-    ar1_residual = ar1_values
+  # Start from the stationary distribution, so that variances and correlations
+  # are the same on all days.
+  stationary_covariance <- matrix(
+    solve(
+      diag(4L) - kronecker(carryover, carryover),
+      as.vector(shock_sd^2 * diag(2L))
+    ),
+    nrow = 2L
+  )
+
+  # Shape: one row per day, one column per member.
+  standard_normals <- matrix(
+    stats::rnorm(2L * length(diary_days)),
+    ncol = 2L
+  )
+  persistent <- matrix(0, nrow = length(diary_days), ncol = 2L)
+  persistent[1L, ] <- standard_normals[1L, ] %*% chol(stationary_covariance)
+  for (day_index in 2:length(diary_days)) {
+    persistent[day_index, ] <-
+      carryover %*% persistent[day_index - 1L, ] +
+      shock_sd * standard_normals[day_index, ]
+  }
+
+  persistent_rows[[couple_index]] <- tibble::tibble(
+    coupleID = couples$coupleID[couple_index],
+    diaryday = rep(diary_days, times = 2L),
+    member_position = rep(1:2, each = length(diary_days)),
+    persistent_residual = as.vector(persistent)
   )
 }
 
-ar1_process <- dplyr::bind_rows(ar1_rows)
+persistent_process <- dplyr::bind_rows(persistent_rows)
 
 ###############################################################################
 ### OUTCOME FIXED EFFECTS
@@ -290,10 +313,13 @@ panel <- panel |>
 
 dyads_ild <- panel |>
   dplyr::left_join(residual_process, by = c("coupleID", "diaryday")) |>
-  dplyr::left_join(ar1_process, by = c("personID", "diaryday")) |>
+  dplyr::left_join(
+    persistent_process,
+    by = c("coupleID", "diaryday", "member_position")
+  ) |>
   dplyr::mutate(
     closeness = expected_closeness + shared_residual +
-      member_contrast * difference_residual + ar1_residual,
+      member_contrast * difference_residual + persistent_residual,
     gender = factor(gender, levels = c("female", "male"))
   ) |>
   dplyr::select(

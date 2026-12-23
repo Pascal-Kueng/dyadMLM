@@ -22,6 +22,12 @@
   shows this step by step. `pool_compositions` is still needed to prepare DIM
   columns for several compositions while `role` is supplied.
 
+* The example data `dyads_ild` and `dyads_cross` have new closeness values.
+  Partners' residuals in `dyads_ild` now carry over to each other from one day to
+  the next, so that models with and without carryover can be compared. Results
+  differ slightly from 0.3.1
+  ([#238](https://github.com/Pascal-Kueng/dyadMLM/issues/238)).
+
 * The Getting Started vignette is now an overview of data preparation and is
   called "Preparing Dyadic Data". Open it with
   `vignette("preparing-dyadic-data")` instead of `vignette("getting-started")`.

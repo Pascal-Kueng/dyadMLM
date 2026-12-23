@@ -485,16 +485,20 @@ even when the predictor has already been decomposed into `cwp` and `cbp`.
 
 ### 6.1 Gaussian example data
 
-The current Gaussian ILD generators use a residual dynamic process:
+The Gaussian ILD data (`dyads_ild`) use a residual dynamic process and a
+separate day-specific part:
 
 ```text
-y_t = mu_t + e_t
+y_t = mu_t + e_t + r_t
 e_t = A * e_t-1 + innovation_t
 ```
 
-with role-specific residual AR coefficients and correlated partner innovations,
-but no directional partner cross-lag. The fitted counterpart is a residual VAR
-or RDSEM-style model.
+`A` contains own and partner paths. The innovations are independent between
+partners. In same-gender dyads, both members share the same paths. In female-male
+dyads, the paths differ by role, and the path from women to men is larger than
+the path from men to women. `r_t` has a shared and a difference part and does not
+carry over. The fitted counterpart is a residual VAR or RDSEM-style model with
+additional same-day residuals.
 
 Adding a raw observed outcome lag instead gives
 
@@ -506,12 +510,12 @@ so a formula containing `y_t-1` and only the current mean predictors omits the
 corresponding lagged mean term. It is not the exact model that generated the
 data.
 
-The Gaussian `dyads_ild` example uses serially independent occasion effects,
-so its concurrent fits align with the simulated residual structure. A future
-dynamic recovery example should instead be generated from the structural
-LD-APIM or dyadic VAR that it fits, or wait for the residual-VAR implementation.
-Such an example should have enough occasions for its intended complexity,
-assessed through model-specific simulation.
+Concurrent models of `dyads_ild` without an autoregressive process leave out
+part of the simulated residual structure. A future dynamic recovery example
+should be generated from the structural LD-APIM or dyadic VAR that it fits, or
+wait for the residual-VAR implementation. Such an example should have enough
+occasions for its intended complexity, assessed through model-specific
+simulation.
 
 Simply adding raw outcome lags to every existing Gaussian example is not a clean
 correction of the current data-generating process.
