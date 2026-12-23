@@ -48,7 +48,7 @@ apim_exchangeable_fitted_alt <-
 This vignette focuses on Gaussian cross-sectional and intensive longitudinal
 Actor-Partner Interdependence Models for distinguishable and exchangeable
 dyads. The intensive longitudinal examples cover concurrent associations,
-member-specific residual persistence, and a brief lagged-outcome extension.
+autocorrelation in the residuals, and a brief lagged-outcome extension.
 
 For data preparation options, see the
 [vignette on preparing dyadic data](preparing-dyadic-data.html). For an
@@ -665,126 +665,6 @@ This removes the warning and is still negligible for the variance-covariance
 matrix we model with the random effects. This setting does not hide real
 problems.
 
-#### Adding residual AR(1) {#distinguishable-residual-ar1}
-
-The same-occasion block above allows the partners' residuals to covary within a
-day, but it does not describe persistence across days. For this, we add two AR(1)
-processes per couple: one for what both partners share, and one for how they
-differ:
-
-```{r fit-ild-distinguishable-ar1, eval = has_glmmTMB}
-ild_distinguishable_ar_model <- glmmTMB::glmmTMB(
-  closeness ~
-    0 +
-
-    # Role-specific intercepts
-    .is_female +
-    .is_male +
-
-    # Role-specific time trends
-    .is_female:diaryday_gmc +
-    .is_male:diaryday_gmc +
-
-    # Role-specific within-person actor effects
-    .is_female:.provided_support_cwp_actor +
-    .is_male:.provided_support_cwp_actor +
-
-    # Role-specific within-person partner effects
-    .is_female:.provided_support_cwp_partner +
-    .is_male:.provided_support_cwp_partner +
-
-    # Role-specific between-person actor effects
-    .is_female:.provided_support_cbp_actor +
-    .is_male:.provided_support_cbp_actor +
-
-    # Role-specific between-person partner effects
-    .is_female:.provided_support_cbp_partner +
-    .is_male:.provided_support_cbp_partner +
-
-    # Stable dyad-level covariance
-    us(0 + .is_female + .is_male | coupleID) +
-
-    # Same-occasion covariance
-    us(0 + .is_female + .is_male |
-         coupleID:diaryday) +
-
-    # Residual persistence and carryover: shared and difference process
-    ar1(0 + factor(diaryday) | coupleID) +
-    ar1(0 + .member_contrast_arbitrary:factor(diaryday) | coupleID),
-  dispformula = ~ 0,
-  family = gaussian(),
-  data = ild_distinguishable_data,
-  # A slightly larger fixed residual SD avoids wrong false-convergence warnings.
-  control = glmmTMB::glmmTMBControl(
-    zerodisp_val = log(0.001 * sd(ild_distinguishable_data$closeness))
-  )
-)
-
-glmmTMB::VarCorr(ild_distinguishable_ar_model)
-```
-
-Together, the two processes are a full VAR(1) for exchangeable partners: the
-persistent part of each partner's residual depends on their own persistent part
-of the day before and on their partner's. Both partners have the same
-persistence, and carryover is equally strong in both directions. The dyad-day
-block stays in the model. It describes the part of the same-day residuals that
-does not carry over to the next day.
-
-The [exchangeable model](#exchangeable-residual-ar1) below uses the same two
-processes. Fitted to the same dyads, it is nested in this model, so
-`compare_nested_models()` can test whether the dyads are distinguishable.
-
-If persistence may differ between women and men, give each role its own process
-and add one process for the couple:
-
-```{r ild-ar1-per-role, eval = FALSE}
-# One process per role
-ar1(0 + .is_female:factor(diaryday) | coupleID) +
-ar1(0 + .is_male:factor(diaryday) | coupleID) +
-
-# and either a shared process
-ar1(0 + factor(diaryday) | coupleID)
-
-# or a difference process
-ar1(0 + .member_contrast_arbitrary:factor(diaryday) | coupleID)
-```
-
-The shared process fits better when the partners' persistent parts move in the
-same direction, and the difference process when they move in opposite
-directions. Fit both models and keep the one with the lower AIC. The
-exchangeable model is not nested in either of them, so do not use
-`compare_nested_models()` for that comparison.
-
-For distinguishable dyads, a full residual VAR(1) or RDSEM is not currently
-possible in `glmmTMB`
-[@asparouhovComparisonModelsAnalysis2020; @mcneishPrimerTwoLevel2020]. It would
-need a separate persistence for each role and a separate carryover for each
-direction. `glmmTMB` has no such covariance structure, and any combination of
-`ar1()` terms has the same lagged covariance in both directions. For this reason,
-the exchangeable VAR(1) above may often be sufficient and more practical.
-
-#### Unequally spaced occasions {#unequal-spacing-ou}
-
-`ar1()` assumes equally spaced occasions and goes by position. This works, for
-instance, for daily diary data with one report per day at around the same time
-of day. However, with unequal spacing, such as several reports per day with a
-longer gap overnight, or with irregular intervals, `ar1()` would force the
-residual correlation to be the same for longer and shorter gaps, which is
-incorrect. In this case, `ou()` can be used to model continuous-time
-autocorrelation. It uses the actual elapsed time instead, so persistence is
-weaker across longer gaps. With equally spaced occasions, `ar1()` and `ou()`
-give the same fit.
-
-```{r ild-ou-instead-of-ar1, eval = FALSE}
-# Time since the start of the study, for example in hours.
-# numFactor() must be applied to the data. It does not work inside the formula.
-data$elapsed_time <- glmmTMB::numFactor(data$hours)
-
-# Replace the two ar1() terms with
-ou(0 + elapsed_time | coupleID) +
-ou(0 + .member_contrast_arbitrary:elapsed_time | coupleID)
-```
-
 #### Random slopes
 
 For example, role-specific within-person actor random slopes can be added by
@@ -871,85 +751,6 @@ ild_apim_model <- glmmTMB::glmmTMB(
 summary(ild_apim_model)
 ```
 
-#### Adding residual AR(1) {#exchangeable-residual-ar1}
-
-We add the same shared and difference AR(1) processes as
-[for distinguishable dyads](#distinguishable-residual-ar1). Together, they are a
-full VAR(1) for exchangeable partners:
-
-```{r fit-ild-exchangeable-ar1, eval = has_glmmTMB}
-ild_exchangeable_ar_model <- glmmTMB::glmmTMB(
-  closeness ~
-    1 +
-
-    diaryday +
-
-    # Within-person actor and partner effects
-    .provided_support_cwp_actor +
-    .provided_support_cwp_partner +
-
-    # Between-person actor and partner effects
-    .provided_support_cbp_actor +
-    .provided_support_cbp_partner +
-
-    # Stable exchangeable dyad-level covariance
-    us(1 | coupleID) +
-    us(0 + .member_contrast_arbitrary | coupleID) +
-
-    # Same-occasion exchangeable covariance
-    us(1 | coupleID:diaryday) +
-    us(0 + .member_contrast_arbitrary | coupleID:diaryday) +
-
-    # Residual persistence and carryover: shared and difference process
-    ar1(0 + factor(diaryday) | coupleID) +
-    ar1(0 + .member_contrast_arbitrary:factor(diaryday) | coupleID),
-  dispformula = ~ 0,
-  family = gaussian(),
-  data = ild_apim_data,
-  # A slightly larger fixed residual SD avoids wrong false-convergence warnings.
-  control = glmmTMB::glmmTMBControl(
-    zerodisp_val = log(0.001 * sd(ild_apim_data$closeness))
-  )
-)
-
-glmmTMB::VarCorr(ild_exchangeable_ar_model)
-```
-
-The dyad-day blocks stay in the model. They describe the part of the same-day
-residuals that does not carry over to the next day. For unequally spaced
-occasions, see [`ou()`](#unequal-spacing-ou).
-
-We can recover the covariance matrices of the two members:
-
-```{r backtransform-ild-exchangeable-apim, eval = has_glmmTMB}
-recovered_covariance <- dyadMLM::recover_exchangeable_covariance(
-  ild_exchangeable_ar_model,
-  dyad = coupleID
-)
-
-# covariance_3 has one row per member and day, so we don't print it here.
-print(recovered_covariance[c("covariance_1", "covariance_2")])
-```
-
-- `covariance_1` describes the stable differences between dyads and members.
-- `covariance_2` describes the part of the residuals that is specific to one day.
-- `covariance_3` describes the part of the residuals that persists across days.
-
-The whole same-day residual is the sum of the last two. The persistent part has
-the same variances and the same partner covariance on every day, so we can use
-the first day:
-
-```{r same-day-residual-with-ar1, eval = has_glmmTMB}
-first_day <- c("member_1: factor(diaryday)0", "member_2: factor(diaryday)0")
-
-whole_same_day <- recovered_covariance$covariance_2$varcov +
-  recovered_covariance$covariance_3$varcov[first_day, first_day]
-sqrt(diag(whole_same_day)) # SDs
-stats::cov2cor(whole_same_day) # partner correlation
-```
-
-Report this value as the same-day residual partner correlation.
-
 The `cwp` terms estimate actor and partner associations for occasion-specific
 deviations from each member's usual support. The `cbp` terms estimate actor and
 partner associations involving members' usual support levels. These are
@@ -963,9 +764,9 @@ Stable differences between persons or dyads therefore cannot produce them.
 
 For a focused random-slope demonstration, we branch from the concurrent base
 model and replace its stable intercept blocks with shared and member-contrast
-intercept-and-slope blocks. This advanced fit does not include the AR terms
-above, so its covariance estimates illustrate the parameterization
-rather than complete recovery of the simulation.
+intercept-and-slope blocks. This advanced fit does not include
+[autocorrelation](#residual-autocorrelation), so its covariance estimates
+illustrate the parameterization rather than complete recovery of the simulation.
 
 ```{r fit-ild-exchangeable-random-slopes, eval = has_glmmTMB}
 ild_apim_random_slope_model <- update(
@@ -1080,6 +881,145 @@ the smaller model somewhat too often
 [@selfAsymptoticPropertiesMaximum1987; @stramVarianceComponentsTesting1994].
 
 
+### Autocorrelation across days {#residual-autocorrelation}
+
+The dyad-day blocks in the models above allow the partners' residuals to covary
+within a day, but they do not describe persistence across days. We start with
+exchangeable dyads, because `glmmTMB` can fit a full first-order vector
+autoregression (VAR(1)) for them.
+
+#### Exchangeable dyads {#exchangeable-residual-ar1}
+
+We add two AR(1) processes per couple: one for what both partners share, and one
+for how they differ:
+
+```{r fit-ild-exchangeable-ar1, eval = has_glmmTMB}
+ild_exchangeable_ar_model <- update(
+  ild_apim_model,
+  . ~ . +
+    # Shared process
+    ar1(0 + factor(diaryday) | coupleID) +
+    # Difference process
+    ar1(0 + .member_contrast_arbitrary:factor(diaryday) | coupleID)
+)
+
+glmmTMB::VarCorr(ild_exchangeable_ar_model)
+```
+
+Together, the two processes are a full VAR(1): the persistent part of each
+partner's residual depends on their own persistent part of the day before and on
+their partner's. Both partners have the same persistence, and carryover is
+equally strong in both directions. The dyad-day blocks stay in the model. They
+describe the part of the same-day residuals that does not carry over to the next
+day.
+
+We can recover the covariance matrices of the two members:
+
+```{r backtransform-ild-exchangeable-apim, eval = has_glmmTMB}
+recovered_covariance <- dyadMLM::recover_exchangeable_covariance(
+  ild_exchangeable_ar_model,
+  dyad = coupleID
+)
+
+# covariance_3 has one row per member and day, so we don't print it here.
+print(recovered_covariance[c("covariance_1", "covariance_2")])
+```
+
+- `covariance_1` describes the stable differences between dyads and members.
+- `covariance_2` describes the part of the residuals that is specific to one day.
+- `covariance_3` describes the part of the residuals that persists across days.
+
+The same-day residual covariance matrix is the sum of the last two. The
+persistent part has the same variances and the same partner covariance on every
+day, so we can use the first day:
+
+```{r same-day-residual-with-ar1, eval = has_glmmTMB}
+first_day <- c("member_1: factor(diaryday)0", "member_2: factor(diaryday)0")
+
+whole_same_day <- recovered_covariance$covariance_2$varcov +
+  recovered_covariance$covariance_3$varcov[first_day, first_day]
+sqrt(diag(whole_same_day)) # SDs
+stats::cov2cor(whole_same_day) # partner correlation
+```
+
+Report this value as the same-day residual partner correlation.
+
+#### Distinguishable dyads {#distinguishable-residual-ar1}
+
+For distinguishable dyads, a full residual VAR(1) or RDSEM would give each role
+its own persistence and each direction its own carryover
+[@asparouhovComparisonModelsAnalysis2020; @mcneishPrimerTwoLevel2020]. This is
+not currently possible in `glmmTMB`, because it has no covariance structure for
+it.
+
+Instead, we can use the same two processes as for exchangeable dyads. Persistence
+is then the same for both roles, and carryover is equally strong in both
+directions. The fixed effects and the other variances can still differ by role:
+
+```{r fit-ild-distinguishable-ar1, eval = has_glmmTMB}
+ild_distinguishable_ar_model <- update(
+  ild_distinguishable_model,
+  . ~ . +
+    # Shared process
+    ar1(0 + factor(diaryday) | coupleID) +
+    # Difference process
+    ar1(0 + .member_contrast_arbitrary:factor(diaryday) | coupleID)
+)
+
+glmmTMB::VarCorr(ild_distinguishable_ar_model)
+```
+
+The main reason to use this model is that the exchangeable model is nested in it
+when both are fitted to the same dyads. `compare_nested_models()` can then test
+whether the dyads are distinguishable. The test covers the fixed effects and the
+other variances. It cannot show whether persistence or carryover differ by role,
+because both models assume that they do not.
+
+If you expect persistence to differ between women and men, give each role its
+own process and add one process for the couple:
+
+```{r ild-ar1-per-role, eval = FALSE}
+# One process per role
+ar1(0 + .is_female:factor(diaryday) | coupleID) +
+ar1(0 + .is_male:factor(diaryday) | coupleID) +
+
+# and either a shared process
+ar1(0 + factor(diaryday) | coupleID)
+
+# or a difference process
+ar1(0 + .member_contrast_arbitrary:factor(diaryday) | coupleID)
+```
+
+The shared process allows the partners' persistent parts to be positively
+related on the same day, and the difference process allows them to be negatively
+related. If you don't know which one you need, fit both models and keep the one
+with the lower AIC. AIC can also compare them with the model above. They have
+two more parameters and can be harder to fit, so check that they converge. The
+exchangeable model is not nested in them, so do not use
+`compare_nested_models()` to test distinguishability with them.
+
+#### Unequally spaced occasions {#unequal-spacing-ou}
+
+`ar1()` assumes equally spaced occasions and goes by position. This works, for
+instance, for daily diary data with one report per day at around the same time
+of day. However, with unequal spacing, such as several reports per day with a
+longer gap overnight, or with irregular intervals, `ar1()` would force the
+residual correlation to be the same for longer and shorter gaps, which is
+incorrect. In this case, `ou()` can be used to model continuous-time
+autocorrelation. It uses the actual elapsed time instead, so persistence is
+weaker across longer gaps. With equally spaced occasions, `ar1()` and `ou()`
+give the same fit.
+
+```{r ild-ou-instead-of-ar1, eval = FALSE}
+# Time since the start of the study, for example in hours.
+# numFactor() must be applied to the data. It does not work inside the formula.
+data$elapsed_time <- glmmTMB::numFactor(data$hours)
+
+# Replace the two ar1() terms with
+ou(0 + elapsed_time | coupleID) +
+ou(0 + .member_contrast_arbitrary:elapsed_time | coupleID)
+```
+
 ### When carryover is the research question {#dynamic-models}
 
 Residual AR(1) and lagged-outcome models answer different questions. The AR(1)
@@ -1165,7 +1105,7 @@ model the initial outcomes jointly with those stable levels
 [@gistelinckMultilevelAutoregressiveDyadic2020].
 
 For carryover in the residuals instead, see the
-[shared and difference AR(1) processes](#distinguishable-residual-ar1) above.
+[section on autocorrelation](#residual-autocorrelation) above.
 
 
 ---
