@@ -459,8 +459,8 @@ warn_about_one_sided_terms <- function(
   )
   several_answers_needed <- if (has_single_answers) {
     paste0(
-      " This only works if each person has several yes/no or ordinal answers for ",
-      "each of these random effects."
+      " This only works if enough people have several yes/no or ordinal answers ",
+      "for each of these random effects."
     )
   }
   for (name in names(collected)) {

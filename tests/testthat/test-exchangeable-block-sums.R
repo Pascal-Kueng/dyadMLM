@@ -2141,7 +2141,7 @@ test_that("a single block for the answers gets no advice to add the other", {
   shared <- find_answer_warnings("us(1 | coupleID)", data)
   expect_match(shared, "add a separate random effect", fixed = TRUE)
   expect_match(
-    shared, "if each person has several yes/no or ordinal answers", fixed = TRUE
+    shared, "if enough people have several yes/no or ordinal answers", fixed = TRUE
   )
 })
 
