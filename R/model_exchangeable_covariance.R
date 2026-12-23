@@ -978,8 +978,8 @@ print.exchangeable_covariance <- function(
 # - `residual_variance`: the draws of a single Gaussian residual variance, or NULL
 # - `residual_obstacles`: the parts of the model, as text, that make its residual
 #   variance different from that, such as "a Student-t family"
-# - `residual_changes`: for a Gaussian `glmmTMB` model with predictors in
-#   `dispformula`, how each of their parameters changes the residual variance of
+# - `residual_changes`: for a Gaussian model with predictors in `dispformula` or
+#   of `sigma`, how each of their parameters changes the residual variance of
 #   each row, or NULL
 extract_exchangeable_residual_blocks <- function(model) {
   if (inherits(model, "glmmTMB")) {
@@ -1872,14 +1872,15 @@ message_about_left_out_blocks <- function(
       message(
         "The result does not include the ", residual, ", because the model has ",
         "no random intercept for each dyad and measurement, such as ",
-        "`(1 | coupleID:day)`. This means that the result describes the random ",
+        "`(1 | coupleID:day)`, or `(1 | coupleID:day:beep)` with several ",
+        "measurements per day. This means that the result describes the random ",
         "effects only, and that the model assumes that the residuals of the two ",
         "partners are uncorrelated. If this is intended, you can ignore this ",
         "message.\n\nIf the partners can also be similar at the same ",
         "measurement, for example because they share a good day, add this random ",
         "intercept and keep the residual variance (do not set ",
-        "`dispformula = ~ 0`). Do not add it if the model already has a random ",
-        "effect for every single measurement, such as ",
+        "`dispformula = ~ 0`). Do not add it if the model already has random ",
+        "effects of the dyad for every single measurement, such as ",
         "`us(0 + factor(day) | coupleID)` or `diag(0 + factor(day) | coupleID)`. ",
         "If each person has only one row, check that every dyad has its own ID in ",
         "`dyad`."
@@ -1979,8 +1980,9 @@ glmmTMB_extract_exchangeable_residual_blocks <- function(model) {
       "model: ", paste(ignored_components, collapse = ", "), ". This means ",
       "that it only describes those in the main model formula. If you only need ",
       "these, you can ignore this warning.\n\nTo see the others, use ",
-      "`VarCorr(model)`. If they have a shared part and a part with the member ",
-      "contrast, back-transform them yourself with the formulas in ",
+      "`VarCorr(model)`. If they have separate random effects for the shared ",
+      "part and for the part with the member contrast, back-transform them ",
+      "yourself with the formulas in ",
       back_transformation_url, ".",
       call. = FALSE
     )
@@ -2119,8 +2121,9 @@ brms_extract_exchangeable_residual_blocks <- function(model) {
       "the mean of the outcome, such as `sigma`, or for nonlinear parameters. ",
       "This means that it only describes those for the mean. If you only need ",
       "these, you can ignore this warning.\n\nTo see the others, use ",
-      "`VarCorr(model)`. If they have a shared part and a part with the member ",
-      "contrast, back-transform them yourself with the formulas in ",
+      "`VarCorr(model)`. If they have separate random effects for the shared ",
+      "part and for the part with the member contrast, back-transform them ",
+      "yourself with the formulas in ",
       back_transformation_url, ".",
       call. = FALSE
     )
@@ -2275,12 +2278,21 @@ brms_extract_exchangeable_residual_blocks <- function(model) {
     residual_obstacles <- c(residual_obstacles, "a formula or value for `sigma`")
   }
   has_known_residual <- has_residual && length(residual_obstacles) == 0L
+  # Predictors of `sigma` change the residual variance of each row in proportion
+  # to it, like `dispformula` in glmmTMB.
+  residual_changes <- NULL
+  sigma_formula <- model_terms$dpars$sigma$fe
+  if (has_residual && family$family == "gaussian" && !is.null(sigma_formula)) {
+    variances <- colMeans(brms::posterior_epred(model, dpar = "sigma")^2)
+    residual_changes <- variances *
+      stats::model.matrix(sigma_formula, data = model_frame)
+  }
   return(list(
     backend = "brms",
     blocks = blocks,
     group_ids = group_ids,
     residual_variance = if (has_known_residual) residual_sd[, 1L]^2,
     residual_obstacles = residual_obstacles,
-    residual_changes = NULL
+    residual_changes = residual_changes
   ))
 }

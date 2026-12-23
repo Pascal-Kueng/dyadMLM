@@ -250,6 +250,7 @@ test_that("brms ignores non-mean random effects", {
       VarCorr = function(...) {
         list(couple = list(sd = sd, cov = covariance))
       },
+      posterior_epred = function(...) matrix(1, 2L, nrow(data)),
       .package = "brms"
     ),
     "does not include the random effects for other parameters than",

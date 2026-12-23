@@ -1886,3 +1886,52 @@ test_that("factor() and as.factor() work in shared and difference blocks", {
     )
   }
 })
+
+test_that("predictors of `sigma` in brms can make a result arbitrary", {
+  skip_if_not_installed("brms")
+  data <- expand.grid(position = c(-1, 1), day = 1:2, coupleID = seq_len(20))
+  data$personID <- paste(data$coupleID, data$position)
+  data$couple_day <- paste(data$coupleID, data$day)
+  data$phase <- factor(ifelse(data$day == 1, "pre", "post"))
+  data$.member_contrast_arbitrary <- data$position
+  data$outcome <- 0
+  testthat::local_mocked_bindings(
+    VarCorr = function(...) {
+      return(list(couple_day = list(
+        sd = matrix(
+          1, 1L, nrow(model$ranef), dimnames = list(NULL, model$ranef$coef)
+        )
+      )))
+    },
+    posterior_epred = function(...) {
+      return(matrix(ifelse(data$day == 1, 1.5, 1), nrow = 1L))
+    },
+    .package = "brms"
+  )
+  find_warnings <- function(formula) {
+    model <<- brms::brm(
+      brms::bf(formula, sigma ~ phase), data = data, empty = TRUE
+    )
+    return(testthat::capture_warnings(
+      recover_exchangeable_covariance(model, dyad = coupleID, data = data)
+    ))
+  }
+  model <- NULL
+
+  # Each phase has a shared, a difference, and a residual variance.
+  warnings <- find_warnings(
+    outcome ~ 1 + (0 + phase || couple_day) +
+      (0 + .member_contrast_arbitrary:phase || couple_day)
+  )
+  expect_length(warnings, 1L)
+  expect_match(
+    warnings, "other values would fit the data equally well", fixed = TRUE
+  )
+
+  # The covariance between the partners determines a shared intercept.
+  warnings <- find_warnings(outcome ~ 1 + (1 | couple_day))
+  expect_false(any(grepl("equally well", warnings, fixed = TRUE)))
+  expect_match(
+    warnings, "a formula or value for `sigma`", fixed = TRUE, all = FALSE
+  )
+})
