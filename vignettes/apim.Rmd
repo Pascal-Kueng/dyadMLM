@@ -365,7 +365,8 @@ variances and covariances, not standard deviations and correlations.
 
 The formulas also apply to shared and member-difference blocks that
 `recover_exchangeable_covariance()` leaves out, such as those of a
-zero-inflation part. The result then describes that part of the model.
+zero-inflation part. The result is then on the linear-predictor scale of that
+part.
 
 ### Results of the fitted exchangeable APIM
 

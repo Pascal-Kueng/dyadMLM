@@ -1264,6 +1264,14 @@ test_that("the residual variance is added once, or named", {
     fixed = TRUE,
     all = FALSE
   )
+  # The residual variance would not be added to a slope of its own.
+  slope_model <- fit_block_sums(
+    "us(1 | couple_day) + us(0 + x | couple_day)", data, dispformula = ~.is_a
+  )
+  warnings <- testthat::capture_warnings(
+    recover_exchangeable_covariance(slope_model, dyad = coupleID, data = data)
+  )
+  expect_identical(sum(grepl("the residual variance", warnings, fixed = TRUE)), 1L)
   # The two blocks can also take over a part of both residual variances. The
   # advice about the residual variance would contradict this warning.
   warnings <- testthat::capture_warnings(

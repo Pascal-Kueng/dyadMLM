@@ -1866,10 +1866,11 @@ message_about_left_out_blocks <- function(
         "message.\n\nIf the partners can also be similar at the same ",
         "measurement, for example because they share a good day, add this random ",
         "intercept and keep the residual variance (do not set ",
-        "`dispformula = ~ 0`). Do not add it if the model already has an ",
-        "unstructured random effect for every single measurement, such as ",
-        "`us(0 + factor(day) | coupleID)`. If each person has only one row, check ",
-        "that every dyad has its own ID in `dyad`."
+        "`dispformula = ~ 0`). Do not add it if the model already has a random ",
+        "effect for every single measurement, such as ",
+        "`us(0 + factor(day) | coupleID)` or `diag(0 + factor(day) | coupleID)`. ",
+        "If each person has only one row, check that every dyad has its own ID in ",
+        "`dyad`."
       )
     }
   }
@@ -1898,7 +1899,9 @@ warn_about_unknown_residual <- function(
 ) {
   obstacles <- paste(residual_obstacles, collapse = " and ")
   for (i in seq_along(collected)) {
-    if (collected[[i]]$level %in% residual_levels) {
+    # The residual variance would only be added to an intercept.
+    has_intercept <- "(Intercept)" %in% collected[[i]]$coefficients$term
+    if (has_intercept && collected[[i]]$level %in% residual_levels) {
       warning(
         "`", names(collected)[[i]], "` does not include the residual variance, ",
         "because the function can't add it when the model has ", obstacles, ". ",
@@ -1964,7 +1967,8 @@ glmmTMB_extract_exchangeable_residual_blocks <- function(model) {
       "model: ", paste(ignored_components, collapse = ", "), ". This means ",
       "that it only describes those in the main model formula. If you only need ",
       "these, you can ignore this warning.\n\nTo see the others, use ",
-      "`VarCorr(model)`, and back-transform them yourself with the formulas in ",
+      "`VarCorr(model)`. If they have a shared part and a part with the member ",
+      "contrast, back-transform them yourself with the formulas in ",
       back_transformation_url, ".",
       call. = FALSE
     )
@@ -2103,7 +2107,8 @@ brms_extract_exchangeable_residual_blocks <- function(model) {
       "the mean of the outcome, such as `sigma`, or for nonlinear parameters. ",
       "This means that it only describes those for the mean. If you only need ",
       "these, you can ignore this warning.\n\nTo see the others, use ",
-      "`VarCorr(model)`, and back-transform them yourself with the formulas in ",
+      "`VarCorr(model)`. If they have a shared part and a part with the member ",
+      "contrast, back-transform them yourself with the formulas in ",
       back_transformation_url, ".",
       call. = FALSE
     )
