@@ -137,6 +137,7 @@ such as \code{(1 | school)}.
 }
 
 \examples{
+# Cross-sectional data
 if (requireNamespace("glmmTMB", quietly = TRUE)) {
   example_data <- prepare_dyad_data(
     dyads_cross,
@@ -160,6 +161,39 @@ if (requireNamespace("glmmTMB", quietly = TRUE)) {
   )
 
   recover_exchangeable_covariance(model, dyad = coupleID)
+}
+
+# Daily diary data with a random slope
+if (requireNamespace("glmmTMB", quietly = TRUE)) {
+  diary_data <- prepare_dyad_data(
+    dyads_ild,
+    dyad = coupleID,
+    member = personID,
+    role = gender,
+    time = diaryday,
+    predictors = provided_support,
+    model_types = "apim",
+    keep_compositions = "female-female",
+    seed = 123
+  )
+
+  diary_model <- glmmTMB::glmmTMB(
+    closeness ~ 1 +
+      .provided_support_cwp_actor +
+      .provided_support_cwp_partner +
+
+      # Random intercept and slope of each member
+      us(1 + .provided_support_cwp_actor | coupleID) +
+      us(0 +
+        .member_contrast_arbitrary +
+        .member_contrast_arbitrary:.provided_support_cwp_actor | coupleID) +
+
+      # Positive covariance between the partners on the same day
+      us(1 | coupleID:diaryday),
+    data = diary_data
+  )
+
+  recover_exchangeable_covariance(diary_model, dyad = coupleID)
 }
 
 }
