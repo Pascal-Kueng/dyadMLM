@@ -617,13 +617,17 @@ suggest_dyad_model <- function(
     }
     large_matrix <- character()
     if (has_processes) {
+      a_matrix <- "a large matrix"
+      if (!has_one_composition) {
+        a_matrix <- "a large matrix for each composition,"
+      }
       if (!has_one_composition && "distinguishable" %in% compositions$dyad_type) {
         partners <- paste(
           partners, "and, for the autocorrelation only, in distinguishable dyads"
         )
       }
       large_matrix <- paste0(
-        "The result for the ", autocorrelation, "() terms is a large matrix with one ",
+        "The result for the ", autocorrelation, "() terms is ", a_matrix, " with one ",
         "row per partner and occasion. The result for ", dyad, ":", time, " doesn't ",
         "include them, so it is only one part of the residuals of an occasion."
       )
