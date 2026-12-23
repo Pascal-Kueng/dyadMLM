@@ -1007,8 +1007,9 @@ generated_contrast_pattern <- "\\.member_contrast_[[:alnum:]_.]*arbitrary"
 # columns of the model or of `data`, or parts of a sum in the model, such as
 # I(contrast_a + contrast_b).
 resolve_contrast_names <- function(contrast_quo, model_frame, data) {
-  if (rlang::quo_is_null(contrast_quo) || rlang::quo_is_missing(contrast_quo)) {
-    return(NULL)
+  # The quosure is missing if a wrapper with `{{ contrast }}` got no `contrast`.
+  if (rlang::quo_is_missing(contrast_quo)) {
+    return(character())
   }
   possible_names <- c(names(model_frame), names(data))
   for (column in names(model_frame)) {
@@ -1023,11 +1024,11 @@ resolve_contrast_names <- function(contrast_quo, model_frame, data) {
     ),
     error = function(e) {
       stop(
-        "The function can't find the columns in `member_contrast`. Name columns ",
-        "that are in the model or in `data`, such as ",
-        "`member_contrast = my_contrast`. Check the spelling. If the columns are ",
-        "not in the model, supply the data used to fit the model with ",
-        "`data = your_data`.\n\n",
+        "The function can't find the columns in `member_contrast`. Give the ",
+        "names of columns that are in the model or in `data`, not their values, ",
+        "such as `member_contrast = my_contrast`. Check the spelling. If the ",
+        "columns are not in the model, supply the data used to fit the model ",
+        "with `data = your_data`.\n\n",
         "The error was: ", conditionMessage(e),
         call. = FALSE
       )
@@ -1047,7 +1048,7 @@ find_member_contrasts <- function(member_contrast, model_frame, data) {
   columns <- names(model_frame)
   in_model <- regmatches(columns, gregexpr(pattern, columns))
   in_data <- character()
-  if (is.null(member_contrast)) {
+  if (length(member_contrast) == 0L) {
     in_data <- grep(paste0("^", pattern, "$"), names(data), value = TRUE)
   }
   single_names <- unique(c(unlist(in_model), in_data, member_contrast))
@@ -1915,9 +1916,9 @@ message_about_left_out_blocks <- function(
         "message.\n\nIf the partners can also be similar at the same ",
         "measurement, for example because they share a good day, add this random ",
         "intercept and keep the residual variance (do not set ",
-        "`dispformula = ~ 0`). Do not add it if the model already has ",
-        "`us(0 + factor(day) | coupleID)` or `diag(0 + factor(day) | coupleID)`, ",
-        "because these already include it. ",
+        "`dispformula = ~ 0`). Do not add it if each person has one measurement ",
+        "per day and the model already has `us(0 + factor(day) | coupleID)` or ",
+        "`diag(0 + factor(day) | coupleID)`, because these already include it. ",
         "If each person has only one row, check that every dyad has its own ID in ",
         "`dyad`."
       )

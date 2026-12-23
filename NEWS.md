@@ -9,9 +9,10 @@
   - The new argument `dyad` is required:
     `recover_exchangeable_covariance(model, dyad = coupleID)`.
   - `block_pairings` was removed. Name your own member contrasts in
-    `member_contrast` instead, if not using the function on dyadMLM prepared
-    data. It takes names with or without quotes. In diary data, also name the person column in `member`, so
-    that the function can check that a contrast never changes within a person.
+    `member_contrast` instead, with or without quotes, if not using the function
+    on dyadMLM prepared data. In diary data, also name the person column in
+    `member`, so that the function can check that a contrast never changes within
+    a person.
   - Write slopes with a member contrast as `my_diff:time`, not
     `I(my_diff * time)`.
   - The results are named `covariance_1`, `covariance_2`, and so on. The printed

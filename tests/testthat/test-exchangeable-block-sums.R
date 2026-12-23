@@ -819,6 +819,28 @@ test_that("a wrapper without `dyad` stops with a clear error", {
   expect_length(suppressMessages(wrapper(coupleID)), 1L)
 })
 
+test_that("a wrapper without contrasts uses the generated ones in `data`", {
+  skip_if_not_installed("glmmTMB")
+  data <- block_sum_data()
+  model <- fit_block_sums(
+    "us(1 | coupleID) + us(1 | personID)", data, dispformula = ~1
+  )
+  # tidyselect recommends all_of() for names in a variable, once per session.
+  withr::local_options(lifecycle_verbosity = "quiet")
+  pass_value <- function(contrast = NULL) {
+    return(recover_exchangeable_covariance(
+      model, dyad = coupleID, member_contrast = contrast, data = data
+    ))
+  }
+  pass_name <- function(contrast) {
+    return(recover_exchangeable_covariance(
+      model, dyad = coupleID, member_contrast = {{ contrast }}, data = data
+    ))
+  }
+  expect_length(suppressMessages(pass_value()), 1L)
+  expect_length(suppressMessages(pass_name()), 1L)
+})
+
 test_that("one own contrast can serve several compositions", {
   skip_if_not_installed("glmmTMB")
   data <- block_sum_data()
