@@ -751,8 +751,8 @@ glmmTMB::VarCorr(dsm_ILD)
 
 ```
 
-This AR-adjusted, fixed-slope DSM omits the actor random slopes present in the
-simulation. See the
+This AR-adjusted, fixed-slope DSM omits the actor random slopes and the carryover
+between partners that are present in the simulation. See the
 [distinguishable APIM AR(1) section](apim.html#distinguishable-residual-ar1) for
 the corresponding specification and interpretation. For unequally spaced
 occasions, see [`ou()`](apim.html#unequal-spacing-ou).

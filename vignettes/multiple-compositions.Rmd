@@ -735,8 +735,8 @@ ild_ar_roles_model <- update(
 sapply(list(exchangeable = ild_ar_model, roles = ild_ar_roles_model), logLik)
 ```
 
-Here, the shared VAR(1) fits better, because the data contain carryover between
-members.
+Here, the shared VAR(1) fits better, which matches the simulated carryover
+between members.
 
 #### Add a shared couple process
 

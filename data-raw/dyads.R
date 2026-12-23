@@ -99,8 +99,9 @@ difference_stable_covariance <- matrix(
   nrow = 2L
 )
 
-# Generate all random components for one composition at a time. Separate seeds
-# make each composition reproducible even if another composition changes later.
+# Generate all random components except the persistent residuals for one
+# composition at a time. Separate seeds make each composition reproducible even
+# if another composition changes later.
 support_mean_rows <- vector("list", nrow(support_mean_parameters))
 support_day_rows <- vector("list", nrow(support_mean_parameters))
 stable_effect_rows <- vector("list", nrow(support_mean_parameters))
@@ -203,7 +204,8 @@ for (couple_index in seq_len(nrow(couples))) {
   }
 
   # Start from the stationary distribution, so that variances and correlations
-  # are the same on all days.
+  # are the same on all days. Its covariance S solves
+  # S = carryover S carryover' + shock variance.
   stationary_covariance <- matrix(
     solve(
       diag(4L) - kronecker(carryover, carryover),

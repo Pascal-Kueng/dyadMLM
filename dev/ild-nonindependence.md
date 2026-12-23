@@ -500,15 +500,15 @@ the path from men to women. `r_t` has a shared and a difference part and does no
 carry over. The fitted counterpart is a residual VAR or RDSEM-style model with
 additional same-day residuals.
 
-Adding a raw observed outcome lag instead gives
+Written with a raw observed outcome lag instead, this is
 
 ```text
-y_t = mu_t + A * y_t-1 - A * mu_t-1 + innovation_t
+y_t = mu_t + A * y_t-1 - A * mu_t-1 + innovation_t + r_t - A * r_t-1
 ```
 
 so a formula containing `y_t-1` and only the current mean predictors omits the
-corresponding lagged mean term. It is not the exact model that generated the
-data.
+corresponding lagged mean term and the lagged day-specific part. It is not the
+exact model that generated the data.
 
 Concurrent models of `dyads_ild` without an autoregressive process leave out
 part of the simulated residual structure. A future dynamic recovery example
