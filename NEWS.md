@@ -18,8 +18,8 @@
     heading of each one shows its level, such as `coupleID:day`, and its
     composition if there are several. The level is also available as
     `result$covariance_1$level`.
-  - The printed output marks correlations that the model fixes at 1, -1 or 0 with
-    `*`.
+  - The printed output marks correlations that the model fixes at 1, -1 or 0, and
+    the matching covariances, with `*`.
   - A new warning tells you when the data can't determine a result, because other
     values would fit equally well. An example is `us(0 + time | coupleID)` for a
     factor `time` together with `(1 | coupleID)`.

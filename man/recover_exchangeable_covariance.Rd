@@ -53,8 +53,8 @@ was added.
 \item \code{sdcor}: the same matrix as standard deviations (diagonal) and
 correlations.
 \item \code{is_fixed}: a matrix that is \code{TRUE} for the correlations in \code{sdcor} that
-the model fixes at 1, -1 or 0. They are marked with \code{*} in the printed
-output.
+the model fixes at 1, -1 or 0. In the printed output, they and the
+matching covariances are marked with \code{*}.
 \item \code{shared_only_terms} and \code{difference_only_terms}: the terms without a
 difference or without a shared part.
 }

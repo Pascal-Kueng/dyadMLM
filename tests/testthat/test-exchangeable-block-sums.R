@@ -1843,13 +1843,19 @@ test_that("correlations that the model fixes are marked", {
   expected[3:4, 1:2] <- c(FALSE, TRUE, TRUE, TRUE)
   expect_identical(unname(result$covariance_1$is_fixed), expected)
 
-  printed <- capture.output(print(result))
-  table_start <- which(startsWith(printed, "Standard deviations"))
-  expect_false(any(grepl("*", printed[seq_len(table_start)], fixed = TRUE)))
-  expect_true(any(grepl("0.000*", printed, fixed = TRUE)))
-  expect_identical(
-    sum(printed == "* fixed by the model, not estimated"), 1L
-  )
+  # Both tables mark the same cells, each with its own explanation.
+  count_marks <- function(printed) {
+    return(sum(lengths(regmatches(printed, gregexpr("0\\.000\\*", printed)))))
+  }
+  covariances <- capture.output(print(result, "varcov"))
+  correlations <- capture.output(print(result, "sdcor"))
+  expect_equal(count_marks(covariances), 6L)
+  expect_equal(count_marks(correlations), 6L)
+  expect_true(paste(
+    "* fixed by the model to be equal to the variance (or minus the variance),",
+    "or zero"
+  ) %in% covariances)
+  expect_true("* fixed by the model, not estimated" %in% correlations)
 
   # An estimated correlation of 1 is not marked.
   model <- fit_block_sums("us(1 | coupleID) + us(0 + D | coupleID)", data)

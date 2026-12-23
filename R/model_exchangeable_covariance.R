@@ -110,8 +110,8 @@ back_transformation_url <- paste0(
 #'   - `sdcor`: the same matrix as standard deviations (diagonal) and
 #'     correlations.
 #'   - `is_fixed`: a matrix that is `TRUE` for the correlations in `sdcor` that
-#'     the model fixes at 1, -1 or 0. They are marked with `*` in the printed
-#'     output.
+#'     the model fixes at 1, -1 or 0. In the printed output, they and the
+#'     matching covariances are marked with `*`.
 #'   - `shared_only_terms` and `difference_only_terms`: the terms without a
 #'     difference or without a shared part.
 #'
@@ -902,11 +902,23 @@ print.exchangeable_covariance <- function(
         )
         dimnames(value) <- list(paste(numbers, coefficient_names), numbers)
         formatted_value <- formatC(value, format = "f", digits = digits)
-        is_marked <- component == "sdcor" & x[[i]]$is_fixed & !is.na(value)
+        # A random effect without variance has no correlation to fix.
+        is_marked <- x[[i]]$is_fixed & !is.na(x[[i]]$sdcor)
         formatted_value[is_marked] <- paste0(formatted_value[is_marked], "*")
         print(noquote(formatted_value), ...)
         if (any(is_marked)) {
-          cat("* fixed by the model, not estimated\n")
+          # A fixed correlation also fixes the covariance, but relative to the
+          # estimated variance.
+          cat(
+            if (component == "sdcor") {
+              "* fixed by the model, not estimated\n"
+            } else {
+              paste0(
+                "* fixed by the model to be equal to the variance (or minus the ",
+                "variance), or zero\n"
+              )
+            }
+          )
         }
       } else {
         # With posterior = "draws", brms results retain every posterior draw.
