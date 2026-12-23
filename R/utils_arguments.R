@@ -135,15 +135,15 @@ resolve_fitted_row_argument <- function(argument_quo, argument_name, model_frame
     value <- model_frame[[column_name]]
   } else {
     if (is.null(data)) {
-      stop("Column `", column_name, "` was not found in the fitted model frame. ",
-           "Variables not used in the model formula are not retained there. ",
-           "Supply the data frame used to fit the model with `data = your_data`. ",
-           "Rows excluded during fitting will be handled automatically.", call. = FALSE)
+      stop("The model does not contain the column `", column_name, "`, because it is ",
+           "not in the model formula. Supply the data used to fit the model with ",
+           "`data = your_data`. Rows that the model left out are no problem.",
+           call. = FALSE)
     }
     fitted_data <- data[match_fitted_rows(model_frame, data), , drop = FALSE]
     if (!column_name %in% names(data)) {
-      stop("Column `", column_name, "` was not found in the fitted model frame or `data`.",
-           call. = FALSE)
+      stop("Column `", column_name, "` is not in the model and not in `data`. Check ",
+           "the spelling of the name.", call. = FALSE)
     }
     value <- fitted_data[[column_name]]
   }

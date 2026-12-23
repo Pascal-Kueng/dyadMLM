@@ -89,7 +89,7 @@ test_that("omitted terms and blocks give the fitted covariance and a warning", {
       result <- suppressMessages(
         recover_exchangeable_covariance(model, dyad = coupleID)
       ),
-      "If this is not on purpose, check the random effects of the model.",
+      "If this is on purpose, you can ignore this warning.",
       fixed = TRUE
     )
     pair <- result$covariance_1
@@ -115,7 +115,7 @@ test_that("a missing shared block gives a warning, whatever else is there", {
   for (i in seq_along(models)) {
     expect_warning(
       result <- recover_exchangeable_covariance(models[[i]], dyad = coupleID),
-      paste0("No shared part: `", missing_terms[[i]], "`"),
+      paste0("can only be negatively correlated for `", missing_terms[[i]], "`"),
       fixed = TRUE
     )
     expect_identical(result$covariance_1$difference_only_terms, missing_terms[[i]])
@@ -228,7 +228,7 @@ test_that("blocks beyond the dyad are left out and named", {
         dyad = coupleID,
         data = data
       )),
-      "Left out: `us(1 | school)`",
+      "The result does not include `us(1 | school)`",
       fixed = TRUE
     )
     n_blocks <- length(gregexpr("coupleID", terms, fixed = TRUE)[[1L]])
@@ -257,7 +257,7 @@ test_that("blocks beyond the dyad are left out and named", {
   )
   expect_message(
     recover_exchangeable_covariance(model, dyad = coupleID),
-    "Left out: `us(0 + x | personID)`",
+    "The result does not include `us(0 + x | personID)`",
     fixed = TRUE
   )
 })
@@ -271,7 +271,7 @@ test_that("groups that join partners in some dyads only stop", {
   )
   expect_error(
     recover_exchangeable_covariance(model, dyad = coupleID, data = data),
-    "`household` groups the two members together in some dyads, but never in 30 others",
+    "are in the same group of `household`. In 30 other dyads, they never are.",
     fixed = TRUE
   )
 
@@ -280,7 +280,7 @@ test_that("groups that join partners in some dyads only stop", {
   model <- fit_block_sums("us(1 | household_day)", data, dispformula = ~1)
   expect_warning(
     recover_exchangeable_covariance(model, dyad = coupleID, data = data),
-    "`household_day` groups the two members together in some dyads, but never in 30 others",
+    "are in the same group of `household_day`. In 30 other dyads, they never are.",
     fixed = TRUE
   )
 })
@@ -679,7 +679,7 @@ test_that("role blocks are left out together with shared blocks", {
     result <- expect_no_warning(
       recover_exchangeable_covariance(model, coupleID, data = data)
     ),
-    "Left out: `us(0 + .is_a_first + .is_a_second | coupleID)` for a.",
+    "include `us(0 + .is_a_first + .is_a_second | coupleID)` (composition `a`).",
     fixed = TRUE
   )
   expect_identical(result$covariance_1$composition, "b")
@@ -691,10 +691,10 @@ test_that("role blocks are left out together with shared blocks", {
   expect_message(
     expect_warning(
       result <- recover_exchangeable_covariance(model, coupleID, data = data),
-      "The blocks of `coupleID` for a combine effects per role",
+      "for `coupleID` (composition `a`) treat the members both as exchangeable",
       fixed = TRUE
     ),
-    "`us(0 + .is_a | coupleID)` for a.",
+    "`us(0 + .is_a | coupleID)` (composition `a`).",
     fixed = TRUE
   )
   expect_length(result, 1L)
@@ -791,7 +791,7 @@ test_that("wrong or unnamed contrasts stop", {
     model <- fit_block_sums(paste0("us(0 + ", term, " | coupleID)", same_day), data)
     expect_error(
       recover_exchangeable_covariance(model, dyad = coupleID),
-      "tells the two members apart in the same way in every dyad",
+      "the same two values in every dyad",
       fixed = TRUE
     )
   }
@@ -823,7 +823,7 @@ test_that("wrong or unnamed contrasts stop", {
   )
   expect_error(
     recover_exchangeable_covariance(model, dyad = coupleID),
-    "use only one member contrast per coefficient",
+    "Use only one member contrast in each term",
     fixed = TRUE
   )
 
@@ -836,7 +836,7 @@ test_that("wrong or unnamed contrasts stop", {
       model, dyad = coupleID, member = personID,
       member_contrast = "opposite", data = data
     ),
-    "The member contrasts must agree on which member is 1.",
+    "The member contrasts contradict each other.",
     fixed = TRUE
   )
 
@@ -846,7 +846,7 @@ test_that("wrong or unnamed contrasts stop", {
       model, dyad = coupleID, member = personID,
       member_contrast = "half", data = data
     ),
-    "`half` must be 1 for one member and -1 for the other",
+    "`half` must be 1 for one member of a dyad and -1 for the other",
     fixed = TRUE
   )
 })
@@ -856,14 +856,14 @@ test_that("models without a member covariance for exchangeable dyads stop", {
   data <- block_sum_data()
   expect_error(
     recover_exchangeable_covariance(list()),
-    "Supply the column that identifies the dyads",
+    "Name the column that identifies the dyads",
     fixed = TRUE
   )
 
   model <- fit_block_sums("us(1 + D | coupleID)", data)
   expect_error(
     recover_exchangeable_covariance(model, dyad = coupleID),
-    "estimates a covariance between shared and difference effects",
+    "combines shared random effects and random effects with the member contrast",
     fixed = TRUE
   )
 
@@ -872,7 +872,7 @@ test_that("models without a member covariance for exchangeable dyads stop", {
   model <- fit_block_sums("us(1 | coupleID) + us(0 + D:phase | coupleID)", data)
   expect_error(
     recover_exchangeable_covariance(model, dyad = coupleID),
-    "code the same terms differently",
+    "describe the same thing in different ways",
     fixed = TRUE
   )
 
@@ -888,21 +888,21 @@ test_that("models without a member covariance for exchangeable dyads stop", {
   )
   expect_error(
     recover_exchangeable_covariance(model, dyad = coupleID),
-    "code the same terms differently",
+    "describe the same thing in different ways",
     fixed = TRUE
   )
 
   model <- glmmTMB::glmmTMB(outcome ~ x, data = data)
   expect_error(
     recover_exchangeable_covariance(model, dyad = coupleID, data = data),
-    "The model has no random effects.",
+    "The model has no random effects that this function can use.",
     fixed = TRUE
   )
 
   model <- fit_block_sums("us(1 | coupleID) + us(0 + D | coupleID)", data)
   expect_error(
     recover_exchangeable_covariance(model, dyad = personID, data = data),
-    "No random-effect block groups by `dyad`",
+    "The model has no random effects for the dyads in `dyad`",
     fixed = TRUE
   )
 })
@@ -944,7 +944,7 @@ test_that("products inside `I()` with a contrast or an indicator stop", {
     )
     expect_error(
       recover_exchangeable_covariance(model, dyad = coupleID),
-      "Write slopes with a member contrast or a composition indicator as `a:b`",
+      "as `contrast:day`, not as `I(contrast * day)`",
       fixed = TRUE
     )
   }
@@ -1091,10 +1091,10 @@ test_that("different predictors with the same values stay different terms", {
   expect_message(
     expect_warning(
       result <- recover_exchangeable_covariance(model, dyad = coupleID),
-      "No difference part: `holiday` (",
+      "always have the same random effect for `holiday` (",
       fixed = TRUE
     ),
-    "Left out: `ar1(0 + day_f | personID)`",
+    "The result does not include `ar1(0 + day_f | personID)`",
     fixed = TRUE
   )
   expect_length(result, 1L)
@@ -1222,7 +1222,7 @@ test_that("the residual variance is added once, or named", {
   )
   expect_message(
     result <- recover_exchangeable_covariance(dyad_model, dyad = coupleID),
-    "Left out: `residual variance`.",
+    "The result does not include the residual variance",
     fixed = TRUE
   )
   expect_equal(
@@ -1235,7 +1235,7 @@ test_that("the residual variance is added once, or named", {
   )
   expect_warning(
     recover_exchangeable_covariance(uneven_model, dyad = coupleID, data = data),
-    "does not include the model's residual variance",
+    "can't add the residual variance of this model",
     fixed = TRUE
   )
 })
@@ -1308,7 +1308,7 @@ test_that("a composition without the residual variance is named", {
     result <- suppressWarnings(
       recover_exchangeable_covariance(model, coupleID, data = data)
     ),
-    "Left out: `residual variance` for a.",
+    "The result does not include `residual variance` (composition `a`).",
     fixed = TRUE
   )
   expect_identical(result$covariance_1$member_term, character())
@@ -1340,7 +1340,7 @@ test_that("blocks with other covariance structures are added up", {
   model <- fit_block_sums("cs(1 + D | coupleID)", data)
   expect_error(
     recover_exchangeable_covariance(model, coupleID),
-    "estimates a covariance between shared and difference effects",
+    "combines shared random effects and random effects with the member contrast",
     fixed = TRUE
   )
 })
@@ -1355,7 +1355,7 @@ test_that("a pooled result does not hide a residual variance that is left out", 
   )
   expect_message(
     result <- recover_exchangeable_covariance(model, coupleID, data = data),
-    "Left out: `residual variance` for a.",
+    "The result does not include `residual variance` (composition `a`).",
     fixed = TRUE
   )
   expect_identical(result$covariance_1$composition, "a + b")
@@ -1429,10 +1429,10 @@ test_that("a brms residual with ar(), se() or mi(error) is not added", {
         result <- recover_exchangeable_covariance(
           model, dyad = coupleID, data = data
         ),
-        "does not include the model's residual variance",
+        "can't add the residual variance of this model",
         fixed = TRUE
       ),
-      "No difference part",
+      "always have the same random effect",
       fixed = TRUE
     )
     expect_equal(result$covariance_1$varcov[[1L, 1L]], 1)
@@ -1481,7 +1481,7 @@ test_that("a contrast or role that hides in a slope stops", {
     model <- fit_block_sums(formula, data)
     expect_error(
       recover_exchangeable_covariance(model, dyad = coupleID, data = data),
-      "tells the two members apart in the same way",
+      "the same two values in every dyad",
       fixed = TRUE
     )
   }
@@ -1521,7 +1521,7 @@ test_that("the residual variance does not hide a term that is coded differently"
   )
   expect_error(
     recover_exchangeable_covariance(model, dyad = coupleID, data = data),
-    "code the same terms differently",
+    "describe the same thing in different ways",
     fixed = TRUE
   )
 })
@@ -1535,10 +1535,10 @@ test_that("a person ID that repeats in every dyad is left out", {
       result <- recover_exchangeable_covariance(
         model, dyad = coupleID, data = data
       ),
-      "No difference part: `(Intercept)`",
+      "always have the same random effect for `(Intercept)`",
       fixed = TRUE
     ),
-    "Left out: `us(1 | member)`.",
+    "The result does not include `us(1 | member)`.",
     fixed = TRUE
   )
   expect_length(result$covariance_1$member_term, 0L)
@@ -1551,7 +1551,7 @@ test_that("a computed product that counts as a shared slope gives a hint", {
   model <- fit_block_sums("(1 + x_diff | coupleID) + (0 + D | coupleID)", data)
   expect_warning(
     recover_exchangeable_covariance(model, dyad = coupleID),
-    "write `contrast:predictor` in the formula",
+    "A product that you calculated in the data is not recognized.",
     fixed = TRUE
   )
 })
@@ -1589,7 +1589,7 @@ test_that("an own contrast must stay the same within persons", {
   data <- data[data$day == 1, ][-1L, ]
   expect_message(
     result <- recover("my_diff"),
-    "Dyads with rows of only one member: 1 of 60.",
+    "Dyads with data from only one member: 1 of 60.",
     fixed = TRUE
   )
   expect_length(result, 1L)
@@ -1628,7 +1628,7 @@ test_that("a residual variance without a level says what to add", {
   )
   expect_message(
     recover_exchangeable_covariance(model, dyad = coupleID),
-    "For diary data, this needs a block such as `(1 | coupleID:day)`.",
+    "a random intercept for each dyad and day, such as `(1 | coupleID:day)`.",
     fixed = TRUE
   )
 })

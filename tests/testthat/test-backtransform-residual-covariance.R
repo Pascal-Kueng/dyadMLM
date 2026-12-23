@@ -147,7 +147,7 @@ test_that("glmmTMB extractor warns about non-conditional random effects", {
 
   expect_warning(
     extracted <- glmmTMB_extract_exchangeable_residual_blocks(model),
-    "non-conditional `glmmTMB` components were ignored (zero-inflation)",
+    "does not include the random effects in these parts of the model: zero-inflation.",
     fixed = TRUE
   )
   expect_length(extracted$blocks, 1L)
@@ -174,7 +174,7 @@ test_that("unsupported brms random-effect structures fail clearly", {
   )
   expect_error(
     brms_extract_exchangeable_residual_blocks(multivariate),
-    "one response",
+    "models with one outcome",
     fixed = TRUE
   )
 
@@ -185,7 +185,7 @@ test_that("unsupported brms random-effect structures fail clearly", {
   )
   expect_error(
     brms_extract_exchangeable_residual_blocks(linked),
-    "different `| ID |` labels or no shared ID",
+    "linked by the same `|ID|` label",
     fixed = TRUE
   )
 
@@ -202,7 +202,7 @@ test_that("unsupported brms random-effect structures fail clearly", {
     )
     expect_error(
       brms_extract_exchangeable_residual_blocks(grouped),
-      "Random-effect terms using `gr(..., by = ...)`",
+      "can't use random effects with `gr(..., by = ...)`",
       fixed = TRUE
     )
   }
@@ -244,7 +244,7 @@ test_that("brms ignores non-mean random effects", {
       },
       .package = "brms"
     ),
-    "only processes ordinary response-mean random effects",
+    "random effects for other parameters than the mean of the outcome",
     fixed = TRUE
   )
   expect_length(blocks$blocks, 1L)
@@ -269,10 +269,10 @@ test_that("a brms `unstr()` term gives a message", {
   expect_message(
     expect_error(
       recover_exchangeable_covariance(model, dyad = couple),
-      "The model has no random effects.",
+      "The model has no random effects that this function can use.",
       fixed = TRUE
     ),
-    "The model has an `unstr()` term",
+    "does not include the residual correlations from `unstr()`",
     fixed = TRUE
   )
 })
@@ -296,7 +296,7 @@ test_that("the SD-correlation representation handles boundaries explicitly", {
   zero_variance[1, 2, 2] <- NaN
   expect_error(
     covariance_array_to_sdcor(zero_variance),
-    "random-effect covariances that are not finite",
+    "are missing or infinite",
     fixed = TRUE
   )
 })
@@ -396,26 +396,26 @@ test_that("the rules for a singular fit flag the right terms", {
   # 1. Practically zero SD
   expect_warning(
     warn(tiny, 0.5),
-    "`(Intercept)` in `covariance_1`: the SD is practically zero",
+    "`(Intercept)` in `covariance_1`: The standard deviation is almost zero",
     fixed = TRUE
   )
   # A slope counts with the size of its predictor: 0.001 x 100 is not small.
   expect_no_warning(warn(0.5, tiny))
   expect_warning(
     warn(0.5, tiny / 100),
-    "`slope` in `covariance_1`: the SD is practically zero",
+    "`slope` in `covariance_1`: The standard deviation is almost zero",
     fixed = TRUE
   )
 
   # 2. Partner correlation of +1 or -1
   expect_warning(
     warn(0.5, 0.5, partner_correlation = 1),
-    "the partner correlation is practically +1, because the two members practically do not differ",
+    "The partner correlation is almost +1, because the two members hardly differ",
     fixed = TRUE
   )
   expect_warning(
     warn(0.5, 0.5, partner_correlation = -0.9999),
-    "the partner correlation is practically -1, because the two members practically share nothing",
+    "The partner correlation is almost -1, because the two members have hardly anything",
     fixed = TRUE
   )
   # A term left out of the difference block is at +1 by design.
@@ -450,13 +450,13 @@ test_that("singular fits of diary models are flagged", {
   # No stable dyad-level variance at all.
   expect_warning(
     recover_from_diary(stable_dyad_sd = 0),
-    "`(Intercept)` in `covariance_1`: the SD is practically zero",
+    "`(Intercept)` in `covariance_1`: The standard deviation is almost zero",
     fixed = TRUE
   )
   # Stable dyad-level variance, but no stable differences between members.
   expect_warning(
     recover_from_diary(stable_dyad_sd = 1),
-    "`(Intercept)` in `covariance_1`: the partner correlation is practically +1",
+    "`(Intercept)` in `covariance_1`: The partner correlation is almost +1",
     fixed = TRUE
   )
 })
@@ -498,7 +498,7 @@ test_that("a time-structured term outside the pairs is flagged", {
     expect_no_warning(
       recover_exchangeable_covariance(ar1_model, dyad = coupleID)
     ),
-    "Left out: `ar1(0 + factor(day) | personID)`",
+    "The result does not include `ar1(0 + factor(day) | personID)`",
     fixed = TRUE
   )
 })
@@ -694,7 +694,7 @@ test_that("exchangeable covariance results print structured pairings", {
   printed <- capture.output(returned <- print(result))
   expect_identical(returned, result)
   expect_true(any(grepl(
-    "Recovered exchangeable member-level covariance",
+    "Variances and covariances of the members of exchangeable dyads",
     printed,
     fixed = TRUE
   )))
@@ -705,9 +705,9 @@ test_that("exchangeable covariance results print structured pairings", {
     fixed = TRUE
   )))
   expect_equal(sum(grepl("us(1 | coupleID)", printed, fixed = TRUE)), 1L)
-  expect_true(any(grepl("Variance-covariance:", printed, fixed = TRUE)))
+  expect_true(any(grepl("Variances (diagonal) and covariances:", printed, fixed = TRUE)))
   expect_true(any(grepl(
-    "Standard deviations and correlations:",
+    "Standard deviations (diagonal) and correlations:",
     printed,
     fixed = TRUE
   )))
@@ -717,17 +717,17 @@ test_that("exchangeable covariance results print structured pairings", {
   expect_true(any(grepl("1.225", printed, fixed = TRUE)))
 
   varcov_only <- capture.output(print(result, "varcov"))
-  expect_true(any(grepl("Variance-covariance:", varcov_only, fixed = TRUE)))
+  expect_true(any(grepl("Variances (diagonal) and covariances:", varcov_only, fixed = TRUE)))
   expect_false(any(grepl(
-    "Standard deviations and correlations:",
+    "Standard deviations (diagonal) and correlations:",
     varcov_only,
     fixed = TRUE
   )))
 
   sdcor_only <- capture.output(print(result, representation = "sdcor"))
-  expect_false(any(grepl("Variance-covariance:", sdcor_only, fixed = TRUE)))
+  expect_false(any(grepl("Variances (diagonal) and covariances:", sdcor_only, fixed = TRUE)))
   expect_true(any(grepl(
-    "Standard deviations and correlations:",
+    "Standard deviations (diagonal) and correlations:",
     sdcor_only,
     fixed = TRUE
   )))
@@ -743,7 +743,7 @@ test_that("exchangeable covariance results print structured pairings", {
   multiple[[2L]]$difference_term <- "us(0 + IDIFF | coupleID:day)"
   multiple_printed <- capture.output(print(multiple, representation = "varcov"))
   expect_true(any(grepl(
-    "Recovered exchangeable member-level covariances (2)",
+    "Variances and covariances of the members of exchangeable dyads (2 results)",
     multiple_printed,
     fixed = TRUE
   )))
@@ -751,7 +751,7 @@ test_that("exchangeable covariance results print structured pairings", {
   second_heading <- "Covariance 2: female_x_male, level coupleID:day"
   expect_equal(sum(multiple_printed == first_heading), 1L)
   expect_equal(sum(multiple_printed == second_heading), 1L)
-  expect_false(any(grepl("No difference part", multiple_printed, fixed = TRUE)))
+  expect_false(any(grepl("Only shared", multiple_printed, fixed = TRUE)))
 
   # A subset keeps the class and prints like the full result.
   expect_s3_class(multiple[2], "exchangeable_covariance")
@@ -762,8 +762,8 @@ test_that("exchangeable covariance results print structured pairings", {
   expect_error(
     multiple["covariance_3"],
     paste(
-      "The selection includes covariances that are not in the result.",
-      "The result contains `covariance_1`, `covariance_2`."
+      "You selected a covariance that is not in the result.",
+      "Choose from `covariance_1`, `covariance_2`."
     ),
     fixed = TRUE
   )
@@ -777,11 +777,11 @@ test_that("exchangeable covariance results print structured pairings", {
   one_sided_printed <- capture.output(print(one_sided, "varcov"))
   expect_true(any(
     one_sided_printed ==
-      "No difference part: `time`, `support` (the same for both members)"
+      "Only shared: `time`, `support` (the same for both members, partner correlation of 1)"
   ))
   expect_true(any(
     one_sided_printed ==
-      "No shared part: `stress` (the two members cannot be positively correlated)"
+      "Only difference: `stress` (negative partner correlation)"
   ))
 })
 
@@ -812,7 +812,7 @@ test_that("printing brms results does not dump posterior draw arrays", {
     fixed = TRUE
   )))
   expect_true(any(grepl(
-    "Extract with `x[[1]]$sdcor`",
+    "To get the draws, use `result$covariance_1$sdcor`",
     printed,
     fixed = TRUE
   )))

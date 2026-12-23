@@ -242,13 +242,13 @@ Recover the member-level SDs and partner correlation:
 covariance <- recover_exchangeable_covariance(model, dyad = coupleID)
 
 print(covariance, representation = "sdcor")
-#> Recovered exchangeable member-level covariance
+#> Variances and covariances of the members of exchangeable dyads
 #> 
 #> Covariance 1: level coupleID
 #> Shared:     us(1 | coupleID)
 #> Difference: us(0 + .member_contrast_arbitrary | coupleID)
 #> 
-#> Standard deviations and correlations:
+#> Standard deviations (diagonal) and correlations:
 #>                        1      2     
 #> 1 member1: (Intercept) 1.089  -0.039
 #> 2 member2: (Intercept) -0.039 1.089
