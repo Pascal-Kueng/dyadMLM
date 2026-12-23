@@ -1636,20 +1636,24 @@ test_that("a residual variance without a level says what to add", {
   )
 })
 
-test_that("random effects that describe the same differences give a warning", {
+test_that("results that the data can't determine give a warning", {
   skip_if_not_installed("glmmTMB")
   data <- block_sum_data()
   data$time <- factor(data$day)
-  find_warnings <- function(blocks, dispformula = ~0) {
+  data$half <- factor(data$day > 2)
+  data$couple_half <- paste(data$coupleID, data$half)
+  data$treatment <- data$coupleID %% 2
+  data$year <- 2020 + data$day / 365
+  find_warnings <- function(blocks, dispformula = ~1) {
     model <- fit_block_sums(blocks, data, dispformula = dispformula)
     warnings <- testthat::capture_warnings(suppressMessages(
       recover_exchangeable_covariance(model, dyad = coupleID, data = data)
     ))
-    return(warnings[grepl("describe the same differences", warnings)])
+    return(warnings[grepl("fit the data equally well", warnings)])
   }
 
   warnings <- find_warnings(
-    "us(0 + time | coupleID) + us(1 | coupleID) + us(0 + D | coupleID)"
+    "us(0 + time | coupleID) + us(1 | coupleID) + us(0 + D | coupleID)", ~0
   )
   expect_length(warnings, 1L)
   expect_match(
@@ -1666,16 +1670,11 @@ test_that("random effects that describe the same differences give a warning", {
     recover_exchangeable_covariance(model, dyad = coupleID)
   ), 1L)
 
-  # Other ways to describe the same differences twice.
-  data$half <- factor(data$day > 2)
-  data$couple_half <- paste(data$coupleID, data$half)
-  overlapping <- c(
+  undetermined <- c(
     # An intercept for each day.
     "us(0 + time | coupleID) + us(1 | coupleID:day) + us(0 + D | coupleID:day)",
     # A slope next to the intercept, and next to the days.
     "us(0 + time | coupleID) + us(1 + x | coupleID) + us(0 + D + D:x | coupleID)",
-    "us(0 + time + x | coupleID) + us(1 | coupleID) + us(0 + D:time + D:x | coupleID)",
-    # Both are in the same result, because they share the slope.
     "us(0 + time + x | coupleID) + us(1 | coupleID) + us(0 + D + D:x | coupleID)",
     # An intercept for the days before and after the middle.
     "us(0 + time | coupleID) + us(1 | couple_half) + us(0 + D | couple_half)",
@@ -1685,28 +1684,32 @@ test_that("random effects that describe the same differences give a warning", {
     "ar1(0 + half | coupleID) + us(1 | coupleID) + us(0 + D | coupleID)",
     # The days of each person.
     "us(1 | coupleID) + us(1 | personID) + us(0 + time | personID)",
-    "us(1 | coupleID) + us(0 + D | coupleID) + us(0 + time | personID)"
+    "us(1 | coupleID) + us(0 + D | coupleID) + us(0 + time | personID)",
+    # The slope of a treatment that all rows of a couple have.
+    "us(1 + treatment | coupleID) + us(0 + D + D:treatment | coupleID)"
   )
-  for (blocks in overlapping) {
-    expect_length(find_warnings(blocks, ~1), 1L)
+  for (blocks in undetermined) {
+    expect_length(find_warnings(blocks), 1L)
   }
 
-  # These models can separate their random effects.
-  separate <- c(
+  # Nothing is left for the residual variance.
+  days <- "us(0 + time | coupleID) + us(0 + D:time | coupleID)"
+  expect_match(find_warnings(days), "set `dispformula = ~ 0`", fixed = TRUE)
+  expect_length(find_warnings(days, ~0), 0L)
+
+  determined <- c(
     "ar1(0 + time | coupleID) + us(1 | coupleID) + us(0 + D | coupleID)",
     "cs(0 + time | coupleID) + us(1 | coupleID) + us(0 + D | coupleID)",
     "diag(0 + time | coupleID) + us(1 | coupleID) + us(0 + D | coupleID)",
-    "us(0 + time + x | coupleID) + us(0 + D:time + D:x | coupleID)",
     "us(1 + x | coupleID) + us(0 + D + D:x | coupleID) + us(1 | coupleID:day)",
-    "us(1 | coupleID) + us(0 + time | personID)"
+    "us(1 | coupleID) + us(0 + time | personID)",
+    # The values of a year hardly differ.
+    "us(1 + year | coupleID) + us(0 + D + D:year | coupleID)",
+    # The residual variance is a part of both blocks of a day, but the result is
+    # their sum.
+    "us(1 | coupleID) + us(1 | coupleID:day) + us(0 + D | coupleID:day)"
   )
-  for (blocks in separate) {
+  for (blocks in determined) {
     expect_length(find_warnings(blocks), 0L)
   }
-
-  # The residual variance is a part of the shared and the difference block of a
-  # day, but the result is their sum.
-  expect_length(find_warnings(
-    "us(1 | coupleID) + us(1 | coupleID:day) + us(0 + D | coupleID:day)", ~1
-  ), 0L)
 })

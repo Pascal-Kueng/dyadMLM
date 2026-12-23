@@ -607,6 +607,7 @@ test_that("colons in factor levels and variable names are no problem", {
         "outcome ~ 1 + homdiag(0 + ", day, " | coupleID) + ",
         "homdiag(0 + .member_contrast_arbitrary:", day, " | coupleID)"
       )),
+      dispformula = ~0,
       data = data
     ))
     result <- suppressMessages(

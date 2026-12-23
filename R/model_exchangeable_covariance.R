@@ -80,11 +80,12 @@
 #'   included without a corresponding shared block, it implies a correlation of
 #'   `-1` between the partners' random effects.
 #' - The residual variance of a Gaussian model, and a block per person such as
-#'   `(1 | personID)`, only add to the variances.
+#'   `(1 | personID)`, add to the variances, but not to the covariance between the
+#'   partners.
 #'
-#' A warning names all terms that do not have both a shared and a difference part,
-#' in case they were omitted by accident. A message lists all blocks that are not
-#' included, such as `(1 | school)`.
+#' A warning names terms that do not have both a shared and a difference part, in
+#' case they were omitted by accident. A message lists blocks that are not included,
+#' such as `(1 | school)`.
 #'
 #' @return An `exchangeable_covariance` object: a named list with one element
 #'   per level, composition, and set of terms, named `covariance_1`,
@@ -274,12 +275,17 @@ recover_exchangeable_covariance <- function(
   }
   names(covariances) <- paste0("covariance_", seq_along(covariances))
   message_about_left_out_blocks(all_blocks[!is_kept], collected$left_out, rows)
-  # The advice to add a random effect would not help where one is too many.
-  inseparable <- warn_about_inseparable_blocks(
-    covariances, extracted$blocks, extracted$group_ids, rows
+  # A residual variance that is not in a result can still be a part of the others.
+  is_residual <- groups$group == "residual variance" & is.na(groups$level)
+  arbitrary <- warn_about_arbitrary_results(
+    covariances,
+    c(extracted$blocks, if (any(is_residual)) all_blocks[length(all_blocks)]),
+    extracted$group_ids,
+    rows
   )
+  # The advice to add a random effect would not help where one is too many.
   warn_about_one_sided_terms(
-    covariances[!names(covariances) %in% inseparable], model_frame
+    covariances[!names(covariances) %in% arbitrary], model_frame
   )
   if (extracted$has_unknown_residual) {
     warn_about_unknown_residual(covariances, residual_levels)
@@ -376,7 +382,10 @@ warn_about_one_sided_terms <- function(collected, model_frame) {
         "similar, add a shared random effect, such as `(1 | ", result$level,
         ")` for the intercept, or `(0 + predictor | ", result$level,
         ")` for a slope.",
-        if (any(grepl("residual variance", result$member_term, fixed = TRUE))) {
+        # The two intercepts then describe the residual variance completely.
+        if ("(Intercept)" %in% result$difference_only_terms &&
+            "residual variance" %in% result$member_term &&
+            !nzchar(result$composition)) {
           " In a `glmmTMB` model, also set `dispformula = ~ 0` then."
         },
         call. = FALSE
@@ -386,151 +395,220 @@ warn_about_one_sided_terms <- function(collected, model_frame) {
   return(invisible(collected))
 }
 
-# Two random effects can describe the same variation. For example,
-# us(0 + time | couple) for a factor can take any covariance between the times, so
-# it already includes the random intercept of the couple. The model then divides
-# the variance between the two arbitrarily, often without a convergence warning.
-# Within one result this does no harm, because the result is their sum, unless its
-# terms also describe the same, such as the levels of `time` and `(Intercept)`.
-warn_about_inseparable_blocks <- function(collected, blocks, group_ids, rows) {
+# Different values of the variances and correlations can fit the data equally well.
+# For example, us(0 + time | couple) for a factor can take any covariance between
+# the times, so it already includes the random intercept of the couple. The model
+# then divides the variance between the two arbitrarily, often without a
+# convergence warning. Returns the names of the results that this concerns.
+warn_about_arbitrary_results <- function(collected, blocks, group_ids, rows) {
   # 1. The covariance between two rows of a dyad is a sum over the blocks. Split
   # each block into the parts that the model estimates separately.
   parts <- list()
-  part_blocks <- integer()
   for (i in seq_along(blocks)) {
-    block_parts <- split_block_covariance(blocks[[i]])
-    parts <- c(parts, block_parts)
-    part_blocks <- c(part_blocks, rep(i, length(block_parts)))
+    parts <- c(parts, split_block_covariance(blocks[[i]], i))
   }
 
-  # 2. Compare the parts over all dyads of each composition.
-  products <- list()
-  for (dyad_rows in split(seq_len(nrow(rows)), rows$dyad)) {
-    dyad_parts <- matrix(0, length(dyad_rows)^2, length(parts))
-    for (k in seq_along(parts)) {
-      # The residual variance has one group per row.
-      ids <- group_ids[[blocks[[part_blocks[[k]]]]$group]]
-      ids <- if (is.null(ids)) dyad_rows else ids[dyad_rows]
-      values <- parts[[k]]$values[dyad_rows, , drop = FALSE]
-      covariance <- values %*% parts[[k]]$covariance %*% t(values)
-      dyad_parts[, k] <- (covariance + t(covariance)) * outer(ids, ids, "==")
-    }
-    composition <- as.character(rows$composition_id[[dyad_rows[[1L]]]])
-    if (is.null(products[[composition]])) {
-      products[[composition]] <- matrix(0, length(parts), length(parts))
-    }
-    products[[composition]] <- products[[composition]] + crossprod(dyad_parts)
+  # 2. Get the size of each part in every pair of rows of a dyad. A triangular
+  # matrix keeps all that is needed from the dyads before. Dyads with the same
+  # design add nothing new.
+  design <- NULL
+  group_numbers <- NULL
+  for (block in blocks) {
+    ids <- group_ids[[block$group]]
+    # The residual variance has one group per row.
+    ids <- if (is.null(ids)) seq_len(nrow(rows)) else match(ids, ids)
+    design <- cbind(design, block$values)
+    group_numbers <- cbind(group_numbers, ids)
   }
-
-  # 3. Find the combinations of parts that cancel out. Their variance can move
-  # between the blocks without a change in the fit.
-  all_products <- Reduce(`+`, products)
-  sizes <- sqrt(diag(all_products))
-  sizes[sizes == 0] <- 1
-  decomposition <- eigen(all_products / tcrossprod(sizes), symmetric = TRUE)
-  exchanges <- decomposition$vectors[
-    , decomposition$values < 1e-8, drop = FALSE
-  ] / sizes
-  is_changed <- function(selected_blocks, products) {
-    is_selected <- part_blocks %in% selected_blocks
-    change <- crossprod(
-      exchanges[is_selected, , drop = FALSE],
-      products[is_selected, is_selected, drop = FALSE] %*%
-        exchanges[is_selected, , drop = FALSE]
+  parts_per_pair <- NULL
+  has_effect <- logical(length(parts))
+  known_designs <- character()
+  for (dyad_rows in split(seq_len(nrow(rows)), rows$dyad, drop = TRUE)) {
+    dyad_groups <- apply(
+      group_numbers[dyad_rows, , drop = FALSE], 2L,
+      function(ids) return(match(ids, ids))
     )
-    return(any(diag(change) > 1e-6))
+    dyad_design <- paste(design[dyad_rows, ], collapse = " ") |>
+      paste(paste(dyad_groups, collapse = " "))
+    if (dyad_design %in% known_designs) {
+      next
+    }
+    known_designs <- c(known_designs, dyad_design)
+
+    dyad_groups <- matrix(dyad_groups, length(dyad_rows))
+    is_pair <- lower.tri(diag(length(dyad_rows)), diag = TRUE)
+    dyad_parts <- matrix(0, sum(is_pair), length(parts))
+    for (k in seq_along(parts)) {
+      values <- parts[[k]]$values[dyad_rows, , drop = FALSE]
+      ids <- dyad_groups[, parts[[k]]$block]
+      covariance <- values %*% parts[[k]]$covariance %*% t(values) *
+        outer(ids, ids, "==")
+      dyad_parts[, k] <- covariance[is_pair]
+    }
+    has_effect <- has_effect | colSums(dyad_parts != 0) > 0
+    decomposition <- qr(rbind(parts_per_pair, dyad_parts), LAPACK = TRUE)
+    parts_per_pair <- qr.R(decomposition)[, order(decomposition$pivot)]
+    parts_per_pair <- matrix(parts_per_pair, ncol = length(parts))
   }
 
-  # 4. Warn if this changes a result.
+  # 3. Find the exchanges: combinations of parts that cancel out in every pair.
+  # A part without an effect on any pair is an exchange on its own.
+  sizes <- sqrt(colSums(parts_per_pair^2))
+  parts_per_pair[, !has_effect] <- 0
+  sizes[!has_effect] <- 1
+  decomposition <- svd(sweep(parts_per_pair, 2L, sizes, "/"), nv = length(parts))
+  strengths <- c(
+    decomposition$d, rep(0, length(parts) - length(decomposition$d))
+  )
+  exchanges <- decomposition$v[, strengths < 1e-7, drop = FALSE]
+  exchanges[abs(exchanges) < 1e-8] <- 0
+
+  # 4. Find the results that an exchange changes. Most models have a harmless one:
+  # the residual variance is a part of the shared and the difference block of a
+  # day, but the result is their sum.
   affected <- character()
-  for (name in names(collected)) {
-    result <- collected[[name]]
-    result_products <- Reduce(`+`, products[result$composition_ids])
-    is_affected <- is_changed(result$blocks, result_products)
-    if (result$has_redundant_terms) {
-      for (i in result$blocks) {
-        is_affected <- is_affected || is_changed(i, result_products)
-      }
+  terms <- character()
+  for (k in seq_len(ncol(exchanges))) {
+    changed_blocks <- blocks
+    for (i in seq_along(blocks)) {
+      n_coefficients <- NCOL(blocks[[i]]$values)
+      changed_blocks[[i]]$covariance <- array(0, c(1L, rep(n_coefficients, 2L)))
     }
-    if (is_affected) {
-      affected <- c(affected, name)
+    for (j in seq_along(parts)) {
+      i <- parts[[j]]$block
+      changed_blocks[[i]]$covariance[1L, , ] <-
+        changed_blocks[[i]]$covariance[1L, , ] +
+        exchanges[j, k] / sizes[[j]] * parts[[j]]$block_covariance
+    }
+    is_affected <- logical()
+    for (name in names(collected)) {
+      coefficients <- collected[[name]]$coefficients
+      change <- add_up_exchangeable_blocks(changed_blocks, coefficients)$varcov
+      scale <- coefficients$scale[!duplicated(coefficients$term)]
+      change <- change[1L, , ] * tcrossprod(c(scale, scale))
+      is_affected[[name]] <- any(abs(change) > 1e-6)
+    }
+    if (any(is_affected)) {
+      affected <- union(affected, names(collected)[is_affected])
+      for (i in seq_along(blocks)) {
+        if (any(changed_blocks[[i]]$covariance != 0)) {
+          terms <- union(terms, blocks[[i]]$term)
+        }
+      }
     }
   }
+
+  # 5. Say which random effects are concerned, and what helps.
   if (length(affected) > 0L) {
-    terms <- character()
-    for (i in seq_along(blocks)) {
-      if (is_changed(i, all_products)) {
-        terms <- c(terms, blocks[[i]]$term)
-      }
-    }
+    is_residual <- terms == "residual variance"
     warning(
       "Do not interpret ", paste0("`", affected, "`", collapse = " and "),
-      ". Some random effects in the model describe the same differences, so the ",
-      "model divides the variance between them arbitrarily: ",
-      paste0("`", unique(terms), "`", collapse = ", "), ". For example, ",
-      "`us(0 + time | coupleID)` for a factor `time` already includes the ",
-      "intercept of `(1 | coupleID)` or `(1 + x | coupleID)`. To solve this, ",
-      "remove the random effect for `time`. Or remove the intercept, and use ",
-      "`time` both with and without the member contrast, such as ",
+      ". The model can't estimate all of these random effects, because other ",
+      "values would fit the data equally well: ",
+      paste0("`", terms[!is_residual], "`", collapse = ", "),
+      ". Check which of these reasons applies:\n\n",
+      if (any(is_residual)) {
+        paste0(
+          "- The random effects already describe every single measurement, so ",
+          "nothing is left for the residual variance. In `glmmTMB`, set ",
+          "`dispformula = ~ 0`. In `brms`, use fewer random effects.\n"
+        )
+      },
+      "- A random effect for a factor, such as `us(0 + time | coupleID)`, ",
+      "already includes the intercept of `(1 | coupleID)` or ",
+      "`(1 + x | coupleID)`. Remove this intercept, and use `time` both with ",
+      "and without the member contrast, such as ",
       "`(0 + time + x | coupleID) + ",
-      "(0 + contrast:time + contrast:x | coupleID)`.",
+      "(0 + contrast:time + contrast:x | coupleID)`. Or remove the random ",
+      "effect for `time`. Then remove `dispformula = ~ 0` as well, unless ",
+      "another random effect describes every single measurement.\n",
+      "- A random slope is for a predictor with two values that never changes ",
+      "within its group, such as a treatment of both members in ",
+      "`(1 + treatment | coupleID)`. Remove this slope.",
       call. = FALSE
     )
   }
   return(affected)
 }
 
-# Split the covariance of a block into parts with a free size each. The part's
-# covariance between two rows is `values %*% covariance %*% t(values)`.
-split_block_covariance <- function(block) {
+# Split the covariance of a block into the parts that the model estimates
+# separately: its variances and its correlations. `block_covariance` is the part
+# itself. `values` and `covariance` describe the same part for the rows, in a form
+# without numerical problems.
+split_block_covariance <- function(block, block_number) {
   values <- as.matrix(block$values)
   n_coefficients <- ncol(values)
   structure <- block$structure
-  parts <- list()
+  covariance <- matrix(colMeans(block$covariance), n_coefficients)
+  row_numbers <- row(covariance)
+  column_numbers <- col(covariance)
+  distance <- abs(row_numbers - column_numbers)
+  sds <- sqrt(diag(covariance))
+  part_covariances <- list()
 
-  # With two coefficients, these structures have two variances and a correlation.
-  is_unstructured <- structure == "us" ||
-    (n_coefficients == 2L && structure %in% c("cs", "toep", "hetar1"))
-  if (is_unstructured) {
-    # Any variances and covariances are possible, so the scale of the columns
-    # doesn't matter. Orthogonal columns avoid numerical problems.
-    columns <- qr(values)
-    values <- qr.Q(columns)[, seq_len(columns$rank), drop = FALSE]
-    for (k in seq_len(columns$rank)) {
-      for (l in seq_len(k)) {
-        covariance <- matrix(0, columns$rank, columns$rank)
-        covariance[k, l] <- 1
-        parts[[length(parts) + 1L]] <- list(
-          values = values, covariance = covariance
-        )
+  # 1. The variances. All coefficients have the same variance in the structures
+  # that are not listed here, such as ar1() and homcs().
+  if (structure %in% c("us", "diag", "cs", "toep", "hetar1")) {
+    for (k in seq_len(n_coefficients)) {
+      is_own <- row_numbers == k | column_numbers == k
+      if (structure %in% c("us", "diag")) {
+        is_own <- is_own & distance == 0
+        part_covariances <- c(part_covariances, list(1 * is_own))
+      } else {
+        part_covariances <- c(part_covariances, list(covariance * is_own))
       }
     }
-    return(parts)
+  } else {
+    part_covariances <- list(covariance)
   }
 
-  if (structure == "diag") {
-    for (k in seq_len(n_coefficients)) {
-      parts[[k]] <- list(
-        values = values[, k, drop = FALSE], covariance = matrix(1)
+  # 2. The correlations: one for each pair, one for each distance, one for all
+  # pairs, or one that decays with the distance.
+  if (n_coefficients > 1L && structure == "us") {
+    for (k in 2:n_coefficients) {
+      for (l in seq_len(k - 1L)) {
+        is_pair <- (row_numbers == k & column_numbers == l) |
+          (row_numbers == l & column_numbers == k)
+        part_covariances <- c(part_covariances, list(1 * is_pair))
+      }
+    }
+  } else if (n_coefficients > 1L && structure %in% c("toep", "homtoep")) {
+    for (k in seq_len(n_coefficients - 1L)) {
+      part_covariances <- c(
+        part_covariances, list(tcrossprod(sds) * (distance == k))
       )
     }
-    return(parts)
+  } else if (n_coefficients > 1L && structure %in% c("cs", "homcs")) {
+    part_covariances <- c(
+      part_covariances, list(tcrossprod(sds) * (distance > 0))
+    )
+  } else if (n_coefficients > 1L && structure %in% c("ar1", "hetar1", "ou")) {
+    # The derivative with respect to the parameter of the decay.
+    decay <- covariance * log(abs(covariance / tcrossprod(sds)))
+    decay[distance == 0 | !is.finite(decay)] <- 0
+    part_covariances <- c(part_covariances, list(decay))
   }
 
-  # One variance and one correlation for all pairs.
-  covariance <- matrix(colMeans(block$covariance), n_coefficients)
-  if (structure == "homcs" ||
-      (n_coefficients == 2L && structure %in% c("ar1", "ou"))) {
-    variances <- diag(diag(covariance), n_coefficients)
-    return(list(
-      list(values = values, covariance = variances),
-      list(values = values, covariance = covariance - variances)
-    ))
+  # 3. An unstructured block means the same after a linear change of its columns.
+  # Orthogonal columns avoid numerical problems, such as with years.
+  back <- diag(n_coefficients)
+  if (structure == "us") {
+    columns <- qr(values)
+    if (columns$rank == n_coefficients) {
+      values <- zapsmall(qr.Q(columns), digits = 12L)
+      back <- solve(qr.R(columns))
+    }
   }
-
-  # The correlations of other structures follow a pattern that a random intercept
-  # doesn't have, so only the size of the whole covariance counts.
-  return(list(list(values = values, covariance = covariance)))
+  parts <- list()
+  for (k in seq_along(part_covariances)) {
+    parts[[k]] <- list(
+      block = block_number,
+      values = values,
+      covariance = part_covariances[[k]],
+      block_covariance = back %*% part_covariances[[k]] %*% t(back)
+    )
+  }
+  return(parts)
 }
 
 # Warn about singular fits in a glmmTMB model. Every term of every result
@@ -1318,14 +1396,10 @@ collect_exchangeable_covariances <- function(
         result <- add_up_exchangeable_blocks(blocks, in_result)
         result$composition <- composition
         result$level <- level
-        result$blocks <- unique(in_result$block)
-        result$composition_ids <-
-          as.character(composition_ids[same_compositions])
-        result_values <- values[
-          , match(unique(in_result$term), selected$term), drop = FALSE
-        ]
-        result$has_redundant_terms <-
-          qr(result_values)$rank < ncol(result_values)
+        in_result$scale <- sqrt(colMeans(
+          values[, selected$result_id == result_id, drop = FALSE]^2
+        ))
+        result$coefficients <- in_result
         collected[[length(collected) + 1L]] <- result
         block_ranges <- rbind(block_ranges, range(in_result$block))
       }
@@ -1596,11 +1670,9 @@ message_about_left_out_blocks <- function(other_blocks, left_out, rows) {
       ", because the function can't tell which random intercept it belongs to. ",
       "The variances shown are those of the random effects only. In diary ",
       "data, you can include it with a random intercept for each dyad and ",
-      "measurement, such as `(1 | coupleID:day)`. But if a `glmmTMB` model ",
-      "already has random effects for every single measurement, such as ",
-      "`us(0 + time | coupleID) + us(0 + contrast:time | coupleID)` for a ",
-      "factor `time`, set `dispformula = ~ 0` instead. If each person has only ",
-      "one row, check that every dyad has its own ID in `dyad`."
+      "measurement, such as `(1 | coupleID:day)`, unless your model already ",
+      "has random effects for every single measurement. If each person has ",
+      "only one row, check that every dyad has its own ID in `dyad`."
     )
   }
   n_dyads <- length(unique(rows$dyad[rows$sign == 0]))

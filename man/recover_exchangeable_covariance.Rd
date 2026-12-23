@@ -127,12 +127,13 @@ between the partners' random effects.
 included without a corresponding shared block, it implies a correlation of
 \code{-1} between the partners' random effects.
 \item The residual variance of a Gaussian model, and a block per person such as
-\code{(1 | personID)}, only add to the variances.
+\code{(1 | personID)}, add to the variances, but not to the covariance between the
+partners.
 }
 
-A warning names all terms that do not have both a shared and a difference part,
-in case they were omitted by accident. A message lists all blocks that are not
-included, such as \code{(1 | school)}.
+A warning names terms that do not have both a shared and a difference part, in
+case they were omitted by accident. A message lists blocks that are not included,
+such as \code{(1 | school)}.
 }
 
 \examples{

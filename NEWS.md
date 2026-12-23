@@ -18,10 +18,9 @@
     heading of each one shows its level, such as `coupleID:day`, and its
     composition if there are several. The level is also available as
     `result$covariance_1$level`.
-  - A new warning tells you when two random effects describe the same
-    differences, such as `us(0 + time | coupleID)` for a factor `time` and
-    `(1 | coupleID)`. The model then divides the variance between them
-    arbitrarily.
+  - A new warning tells you when the data can't determine a result, because other
+    values would fit equally well. An example is `us(0 + time | coupleID)` for a
+    factor `time` together with `(1 | coupleID)`.
 
 * A subset of a `recover_exchangeable_covariance()` result, such as
   `result[2]`, keeps its class and prints like the full result
