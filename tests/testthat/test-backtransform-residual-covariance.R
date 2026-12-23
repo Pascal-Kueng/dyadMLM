@@ -397,10 +397,10 @@ test_that("the rules for a singular fit flag the right terms", {
     pair <- list(
       sdcor = sdcor,
       shared_only_terms = shared_only_terms,
-      difference_only_terms = character(),
-      coefficients = sizes
+      difference_only_terms = character()
     )
-    warn_about_singular_fit(model, list(covariance_1 = pair))
+    covariances <- list(covariance_1 = list(coefficients = sizes))
+    warn_about_singular_fit(model, list(covariance_1 = pair), covariances)
   }
 
   expect_no_warning(warn(0.5, 0.5))
@@ -447,10 +447,12 @@ test_that("a random effect near zero is flagged on the link scale", {
     sdcor <- matrix(0.5, nrow = 4, ncol = 4)
     diag(sdcor) <- c(intercept_sd, slope_sd, intercept_sd, slope_sd)
     rownames(sdcor) <- c(paste("member_1:", terms), paste("member_2:", terms))
-    result <- list(sdcor = sdcor, coefficients = sizes)
-    return(testthat::capture_warnings(
-      warn_about_singular_fit(model, list(covariance_1 = result), frame)
-    ))
+    return(testthat::capture_warnings(warn_about_singular_fit(
+      model,
+      list(covariance_1 = list(sdcor = sdcor)),
+      list(covariance_1 = list(coefficients = sizes)),
+      frame
+    )))
   }
 
   expect_length(find_warnings(stats::poisson(), 0.02, 0.02), 0L)

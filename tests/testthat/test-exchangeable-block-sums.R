@@ -2020,147 +2020,86 @@ test_that("predictors of `sigma` in brms can make a result arbitrary", {
   )
 })
 
-# Diary data with yes/no and ordinal answers.
-answer_data <- function() {
+test_that("random effects for every single answer give a warning", {
+  skip_if_not_installed("glmmTMB")
   data <- block_sum_data()
   set.seed(229)
   latent <- as.vector(scale(data$outcome)) + stats::rlogis(nrow(data))
   data$answer <- as.numeric(latent > 0)
   data$rating <- cut(latent, c(-Inf, -1, 1, Inf), ordered_result = TRUE)
   data$n_yes <- stats::rbinom(nrow(data), 5, stats::plogis(data$outcome))
-  return(data)
-}
-
-# The warnings of a binary or ordinal model. D, D_a and D_b stand for contrasts.
-find_answer_warnings <- function(
-  blocks,
-  data,
-  outcome = "answer",
-  family = stats::binomial()
-) {
-  blocks <- gsub("\\bD\\b", ".member_contrast_arbitrary", blocks)
-  blocks <- gsub("\\bD_([ab])\\b", ".member_contrast_\\1_arbitrary", blocks)
-  model <- suppressWarnings(glmmTMB::glmmTMB(
-    stats::as.formula(paste(outcome, "~ x +", blocks)),
-    data = data, family = family
-  ))
-  return(testthat::capture_warnings(suppressMessages(
-    recover_exchangeable_covariance(model, dyad = coupleID, data = data)
-  )))
-}
-
-test_that("random effects for every yes/no answer give a warning", {
-  skip_if_not_installed("glmmTMB")
-  data <- answer_data()
   first_day <- data[data$day == 1, ]
+  find_warnings <- function(
+    blocks,
+    data_used,
+    outcome = "answer",
+    family = stats::binomial()
+  ) {
+    blocks <- gsub("\\bD\\b", ".member_contrast_arbitrary", blocks)
+    model <- suppressWarnings(glmmTMB::glmmTMB(
+      stats::as.formula(paste(outcome, "~ x +", blocks)),
+      data = data_used, family = family
+    ))
+    return(testthat::capture_warnings(suppressMessages(
+      recover_exchangeable_covariance(model, dyad = coupleID, data = data_used)
+    )))
+  }
+  single_answer <- "Each row has only one yes/no or ordinal answer"
   couple <- "us(1 | coupleID) + us(0 + D | coupleID)"
   day <- "us(1 | couple_day) + us(0 + D | couple_day)"
-  unclear <- "Each row has only one yes/no or ordinal answer. This is not enough"
 
-  # The new warning also replaces the one about a singular fit.
-  warnings <- find_answer_warnings(couple, first_day)
+  # The warning replaces the one about a singular fit.
+  warnings <- find_warnings(couple, first_day)
   expect_length(warnings, 1L)
-  expect_match(warnings, "`covariance_1`: Each row has only one yes/no", fixed = TRUE)
+  expect_match(warnings, single_answer, fixed = TRUE)
   expect_match(
-    warnings,
-    "as the model does with `us(1 | coupleID)`, `us(0 + .member_contrast_arbitrary | coupleID)`.",
+    find_warnings(couple, first_day, "cbind(answer, 1 - answer)"),
+    single_answer,
     fixed = TRUE
   )
   expect_match(
-    find_answer_warnings(couple, first_day, "cbind(answer, 1 - answer)"),
-    unclear,
+    find_warnings("us(1 | coupleID) + us(1 | personID)", first_day),
+    single_answer,
     fixed = TRUE
   )
-  # Only the answers of a day have no size of their own. Some are missing.
-  warnings <- find_answer_warnings(paste(couple, "+", day), data[-(1:9 * 7), ])
-  warnings <- warnings[grepl(unclear, warnings, fixed = TRUE)]
-  expect_length(warnings, 1L)
-  expect_match(warnings, "`covariance_2`: Each row has only one", fixed = TRUE)
-  # A random effect for each person also describes every answer.
+  # Only the random effects of a day are concerned. Some answers are missing.
+  warnings <- find_warnings(paste(couple, "+", day), data[-(1:9 * 7), ])
   expect_match(
-    find_answer_warnings("us(1 | coupleID) + us(1 | personID)", first_day),
-    "as the model does with `us(1 | coupleID)`, `us(1 | personID)`.",
-    fixed = TRUE
+    warnings, "`covariance_2`: The data can't determine", fixed = TRUE, all = FALSE
   )
-
-  determined <- c(
-    couple,
-    paste(couple, "+ us(1 | couple_day)"),
-    "us(1 + x | coupleID) + us(0 + D + D:x | coupleID)"
-  )
-  for (blocks in determined) {
-    warnings <- find_answer_warnings(blocks, data)
-    expect_false(any(grepl(unclear, warnings, fixed = TRUE)))
+  if ("ordinal" %in% getNamespaceExports("glmmTMB")) {
+    expect_match(
+      find_warnings(couple, first_day, "rating", glmmTMB::ordinal()),
+      single_answer,
+      fixed = TRUE
+    )
   }
-  # Several trials per row determine the variances.
-  warnings <- find_answer_warnings(couple, first_day, "cbind(n_yes, 5 - n_yes)")
-  expect_false(any(grepl(unclear, warnings, fixed = TRUE)))
-})
 
-test_that("only compositions with both blocks for an answer are named", {
-  skip_if_not_installed("glmmTMB")
-  data <- answer_data()
-  data <- data[data$day == 1, ]
-  data$.member_contrast_arbitrary <- NULL
-
-  warnings <- find_answer_warnings(
-    paste(
-      "us(0 + .is_a | coupleID) + us(0 + D_a | coupleID) +",
-      "us(0 + .is_b | coupleID)"
-    ),
-    data
+  # Several answers per person, or several trials per row, are enough.
+  determined <- list(
+    find_warnings(couple, data),
+    find_warnings(paste(couple, "+ us(1 | couple_day)"), data),
+    find_warnings("us(1 + x | coupleID) + us(0 + D + D:x | coupleID)", data),
+    find_warnings(couple, first_day, "cbind(n_yes, 5 - n_yes)")
   )
-  is_unclear <- grepl("Each row has only one yes/no", warnings, fixed = TRUE)
-  expect_identical(sum(is_unclear), 1L)
+  for (warnings in determined) {
+    expect_false(any(grepl(single_answer, warnings, fixed = TRUE)))
+  }
+
+  # The advice for a missing block doesn't lead to this problem.
   expect_match(
-    warnings[is_unclear],
-    "as the model does with `us(0 + .is_a | coupleID)`, `us(0 + .member_contrast_a_arbitrary | coupleID)`.",
-    fixed = TRUE
+    find_warnings("us(1 | coupleID)", first_day),
+    "Do not do this if each person has only one yes/no or ordinal answer",
+    fixed = TRUE, all = FALSE
   )
-})
-
-test_that("a single block for the answers gets no advice to add the other", {
-  skip_if_not_installed("glmmTMB")
-  data <- answer_data()
-  first_day <- data[data$day == 1, ]
-
-  shared <- find_answer_warnings("us(1 | coupleID)", first_day)
-  expect_match(shared, "this is the usual choice here", fixed = TRUE, all = FALSE)
-  expect_false(any(grepl("add a separate random effect", shared, fixed = TRUE)))
-  difference <- find_answer_warnings("us(0 + D | coupleID)", first_day)
-  expect_match(difference, "Do not use both", fixed = TRUE, all = FALSE)
-  # Only the warning about the intercept says so, not the one about the slope.
-  mixed <- find_answer_warnings(
-    "diag(0 + x + day | coupleID) + diag(0 + D + D:x | coupleID)",
-    transform(first_day, day = stats::rnorm(nrow(first_day)))
-  )
-  expect_identical(sum(grepl("Do not use both", mixed, fixed = TRUE)), 1L)
-  expect_false(any(grepl("the usual choice here", mixed, fixed = TRUE)))
-
-  # Several answers per person can show both.
-  shared <- find_answer_warnings("us(1 | coupleID)", data)
-  expect_match(shared, "add a separate random effect", fixed = TRUE)
-  expect_match(
-    shared, "if enough people have several yes/no or ordinal answers", fixed = TRUE
-  )
-})
-
-test_that("random effects for every ordinal answer give a warning", {
-  skip_if_not_installed("glmmTMB")
-  skip_if_not("ordinal" %in% getNamespaceExports("glmmTMB"))
-  data <- answer_data()
-  warnings <- find_answer_warnings(
-    "us(1 | coupleID) + us(0 + D | coupleID)", data[data$day == 1, ],
-    "rating", glmmTMB::ordinal()
-  )
-  expect_length(warnings, 1L)
-  expect_match(warnings, "Each row has only one yes/no or ordinal", fixed = TRUE)
 })
 
 test_that("brms models with one answer per row give the same warning", {
   skip_if_not_installed("brms")
-  data <- answer_data()
+  data <- block_sum_data()
   data <- data[data$day == 1, ]
+  data$answer <- as.numeric(data$outcome > 0)
+  data$rating <- cut(data$outcome, c(-Inf, -1, 1, Inf), ordered_result = TRUE)
   model <- NULL
   testthat::local_mocked_bindings(
     VarCorr = function(...) {
@@ -2185,11 +2124,12 @@ test_that("brms models with one answer per row give the same warning", {
     ))
   }
 
-  unclear <- "Each row has only one yes/no or ordinal answer"
-  expect_match(find_warnings("answer", brms::bernoulli()), unclear, fixed = TRUE)
-  expect_match(find_warnings("rating", brms::cumulative()), unclear, fixed = TRUE)
+  single_answer <- "Each row has only one yes/no or ordinal answer"
   expect_match(
-    find_warnings("answer | trials(1)", stats::binomial()), unclear, fixed = TRUE
+    find_warnings("answer", brms::bernoulli()), single_answer, fixed = TRUE
   )
-  expect_length(find_warnings("n_yes | trials(5)", stats::binomial()), 0L)
+  expect_match(
+    find_warnings("rating", brms::cumulative()), single_answer, fixed = TRUE
+  )
+  expect_length(find_warnings("answer | trials(5)", stats::binomial()), 0L)
 })
