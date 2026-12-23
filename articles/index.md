@@ -1,11 +1,11 @@
 # Articles
 
-### Start here
+### Data preparation
 
-Data format and an overview of data preparation.
+Data format and an overview of the preparation options.
 
-- [Getting
-  Started](https://pascal-kueng.github.io/dyadMLM/articles/getting-started.md):
+- [Preparing Dyadic
+  Data](https://pascal-kueng.github.io/dyadMLM/articles/preparing-dyadic-data.md):
 
   Overview of data preparation: the data format, what
   prepare_dyad_data() does, the columns it adds, and the options for

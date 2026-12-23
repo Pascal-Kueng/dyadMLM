@@ -11,8 +11,8 @@ and exchangeable dyads. The intensive longitudinal examples cover
 concurrent associations, member-specific residual persistence, and a
 brief lagged-outcome extension.
 
-For data preparation options, see the [Getting Started
-vignette](https://pascal-kueng.github.io/dyadMLM/articles/getting-started.md).
+For data preparation options, see the [vignette on preparing dyadic
+data](https://pascal-kueng.github.io/dyadMLM/articles/preparing-dyadic-data.md).
 For an overview of the available model-specific vignettes, including the
 [Dyad-Individual
 Model](https://pascal-kueng.github.io/dyadMLM/articles/dim.md) and

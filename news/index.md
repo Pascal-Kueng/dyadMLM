@@ -30,9 +30,11 @@
   shows this step by step. `pool_compositions` is still needed to
   prepare DIM columns for several compositions while `role` is supplied.
 
-- The Getting Started vignette is now an overview of data preparation.
-  The detailed pooling workflow is in the vignette on multiple dyad
-  compositions.
+- The Getting Started vignette is now an overview of data preparation
+  and is called “Preparing Dyadic Data”. Open it with
+  [`vignette("preparing-dyadic-data")`](https://pascal-kueng.github.io/dyadMLM/articles/preparing-dyadic-data.md)
+  instead of `vignette("getting-started")`. The detailed pooling
+  workflow is in the vignette on multiple dyad compositions.
 
 - New vignette
   [`vignette("multiple-compositions")`](https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.md)

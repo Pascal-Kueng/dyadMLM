@@ -18,7 +18,7 @@
       <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../reference/index.html">Functions</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-vignettes" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Vignettes</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-vignettes"><li><a class="dropdown-item" href="../articles/getting-started.html">Getting Started</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-vignettes"><li><a class="dropdown-item" href="../articles/preparing-dyadic-data.html">Preparing Dyadic Data</a></li>
     <li><a class="dropdown-item" href="../articles/apim.html">Actor-Partner Interdependence Model</a></li>
     <li><a class="dropdown-item" href="../articles/multiple-compositions.html">Multiple Dyad Compositions</a></li>
     <li><a class="dropdown-item" href="../articles/dim.html">Dyad-Individual Model</a></li>
@@ -57,7 +57,7 @@
 <li>Sums such as <code>I(a + b)</code> and factors such as <code>factor(day)</code> in the formula are supported.</li>
 </ul></li>
 <li><p><code>pool_compositions</code> in <code><a href="../reference/prepare_dyad_data.html">prepare_dyad_data()</a></code> is superseded for APIMs. It still works. The fit is equivalent to a model adding up the compositions’ indicators and member contrasts with <code><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I()</a></code> in the formula. <code><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I()</a></code> is recommended, because one prepared dataset can then fit and compare the pooled and unpooled models. The <a href="https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.html">vignette on multiple dyad compositions</a> shows this step by step. <code>pool_compositions</code> is still needed to prepare DIM columns for several compositions while <code>role</code> is supplied.</p></li>
-<li><p>The Getting Started vignette is now an overview of data preparation. The detailed pooling workflow is in the vignette on multiple dyad compositions.</p></li>
+<li><p>The Getting Started vignette is now an overview of data preparation and is called “Preparing Dyadic Data”. Open it with <code><a href="../articles/preparing-dyadic-data.html">vignette("preparing-dyadic-data")</a></code> instead of <code>vignette("getting-started")</code>. The detailed pooling workflow is in the vignette on multiple dyad compositions.</p></li>
 <li><p>New vignette <code><a href="../articles/multiple-compositions.html">vignette("multiple-compositions")</a></code> shows how to fit distinguishable and exchangeable dyad compositions in one APIM, compare their effects, and pool them step by step, in cross-sectional and diary data.</p></li>
 <li><p><code><a href="../reference/prepare_dyad_data.html">prepare_dyad_data()</a></code> now adds <code>.member_contrast_*</code> columns for distinguishable compositions by default (<code>include_arbitrary_member_contrast = TRUE</code>). The prepared data can then fit both models of the distinguishability test in <code><a href="../reference/compare_nested_models.html">compare_nested_models()</a></code> without preparing the data again (<a href="https://github.com/Pascal-Kueng/dyadMLM/issues/235" class="external-link">#235</a>).</p></li>
 </ul></div>

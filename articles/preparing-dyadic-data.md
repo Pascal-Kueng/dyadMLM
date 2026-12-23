@@ -1,4 +1,4 @@
-# Getting Started
+# Preparing Dyadic Data
 
 ## About this vignette
 

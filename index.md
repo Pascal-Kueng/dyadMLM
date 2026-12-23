@@ -78,8 +78,8 @@ decomposed into within-/between-person components, and lagged.
 
 Prepared data can be used with **glmmTMB**, **brms**, and other
 multilevel modeling packages that support the required model structure.
-See the [Getting Started
-vignette](https://pascal-kueng.github.io/dyadMLM/articles/getting-started.html)
+See the [vignette on preparing dyadic
+data](https://pascal-kueng.github.io/dyadMLM/articles/preparing-dyadic-data.html)
 for data requirements and examples of data preparation workflows.
 
 ## Post-estimation tools
@@ -422,7 +422,7 @@ reference](https://pascal-kueng.github.io/dyadMLM/reference/index.html).
 
 | Vignette | Focus |
 |----|----|
-| [Getting Started](https://pascal-kueng.github.io/dyadMLM/articles/getting-started.html) | Data format, what [`prepare_dyad_data()`](https://pascal-kueng.github.io/dyadMLM/reference/prepare_dyad_data.md) does, the columns it adds, longitudinal options, and dyad compositions |
+| [Preparing Dyadic Data](https://pascal-kueng.github.io/dyadMLM/articles/preparing-dyadic-data.html) | Data format, what [`prepare_dyad_data()`](https://pascal-kueng.github.io/dyadMLM/reference/prepare_dyad_data.md) does, the columns it adds, longitudinal options, and dyad compositions |
 | [Actor-Partner Interdependence Model](https://pascal-kueng.github.io/dyadMLM/articles/apim.html) | Cross-sectional and longitudinal APIMs, distinguishability checks, covariance recovery, random slopes, and AR(1) |
 | [Multiple Dyad Compositions](https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.html) | Distinguishable and exchangeable compositions in one APIM, comparing their effects, and pooling them with [`I()`](https://rdrr.io/r/base/AsIs.html) |
 | [Dyad-Individual Model](https://pascal-kueng.github.io/dyadMLM/articles/dim.html) | DIM predictor construction, longitudinal models, and an interactive demonstration of equivalence to the exchangeable APIM |
