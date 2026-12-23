@@ -1709,6 +1709,16 @@ test_that("results that the data can't determine give a warning", {
   expect_length(find_warnings(change, ~0, waves), 0L)
   data$post <- as.numeric(data$day > 2)
   expect_length(find_warnings(change, ~post), 0L)
+  # toep() for three times plus an intercept has two solutions with the same fit.
+  three_days <- data[data$day <= 3, ]
+  three_days$time <- factor(three_days$day)
+  toeplitz <- "toep(0 + time | coupleID) + toep(0 + D:time | coupleID)"
+  intercepts <- "us(1 | coupleID) + us(0 + D | coupleID)"
+  expect_length(
+    find_warnings(paste(toeplitz, "+", intercepts), ~0, three_days), 1L
+  )
+  expect_length(find_warnings(toeplitz, ~0, three_days), 0L)
+  expect_length(find_warnings(toeplitz, ~1, three_days), 0L)
 
   determined <- c(
     "ar1(0 + time | coupleID) + us(1 | coupleID) + us(0 + D | coupleID)",

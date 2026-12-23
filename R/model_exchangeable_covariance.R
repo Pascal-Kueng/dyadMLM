@@ -450,7 +450,20 @@ warn_about_arbitrary_results <- function(collected, blocks, group_ids, rows) {
   # each block into the parts that the model estimates separately.
   parts <- list()
   for (i in seq_along(blocks)) {
-    parts <- c(parts, split_block_covariance(blocks[[i]], i))
+    block <- blocks[[i]]
+    # toep() for three times plus an intercept has as many parameters as us(),
+    # and two solutions with the same fit. Treat it as us(), which includes the
+    # intercept.
+    if (block$structure == "toep" && NCOL(block$values) == 3L) {
+      intercept <- rowSums(block$values)
+      for (other_block in blocks[-i]) {
+        if (other_block$group == block$group &&
+            any(colSums(abs(as.matrix(other_block$values) - intercept)) == 0)) {
+          block$structure <- "us"
+        }
+      }
+    }
+    parts <- c(parts, split_block_covariance(block, i))
   }
 
   # 2. Get the size of each part in every pair of rows of a dyad. A triangular
