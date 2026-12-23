@@ -1236,9 +1236,14 @@ test_that("the residual variance is added once, or named", {
   uneven_model <- fit_block_sums(
     "us(1 | couple_day) + us(0 + D | couple_day)", data, dispformula = ~.is_a
   )
+  # The two blocks can also take over a part of both residual variances.
   expect_warning(
-    recover_exchangeable_covariance(uneven_model, dyad = coupleID, data = data),
-    "does not include the residual variance of the model",
+    expect_warning(
+      recover_exchangeable_covariance(uneven_model, dyad = coupleID, data = data),
+      "does not include the residual variance of the model",
+      fixed = TRUE
+    ),
+    "other values would fit the data equally well",
     fixed = TRUE
   )
 })
@@ -1644,10 +1649,10 @@ test_that("results that the data can't determine give a warning", {
   data$couple_half <- paste(data$coupleID, data$half)
   data$treatment <- data$coupleID %% 2
   data$year <- 2020 + data$day / 365
-  find_warnings <- function(blocks, dispformula = ~1) {
-    model <- fit_block_sums(blocks, data, dispformula = dispformula)
+  find_warnings <- function(blocks, dispformula = ~1, data_used = data) {
+    model <- fit_block_sums(blocks, data_used, dispformula = dispformula)
     warnings <- testthat::capture_warnings(suppressMessages(
-      recover_exchangeable_covariance(model, dyad = coupleID, data = data)
+      recover_exchangeable_covariance(model, dyad = coupleID, data = data_used)
     ))
     return(warnings[grepl("fit the data equally well", warnings)])
   }
@@ -1696,6 +1701,14 @@ test_that("results that the data can't determine give a warning", {
   days <- "us(0 + time | coupleID) + us(0 + D:time | coupleID)"
   expect_match(find_warnings(days), "set `dispformula = ~ 0`", fixed = TRUE)
   expect_length(find_warnings(days, ~0), 0L)
+  # The same with two waves and a residual variance for each of them.
+  waves <- data[data$day <= 2, ]
+  waves$post <- waves$day - 1
+  change <- "us(1 + post | coupleID) + us(0 + D + D:post | coupleID)"
+  expect_length(find_warnings(change, ~post, waves), 1L)
+  expect_length(find_warnings(change, ~0, waves), 0L)
+  data$post <- as.numeric(data$day > 2)
+  expect_length(find_warnings(change, ~post), 0L)
 
   determined <- c(
     "ar1(0 + time | coupleID) + us(1 | coupleID) + us(0 + D | coupleID)",

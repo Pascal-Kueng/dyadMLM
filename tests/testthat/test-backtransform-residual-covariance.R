@@ -73,7 +73,10 @@ test_that("backend adapters return aligned common block records", {
 
   expect_named(
     glmm_blocks,
-    c("backend", "blocks", "group_ids", "residual_variance", "has_unknown_residual")
+    c(
+      "backend", "blocks", "group_ids", "residual_variance",
+      "has_unknown_residual", "residual_groups"
+    )
   )
   expect_named(brms_blocks, names(glmm_blocks))
   expect_length(glmm_blocks$blocks, 4)

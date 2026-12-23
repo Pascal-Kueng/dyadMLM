@@ -267,9 +267,8 @@ recover_exchangeable_covariance <- function(
       "The model has no random effects that the function can use for ",
       "exchangeable dyads. If it has separate random effects for each role, ",
       "such as women and men, you don't need this function. `VarCorr(model)` ",
-      "shows their variances and ",
-      "correlations. Otherwise, add a random effect for the exchangeable dyads, ",
-      "such as `(1 | coupleID)`.",
+      "shows their variances and correlations. Otherwise, add a random effect ",
+      "for the exchangeable dyads, such as `(1 | coupleID)`.",
       call. = FALSE
     )
   }
@@ -277,11 +276,20 @@ recover_exchangeable_covariance <- function(
   message_about_left_out_blocks(all_blocks[!is_kept], collected$left_out, rows)
   # A residual variance that is not in a result can still be a part of the others.
   is_residual <- groups$group == "residual variance" & is.na(groups$level)
+  other_blocks <- if (any(is_residual)) all_blocks[length(all_blocks)]
+  if (!is.null(extracted$residual_groups)) {
+    residual_groups <- extracted$residual_groups
+    n_groups <- max(residual_groups)
+    other_blocks <- list(list(
+      group = "residual variance",
+      values = 1 * outer(residual_groups, seq_len(n_groups), "=="),
+      term = "residual variance",
+      covariance = array(diag(n_groups), c(1L, n_groups, n_groups)),
+      structure = "diag"
+    ))
+  }
   arbitrary <- warn_about_arbitrary_results(
-    covariances,
-    c(extracted$blocks, if (any(is_residual)) all_blocks[length(all_blocks)]),
-    extracted$group_ids,
-    rows
+    covariances, c(extracted$blocks, other_blocks), extracted$group_ids, rows
   )
   # The advice to add a random effect would not help where one is too many.
   warn_about_one_sided_terms(
@@ -386,7 +394,10 @@ warn_about_one_sided_terms <- function(collected, model_frame) {
         if ("(Intercept)" %in% result$difference_only_terms &&
             "residual variance" %in% result$member_term &&
             !nzchar(result$composition)) {
-          " In a `glmmTMB` model, also set `dispformula = ~ 0` then."
+          paste0(
+            " If all dyads then have both random effects, also set ",
+            "`dispformula = ~ 0` in a `glmmTMB` model."
+          )
         },
         call. = FALSE
       )
@@ -447,8 +458,9 @@ warn_about_arbitrary_results <- function(collected, blocks, group_ids, rows) {
     }
     has_effect <- has_effect | colSums(dyad_parts != 0) > 0
     decomposition <- qr(rbind(parts_per_pair, dyad_parts), LAPACK = TRUE)
-    parts_per_pair <- qr.R(decomposition)[, order(decomposition$pivot)]
-    parts_per_pair <- matrix(parts_per_pair, ncol = length(parts))
+    parts_per_pair <- qr.R(decomposition)[
+      , order(decomposition$pivot), drop = FALSE
+    ]
   }
 
   # 3. Find the exchanges: combinations of parts that cancel out in every pair.
@@ -520,11 +532,13 @@ warn_about_arbitrary_results <- function(collected, blocks, group_ids, rows) {
       "and without the member contrast, such as ",
       "`(0 + time + x | coupleID) + ",
       "(0 + contrast:time + contrast:x | coupleID)`. Or remove the random ",
-      "effect for `time`. Then remove `dispformula = ~ 0` as well, unless ",
-      "another random effect describes every single measurement.\n",
+      "effect for `time`. Then remove `dispformula = ~ 0` as well, unless the ",
+      "model still has random effects for every single measurement, both with ",
+      "and without the member contrast.\n",
       "- A random slope is for a predictor with two values that never changes ",
       "within its group, such as a treatment of both members in ",
-      "`(1 + treatment | coupleID)`. Remove this slope.",
+      "`(1 + treatment | coupleID)`, or for its product with time. Remove this ",
+      "slope.",
       call. = FALSE
     )
   }
@@ -550,13 +564,13 @@ split_block_covariance <- function(block, block_number) {
   # that are not listed here, such as ar1() and homcs().
   if (structure %in% c("us", "diag", "cs", "toep", "hetar1")) {
     for (k in seq_len(n_coefficients)) {
-      is_own <- row_numbers == k | column_numbers == k
       if (structure %in% c("us", "diag")) {
-        is_own <- is_own & distance == 0
-        part_covariances <- c(part_covariances, list(1 * is_own))
+        part <- 1 * (row_numbers == k & column_numbers == k)
       } else {
-        part_covariances <- c(part_covariances, list(covariance * is_own))
+        # The derivative with respect to the SD, on the log scale.
+        part <- covariance * ((row_numbers == k) + (column_numbers == k))
       }
+      part_covariances <- c(part_covariances, list(part))
     }
   } else {
     part_covariances <- list(covariance)
@@ -833,6 +847,8 @@ print.exchangeable_covariance <- function(
 # - `group_ids`: the group of each fitted row, for each grouping factor
 # - `residual_variance`: the draws of a single Gaussian residual variance, or NULL
 # - `has_unknown_residual`: whether the model has another residual variance
+# - `residual_groups`: for `glmmTMB`, the group of each row if some groups of rows
+#   have their own residual variance, or NULL
 extract_exchangeable_residual_blocks <- function(model) {
   if (inherits(model, "glmmTMB")) {
     return(glmmTMB_extract_exchangeable_residual_blocks(model))
@@ -1838,12 +1854,23 @@ glmmTMB_extract_exchangeable_residual_blocks <- function(model) {
     family$link == "identity" && dispersion_formula != "~0"
   has_known_residual <- has_residual && family$family == "gaussian" &&
     dispersion_formula == "~1"
+  # With a factor in `dispformula`, each of its levels has its own variance.
+  residual_groups <- NULL
+  if (has_residual && !has_known_residual) {
+    residuals <- signif(stats::predict(model, type = "disp"), 8L)
+    residuals <- residuals[!is.na(residuals)]
+    n_parameters <- length(glmmTMB::fixef(model)$disp)
+    if (length(unique(residuals)) == n_parameters) {
+      residual_groups <- match(residuals, unique(residuals))
+    }
+  }
   return(list(
     backend = "glmmTMB",
     blocks = blocks,
     group_ids = group_ids,
     residual_variance = if (has_known_residual) stats::sigma(model)^2,
-    has_unknown_residual = has_residual && !has_known_residual
+    has_unknown_residual = has_residual && !has_known_residual,
+    residual_groups = residual_groups
   ))
 }
 
@@ -1999,6 +2026,7 @@ brms_extract_exchangeable_residual_blocks <- function(model) {
     blocks = blocks,
     group_ids = group_ids,
     residual_variance = if (has_known_residual) residual_sd[, 1L]^2,
-    has_unknown_residual = has_residual && !has_known_residual
+    has_unknown_residual = has_residual && !has_known_residual,
+    residual_groups = NULL
   ))
 }
