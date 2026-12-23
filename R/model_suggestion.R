@@ -14,26 +14,28 @@
 #'   ones:
 #'   * `"none"`: not at all.
 #'   * `"ar1"`: `ar1()` terms, for equally spaced occasions.
-#'   * `"ou"`: `ou()` terms, for unequally spaced occasions. `time` must measure
-#'     elapsed time, for example in hours. Hundreds of different times need a lot
+#'   * `"ou"`: `ou()` terms, for unequally spaced occasions. They only allow
+#'     positive correlations over time. `time` must measure elapsed time, for
+#'     example in hours. Hundreds of different times need a lot
 #'     of memory, so round them first, for example to the hour.
 #'   * `"lagged_outcome"`: the outcomes of both partners at the previous occasion
 #'     as predictors. Prepare the data with the outcome in `predictors` and in
 #'     `lag1_predictors`. The lags are not centered, because centered lags of the
-#'     outcome give biased effects. Occasions without a previous one are dropped.
+#'     outcome give biased effects, mostly with few occasions. Stable differences
+#'     between people can also bias the effects of raw lags. Occasions without a
+#'     previous one are dropped.
 #'
 #' @details
 #' The code is a starting point, not a final model. It has actor and partner
 #' effects of all prepared predictors except the outcome. Predictors must be
 #' numeric, so recode groups as 0 and 1 first. The random effects describe
 #' differences between dyads and, in intensive longitudinal data, between
-#' occasions. Comments in the code show optional terms, such as a time trend and
-#' random slopes.
+#' occasions. Comments in the code show optional terms, such as a time trend, one
+#' mean per occasion and random slopes.
 #'
 #' If both partners share the value of a predictor, such as weekend or relationship
 #' length, there is no separate partner effect. If a predictor never changes within
-#' a person, such as age in a diary study, `glmmTMB` drops the within-person columns
-#' and says so in a message.
+#' a person, such as age in a diary study, there is no within-person effect.
 #'
 #' Which models you get depends on the dyad compositions in the data:
 #' * One distinguishable composition: a distinguishable and an exchangeable
@@ -86,7 +88,22 @@ suggest_dyad_model <- function(
   if (!"apim" %in% meta$model_types) {
     stop(
       "`data` must be the result of `prepare_dyad_data()`, with \"apim\" in ",
-      "`model_types`.",
+      "`model_types`. Some functions, such as `merge()` or `dplyr::ungroup()`, ",
+      "remove the information that `prepare_dyad_data()` adds. Use them before ",
+      "preparing the data.",
+      call. = FALSE
+    )
+  }
+  apim_columns <- c(
+    meta$apim_predictors$actor_column,
+    meta$apim_predictors$partner_column
+  )
+  missing_columns <- setdiff(apim_columns, names(data))
+  if (length(missing_columns) > 0L) {
+    stop(
+      "`data` no longer has the prepared column(s) ",
+      paste0("`", missing_columns, "`", collapse = ", "),
+      ". Prepare the data again and keep these columns.",
       call. = FALSE
     )
   }
@@ -94,6 +111,13 @@ suggest_dyad_model <- function(
   outcome <- select_dyad_columns(data, rlang::enquo(outcome), "outcome")
   if (length(outcome) != 1L) {
     stop("`outcome` must be one column.", call. = FALSE)
+  }
+  if (!is.numeric(data[[outcome]])) {
+    stop(
+      "The outcome `", outcome, "` must be numeric. The models are for outcomes ",
+      "with Gaussian residuals.",
+      call. = FALSE
+    )
   }
   dyad <- meta$dyad
   time <- meta$time
@@ -139,17 +163,37 @@ suggest_dyad_model <- function(
     }
     predictors <- dplyr::bind_rows(outcome_lags, predictors)
   }
-  # A predictor that both partners share, such as weekend, has no separate partner
-  # effect. The raw values decide, because the centered ones differ if one partner
-  # missed an occasion.
-  for (i in seq_len(nrow(raw_predictors))) {
-    raw <- raw_predictors[i, ]
-    if (all(data[[raw$actor_column]] == data[[raw$partner_column]], na.rm = TRUE)) {
-      is_same_predictor <- predictors$predictor == raw$predictor &
-        predictors$lag == raw$lag
-      predictors$partner_column[is_same_predictor] <- NA
+  always_zero <- logical(nrow(predictors))
+  for (i in seq_len(nrow(predictors))) {
+    raw <- raw_predictors |>
+      dplyr::filter(
+        .data$predictor == predictors$predictor[[i]],
+        .data$lag == predictors$lag[[i]]
+      )
+    raw_actor <- data[[raw$actor_column]]
+    raw_partner <- data[[raw$partner_column]]
+    if (!is.numeric(raw_actor)) {
+      stop(
+        "The predictor `", raw$predictor, "` must be numeric. Recode it as one or ",
+        "more columns with 0 and 1, and prepare the data again.",
+        call. = FALSE
+      )
+    }
+    # Some centered columns are always 0, such as within-person changes in age.
+    # Centering can leave tiny rounding errors.
+    if (predictors$component[[i]] %in% c("cwp", "cbp") && !all(is.na(raw_actor))) {
+      centered <- data[[predictors$actor_column[[i]]]]
+      largest_raw_value <- max(abs(raw_actor), na.rm = TRUE)
+      always_zero[[i]] <- all(abs(centered) <= 1e-12 * largest_raw_value, na.rm = TRUE)
+    }
+    # A predictor that both partners share, such as weekend, has no separate
+    # partner effect. The raw values decide, because the centered ones differ if
+    # one partner missed an occasion.
+    if (all(raw_actor == raw_partner, na.rm = TRUE)) {
+      predictors$partner_column[[i]] <- NA
     }
   }
+  predictors <- predictors[!always_zero, ]
 
   # 3. Find the rows that glmmTMB will use. Each composition needs both partners.
   model_columns <- c(outcome, predictors$actor_column, predictors$partner_column)
@@ -182,6 +226,7 @@ suggest_dyad_model <- function(
   }
 
   # From here on, these names are only used in the code.
+  outcome_column <- outcome
   outcome <- format_code_name(outcome)
   dyad <- format_code_name(dyad)
   if (!is.null(time)) {
@@ -189,6 +234,19 @@ suggest_dyad_model <- function(
   }
 
   # 4. Write the time as the autocorrelation terms need it.
+  if (autocorrelation %in% c("ar1", "ou")) {
+    # With fewer occasions, stable differences, autocorrelation and residuals
+    # can't be told apart.
+    n_occasions <- length(unique(complete_data[[meta$time]]))
+    if (n_occasions < 4L) {
+      stop(
+        "`autocorrelation = \"", autocorrelation, "\"` needs at least four ",
+        "occasions with values of the outcome and all predictors. The data have ",
+        n_occasions, ". Use `autocorrelation = \"none\"`.",
+        call. = FALSE
+      )
+    }
+  }
   if (autocorrelation == "ar1") {
     occasion <- paste0("factor(", time, ")")
     # ar1() goes by position, so unequal gaps would give wrong results.
@@ -214,8 +272,13 @@ suggest_dyad_model <- function(
     occasion <- ".elapsed_time"
     code_before_models <- c(
       code_before_models,
-      "# The time as ou() needs it. Dividing it by the average gap between occasions",
-      "# helps the model converge.",
+      write_comment(
+        "ou() needs the time in this form.", time, "must measure elapsed time, for",
+        "example in hours, not count occasions. Dividing it by the average gap",
+        "between occasions helps the model converge. Hundreds of different times",
+        "need a lot of memory. If you have that many, round them before you prepare",
+        "the data, for example to the hour, but keep the occasions of a person apart."
+      ),
       paste0(
         data_name, "$.elapsed_time <- glmmTMB::numFactor(as.numeric(",
         data_name, "$", time, ") / ", average_gap, ")"
@@ -260,10 +323,14 @@ suggest_dyad_model <- function(
     # have a shared and a difference block.
     all_indicators <- c(all_indicators, indicators)
     if (compositions$dyad_type[[i]] == "distinguishable") {
-      random_blocks <- c(random_blocks, list(indicators))
+      blocks <- list(indicators)
     } else {
-      random_blocks <- c(random_blocks, list(shared, contrast))
+      blocks <- list(shared, contrast)
     }
+    composition <- as.character(compositions$composition[[i]])
+    composition <- gsub(dyad_composition_sep, "-", composition, fixed = TRUE)
+    names(blocks) <- rep(composition, length(blocks))
+    random_blocks <- c(random_blocks, blocks)
   }
 
   # 6. Decide which models to show.
@@ -292,38 +359,96 @@ suggest_dyad_model <- function(
     model <- models[[model_name]]
     terms <- write_intercepts(model$intercepts)
 
-    # Fixed effects
+    # What depends on the model in the comments
+    if (model_name == "distinguishable") {
+      one_term_per <- ", one term per role like the effects above"
+      same_slopes <- "each for both roles"
+    } else if (model_name == "exchangeable") {
+      one_term_per <- ""
+      same_slopes <- "and the same ones in both blocks"
+    } else {
+      one_term_per <- ", one term per role or composition like the effects above"
+      same_slopes <- paste(
+        "each for both roles of distinguishable dyads, and the same ones in both",
+        "blocks of exchangeable dyads"
+      )
+    }
+    if (model_name != "exchangeable") {
+      terms[[1L]] <- "0 +\n    # Intercepts\n    "
+      terms <- c(paste0(terms[[1L]], terms[[2L]]), terms[-(1:2)])
+    }
+
+    # Fixed effects. Means per occasion must come before the predictors. Otherwise
+    # R leaves out one occasion for one of the roles.
+    next_comment <- character()
+    has_occasion_means <- !is.null(time) && autocorrelation != "ou"
+    if (has_occasion_means) {
+      replaces <- "Use the lines below in place of the intercepts."
+      if (model_name == "exchangeable") {
+        replaces <- "Add the line below."
+      }
+      next_comment <- c(
+        write_comment(
+          "Optional: one mean per occasion.", replaces, "Leave out the time trend and",
+          "predictors that are the same for everyone at an occasion."
+        ),
+        paste("#", multiply_columns(model$intercepts, paste0("factor(", time, ")")), "+"),
+        ""
+      )
+    }
     for (i in seq_len(nrow(predictors))) {
-      columns <- c(predictors$actor_column[[i]], predictors$partner_column[[i]])
+      predictor <- predictors[i, ]
+      columns <- c(predictor$actor_column, predictor$partner_column)
       effects <- multiply_columns(model$intercepts, columns[!is.na(columns)])
       level <- switch(
-        predictors$component[[i]],
+        predictor$component,
         cwp = "within-person ",
         cbp = "between-person ",
         ""
       )
       kind <- "actor and partner effects"
-      if (is.na(predictors$partner_column[[i]])) {
-        kind <- "effect (no separate partner effect)"
+      no_partner_effect <- character()
+      if (is.na(predictor$partner_column)) {
+        kind <- "effect"
+        no_partner_effect <- paste(
+          "(both partners have the same raw values, so there is no separate partner",
+          "effect)"
+        )
       }
-      if (predictors$lag[[i]] == 1L) {
+      if (predictor$lag == 1L) {
         kind <- paste(kind, "of the previous occasion")
       }
-      comment <- paste0("# ", predictors$predictor[[i]], ": ", level, kind)
-      terms <- c(terms, add_comment(effects, comment))
+      comment <- write_comment(
+        paste0(predictor$predictor, ": ", level, kind),
+        no_partner_effect
+      )
+      if (predictor$predictor == outcome_column) {
+        comment <- write_comment(
+          "Previous", outcome_column, "of the actor and the partner, not centered.",
+          "Stable differences between people can bias these effects, mostly with few",
+          "occasions. Occasions without a previous one are dropped, so compare models",
+          "only if they use the same rows."
+        )
+      }
+      terms <- c(terms, add_comment(effects, c(next_comment, comment)))
+      next_comment <- character()
     }
+    next_comment <- c(
+      next_comment,
+      write_comment(paste0("Add covariates here (numeric or 0/1)", one_term_per, "."))
+    )
 
     # Random effects
     block_comment <- character()
     if (model_name == "exchangeable" || "exchangeable" %in% compositions$dyad_type) {
-      block_comment <- c(
-        "# Exchangeable partners have two blocks: one for what they share, and one",
-        "# with the member contrast (-1 and 1) for how they differ."
+      block_comment <- write_comment(
+        "Exchangeable partners have two blocks: one for what they share, and one with",
+        "the member contrast (-1 and 1) for how they differ."
       )
     }
     if (is.null(time)) {
       comment <- c(
-        "# Add covariates here.",
+        next_comment,
         "",
         "# Residual variances and covariance of the two partners",
         block_comment
@@ -336,24 +461,44 @@ suggest_dyad_model <- function(
         changing_predictors$partner_column,
         time
       )
+      time_effect <- "the trend"
+      if (has_occasion_means) {
+        time_effect <- "the trend or the means per occasion"
+      }
       comment <- c(
-        "# Add covariates here. If time is numeric, consider a linear trend:",
+        next_comment,
+        "",
+        "# If time is numeric, consider a linear trend:",
         paste("#", multiply_columns(model$intercepts, time), "+"),
         "",
-        "# Stable differences between dyads and between partners.",
+        "# Stable differences between dyads and between partners",
         block_comment,
-        "# The commented lines are optional random slopes, for predictors that change",
-        "# within people. Add only a few, and the same ones in all of these blocks of",
-        paste0("# a composition. A slope of ", time, " also needs the trend above.")
+        write_comment(
+          "The commented lines are optional random slopes. Choose predictors that",
+          "change within people and whose effects you expect to differ between people.",
+          "Add only a few,", paste0(same_slopes, "."), "A slope of", time, "also needs",
+          time_effect, "above."
+        )
       )
       stable_differences <- write_us_terms(
         model$random_blocks,
         dyad,
         slopes[!is.na(slopes)]
       )
+      if (model_name == "full") {
+        # Label the first block of each composition.
+        is_first_block <- !duplicated(names(model$random_blocks))
+        stable_differences[is_first_block] <- paste0(
+          "# ", names(model$random_blocks)[is_first_block], " dyads\n    ",
+          stable_differences[is_first_block]
+        )
+      }
       terms <- c(terms, add_comment(stable_differences, comment))
 
-      comment <- "# Residual variances and covariance that are specific to one occasion"
+      comment <- write_comment(
+        "Residual variances and covariance of the two partners that are specific to",
+        "one occasion"
+      )
       residuals <- write_us_terms(model$random_blocks, paste0(dyad, ":", time))
       terms <- c(terms, add_comment(residuals, comment))
     }
@@ -364,7 +509,10 @@ suggest_dyad_model <- function(
           autocorrelation, "(0 + ", multiply_columns(column, occasion), " | ", dyad, ")"
         ))
       }
-      comment <- "# Autocorrelation: a shared and a difference process (see below)"
+      comment <- write_comment(
+        "Autocorrelation: what carries over from one occasion to the next, as a shared",
+        "and a difference process (explained below)"
+      )
       terms <- c(terms, add_comment(processes, comment))
     }
 
@@ -390,47 +538,91 @@ suggest_dyad_model <- function(
 
   # 8. Write what to do with the fitted models.
   code_after_models <- character()
+  has_processes <- autocorrelation %in% c("ar1", "ou")
   if (autocorrelation == "none" && !is.null(time)) {
     code_after_models <- c(
-      "# Residuals of nearby occasions are often correlated. See the argument",
-      "# `autocorrelation` of dyadMLM::suggest_dyad_model().",
+      write_comment(
+        "Residuals of nearby occasions are often correlated. See the argument",
+        "`autocorrelation` of dyadMLM::suggest_dyad_model()."
+      ),
       ""
     )
   }
-  if (autocorrelation %in% c("ar1", "ou")) {
+  if (has_processes) {
+    from_models <- "the model"
+    if (length(models) == 2L) {
+      from_models <- "both models"
+    }
+    each_composition <- character()
+    if (!has_one_composition) {
+      each_composition <- "Each composition has its own two processes."
+    }
+    only_positive <- character()
+    if (autocorrelation == "ou") {
+      only_positive <- paste(
+        "ou() only allows positive correlations over time. The partners can still be",
+        "negatively correlated."
+      )
+    }
     code_after_models <- c(
-      "# Autocorrelation: the shared process moves both partners together, the",
-      "# difference process moves them in opposite directions. If a model doesn't",
-      "# converge, look in glmmTMB::VarCorr() for a process with an SD near 0, or",
-      "# with a correlation near 0 even across short gaps. Remove only that process,",
-      "# but from all models. The last term must end with a comma.",
+      write_comment(
+        "Autocorrelation: the shared process moves both partners together, the",
+        "difference process moves them in opposite directions.", each_composition,
+        only_positive
+      ),
+      "#",
+      write_comment(
+        "If a model doesn't converge, one of the processes may hardly carry over. Look",
+        "in glmmTMB::VarCorr() for a process with an SD near 0 compared with the SD of",
+        "the outcome, or with a correlation near 0 even across short gaps. If you find",
+        "one, remove only this process from", paste0(from_models, "."), "The last term",
+        "must end with a comma."
+      ),
       ""
     )
     if ("distinguishable" %in% compositions$dyad_type) {
+      not_nested <- character()
+      if (has_one_composition) {
+        not_nested <- paste(
+          "The exchangeable model is then no longer nested in that model, so compare",
+          "the two by AIC, not with compare_nested_models()."
+        )
+      }
       code_after_models <- c(
         code_after_models,
-        "# Both roles have the same two processes. The alternative is one process per",
-        "# role plus a shared or a difference one. A model with a shared and a",
-        "# difference process is then no longer nested, so compare the two by AIC. See",
-        "# the APIM vignette:",
-        "# https://pascal-kueng.github.io/dyadMLM/articles/apim.html",
+        write_comment(
+          "The two processes are the same for both roles of a dyad. To let their size and",
+          "correlation differ by role, use one process per role plus a shared or a",
+          "difference one.", not_nested, "See the APIM vignette:"
+        ),
+        paste0(
+          "# https://pascal-kueng.github.io/dyadMLM/articles/apim.html",
+          "#distinguishable-residual-ar1"
+        ),
         ""
       )
     }
   }
   if (has_one_composition || "exchangeable" %in% compositions$dyad_type) {
     last_model <- names(models)[[length(models)]]
-    comment <- "# Variances and partner correlations of exchangeable dyads"
-    if (autocorrelation %in% c("ar1", "ou")) {
-      comment <- c(
-        paste0(comment, "."),
-        "# The autocorrelation gets a large matrix with one row per partner and",
-        "# occasion. The result for the same occasion doesn't include it."
+    partners <- "the two partners"
+    if (!has_one_composition) {
+      partners <- "the two partners in exchangeable dyads"
+    }
+    large_matrix <- character()
+    if (has_processes) {
+      large_matrix <- paste0(
+        "The ", autocorrelation, "() terms get a large matrix with one row per ",
+        "partner and occasion. The result for ", dyad, ":", time, " doesn't include ",
+        "it, so it is only one part of the residuals of an occasion."
       )
     }
     code_after_models <- c(
       code_after_models,
-      comment,
+      write_comment(
+        "Variances and correlations of", paste0(partners, ","), "calculated from the",
+        "shared and difference blocks.", large_matrix
+      ),
       paste0(
         "dyadMLM::recover_exchangeable_covariance(model_", last_model,
         ", dyad = ", dyad, ")"
@@ -439,10 +631,33 @@ suggest_dyad_model <- function(
     )
   }
   if (length(models) == 2L) {
+    same_terms <- "covariates."
+    if (!is.null(time)) {
+      same_terms <- paste(
+        "covariates, effects of time and random slopes, each slope for both roles."
+      )
+    }
+    not_tested <- character()
+    if (has_processes) {
+      not_tested <- paste(
+        "Both also keep the autocorrelation the same for both roles, so the test can't",
+        "show whether it differs. If it does, the result can be misleading."
+      )
+    }
     code_after_models <- c(
       code_after_models,
-      "# Do the two roles differ? Both models need the same optional terms.",
+      write_comment(
+        "Do the two roles differ? Both models need the same", same_terms, not_tested
+      ),
       "dyadMLM::compare_nested_models(model_exchangeable, model_distinguishable)",
+      ""
+    )
+  }
+  if (!has_one_composition) {
+    code_after_models <- c(
+      code_after_models,
+      "# Compositions can share effects or covariances. How to pool and compare them:",
+      "# https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.html",
       ""
     )
   }
@@ -516,4 +731,9 @@ add_comment <- function(terms, comment) {
   comment <- paste0("\n    ", comment, collapse = "")
   terms[[1L]] <- paste0(comment, "\n    ", terms[[1L]])
   return(terms)
+}
+
+# Joins the texts and wraps them to comment lines of up to 80 characters.
+write_comment <- function(...) {
+  return(strwrap(paste(c(...), collapse = " "), width = 77L, prefix = "# "))
 }

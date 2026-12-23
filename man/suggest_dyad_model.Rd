@@ -24,13 +24,16 @@ ones:
 \itemize{
 \item \code{"none"}: not at all.
 \item \code{"ar1"}: \code{ar1()} terms, for equally spaced occasions.
-\item \code{"ou"}: \code{ou()} terms, for unequally spaced occasions. \code{time} must measure
-elapsed time, for example in hours. Hundreds of different times need a lot
+\item \code{"ou"}: \code{ou()} terms, for unequally spaced occasions. They only allow
+positive correlations over time. \code{time} must measure elapsed time, for
+example in hours. Hundreds of different times need a lot
 of memory, so round them first, for example to the hour.
 \item \code{"lagged_outcome"}: the outcomes of both partners at the previous occasion
 as predictors. Prepare the data with the outcome in \code{predictors} and in
 \code{lag1_predictors}. The lags are not centered, because centered lags of the
-outcome give biased effects. Occasions without a previous one are dropped.
+outcome give biased effects, mostly with few occasions. Stable differences
+between people can also bias the effects of raw lags. Occasions without a
+previous one are dropped.
 }}
 }
 \value{
@@ -47,13 +50,12 @@ The code is a starting point, not a final model. It has actor and partner
 effects of all prepared predictors except the outcome. Predictors must be
 numeric, so recode groups as 0 and 1 first. The random effects describe
 differences between dyads and, in intensive longitudinal data, between
-occasions. Comments in the code show optional terms, such as a time trend and
-random slopes.
+occasions. Comments in the code show optional terms, such as a time trend, one
+mean per occasion and random slopes.
 
 If both partners share the value of a predictor, such as weekend or relationship
 length, there is no separate partner effect. If a predictor never changes within
-a person, such as age in a diary study, \code{glmmTMB} drops the within-person columns
-and says so in a message.
+a person, such as age in a diary study, there is no within-person effect.
 
 Which models you get depends on the dyad compositions in the data:
 \itemize{

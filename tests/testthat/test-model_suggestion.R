@@ -107,8 +107,42 @@ test_that("A predictor that both partners share has no partner effect", {
   code <- suggest_dyad_model(diary_data, closeness)
 
   expect_code(code, ":.weekend_cwp_actor +")
-  expect_code(code, "weekend: within-person effect (no separate partner effect)")
+  expect_code(code, "weekend: within-person effect (both partners have the same raw values")
   expect_no_match(code, "weekend_[a-z]+_partner")
+})
+
+test_that("A predictor that never changes within a person has no within-person effect", {
+  diary_data <- dyads_ild |>
+    dplyr::mutate(age = 30.1 + personID %% 20) |>
+    prepare_dyad_data(
+      dyad = coupleID, member = personID, role = gender, time = diaryday,
+      predictors = age, seed = 1
+    )
+
+  code <- suggest_dyad_model(diary_data, closeness)
+
+  expect_code(code, ":.age_cbp_partner +")
+  expect_no_match(code, "age_cwp")
+})
+
+test_that("Optional terms run when they are switched on", {
+  skip_if_not_installed("glmmTMB")
+  diary_data <- prepare_suggestion_ild(
+    predictors = provided_support,
+    keep_compositions = "female-male"
+  )
+  code <- unclass(suggest_dyad_model(diary_data, closeness))
+
+  # One mean per occasion replaces the intercepts, and support gets random slopes.
+  code <- sub("    .is_female +\n    .is_male +\n", "", code, fixed = TRUE)
+  code <- gsub("# (\\S*factor\\(diaryday\\) \\+)", "\\1", code)
+  code <- gsub("# (\\+ \\S*provided_support_cwp_actor)", "\\1", code)
+  capture.output(suppressWarnings(eval(parse(text = code))))
+
+  expect_length(glmmTMB::fixef(model_distinguishable)$cond, 2 * 14 + 8)
+  expect_length(glmmTMB::fixef(model_exchangeable)$cond, 14 + 4)
+  expect_false(anyNA(glmmTMB::fixef(model_distinguishable)$cond))
+  expect_equal(nrow(glmmTMB::VarCorr(model_distinguishable)$cond$coupleID), 4)
 })
 
 test_that("Unusual column names get backticks", {
@@ -141,6 +175,37 @@ test_that("Data that would give a wrong model stop with an explanation", {
   expect_error(
     suggest_dyad_model(dyads_ild, closeness),
     "`data` must be the result of `prepare_dyad_data()`, with \"apim\"",
+    fixed = TRUE
+  )
+
+  support_data <- prepare_suggestion_ild(predictors = provided_support)
+  support_data$.provided_support_partner <- NULL
+  expect_error(
+    suggest_dyad_model(support_data, closeness),
+    "`data` no longer has the prepared column(s) `.provided_support_partner`.",
+    fixed = TRUE
+  )
+
+  text_data <- dyads_cross |>
+    dplyr::mutate(group = rep(c("a", "b", "b"), length.out = dplyr::n())) |>
+    prepare_dyad_data(
+      dyad = coupleID, member = personID, role = gender, predictors = group, seed = 1
+    )
+  expect_error(
+    suggest_dyad_model(text_data, closeness),
+    "The predictor `group` must be numeric. Recode it",
+    fixed = TRUE
+  )
+  expect_error(
+    suggest_dyad_model(text_data, group),
+    "The outcome `group` must be numeric.",
+    fixed = TRUE
+  )
+
+  three_days <- diary_data[diary_data$diaryday <= 2, ]
+  expect_error(
+    suggest_dyad_model(three_days, closeness, "ar1"),
+    "needs at least four occasions",
     fixed = TRUE
   )
 
