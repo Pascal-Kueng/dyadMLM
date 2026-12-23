@@ -1754,3 +1754,30 @@ test_that("results that the data can't determine give a warning", {
     expect_length(find_warnings(blocks), 0L)
   }
 })
+
+test_that("the message says which dyads a left-out block concerns", {
+  skip_if_not_installed("glmmTMB")
+  data <- block_sum_data()
+  # Only the first composition has a dyad slope that the person slope joins.
+  data$first <- data$.is_a
+  data$first_contrast <- data$.member_contrast_a_arbitrary
+  data$.is_a <- data$.is_b <- NULL
+  data$.member_contrast_a_arbitrary <- data$.member_contrast_b_arbitrary <- NULL
+  model <- fit_block_sums(
+    paste(
+      "us(1 | coupleID) + us(0 + D | coupleID) + us(0 + first:x | coupleID) +",
+      "us(0 + first_contrast:x | coupleID) + us(0 + x | personID)"
+    ),
+    data
+  )
+  messages <- testthat::capture_messages(suppressWarnings(
+    recover_exchangeable_covariance(
+      model, dyad = coupleID, member = personID,
+      member_contrast = "first_contrast", data = data
+    )
+  ))
+  expect_match(
+    messages, "does not include `us(0 + x | personID)` (for 30 dyads).",
+    fixed = TRUE
+  )
+})

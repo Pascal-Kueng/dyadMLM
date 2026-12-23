@@ -1459,6 +1459,9 @@ collect_exchangeable_covariances <- function(
       # a dyad block, and effects per role, which are on the member scale.
       composition_text <- if (nzchar(composition)) {
         paste0(" (composition `", composition, "`)")
+      } else if (length(same_compositions) < length(composition_ids)) {
+        n_dyads <- length(unique(rows$dyad[in_compositions]))
+        paste0(" (for ", n_dyads, " dyads)")
       }
       values <- term_values[in_compositions, is_selected, drop = FALSE]
       selected <- find_terms(
@@ -1959,13 +1962,12 @@ glmmTMB_extract_exchangeable_residual_blocks <- function(model) {
     dispersion_formula == "~1"
   # `dispformula` describes the logarithm of the residual SD. So a change in one
   # of its parameters changes the residual variance of a row in proportion to this
-  # variance and to the predictor. A variance that was estimated as zero could
-  # change too, so it counts as a small one.
+  # variance and to the predictor.
   residual_changes <- NULL
   if (has_residual && !has_known_residual && family$family == "gaussian") {
     variances <- stats::predict(model, type = "disp")^2
     variances <- variances[!is.na(variances)]
-    residual_changes <- pmax(variances, max(variances) / 1000) *
+    residual_changes <- variances *
       stats::model.matrix(model, component = "disp")
   }
   return(list(
