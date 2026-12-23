@@ -2097,10 +2097,10 @@ test_that("random effects for every single answer give a warning", {
     expect_false(any(grepl(single_answer, warnings, fixed = TRUE)))
   }
 
-  # The advice for a missing block doesn't lead to this problem.
+  # The advice to add a missing block says what to do if this happens.
   expect_match(
     find_warnings("us(1 | coupleID)", first_day),
-    "Do not do this if each random effect describes only one yes/no or",
+    "go back to only one of them",
     fixed = TRUE, all = FALSE
   )
 })

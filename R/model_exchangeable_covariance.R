@@ -432,9 +432,9 @@ warn_about_one_sided_terms <- function(
 ) {
   single_answer_note <- if (has_single_answers) {
     paste0(
-      " Do not do this if each random effect describes only one yes/no or ",
-      "ordinal answer per person, because the data can't determine both random ",
-      "effects then."
+      " With yes/no or ordinal answers, the data often can't determine both ",
+      "random effects, for example if each person answered only once. If this ",
+      "function says so after you add it, go back to only one of them."
     )
   }
   for (name in names(collected)) {
