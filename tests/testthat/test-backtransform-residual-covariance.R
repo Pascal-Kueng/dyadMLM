@@ -452,15 +452,15 @@ test_that("a random effect near zero is flagged on the link scale", {
   }
 
   # A slope counts with the size of its predictor.
-  expect_length(find_warnings(stats::poisson(), 0.02, 0.005), 0L)
+  expect_length(find_warnings(stats::poisson(), 0.005, 0.0005), 0L)
   expect_match(
-    find_warnings(stats::poisson(), 0.005, 0.02), "`(Intercept)` in", fixed = TRUE
+    find_warnings(stats::poisson(), 0.0005, 0.02), "`(Intercept)` in", fixed = TRUE
   )
   expect_match(
-    find_warnings(stats::poisson(), 0.02, 0.00005), "`slope` in", fixed = TRUE
+    find_warnings(stats::poisson(), 0.02, 0.000005), "`slope` in", fixed = TRUE
   )
   # The inverse of the outcome has no fixed scale.
-  expect_length(find_warnings(stats::Gamma("inverse"), 0.005, 0.02), 0L)
+  expect_length(find_warnings(stats::Gamma("inverse"), 0.0005, 0.02), 0L)
 })
 
 test_that("a count model without dependence between partners gives a warning", {

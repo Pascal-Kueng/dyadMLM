@@ -2044,7 +2044,7 @@ test_that("random effects for every single answer give a warning", {
       recover_exchangeable_covariance(model, dyad = coupleID, data = data_used)
     )))
   }
-  single_answer <- "One answer per person is not enough for both"
+  single_answer <- "This is not enough information for both"
   couple <- "us(1 | coupleID) + us(0 + D | coupleID)"
   day <- "us(1 | couple_day) + us(0 + D | couple_day)"
 
@@ -2100,7 +2100,7 @@ test_that("random effects for every single answer give a warning", {
   # The advice for a missing block doesn't lead to this problem.
   expect_match(
     find_warnings("us(1 | coupleID)", first_day),
-    "Do not do this if each person has only one yes/no or ordinal answer",
+    "Do not do this if each random effect describes only one yes/no or",
     fixed = TRUE, all = FALSE
   )
 })
@@ -2135,7 +2135,7 @@ test_that("brms models with one answer per row give the same warning", {
     ))
   }
 
-  single_answer <- "One answer per person is not enough for both"
+  single_answer <- "This is not enough information for both"
   expect_match(
     find_warnings("answer", brms::bernoulli()), single_answer, fixed = TRUE
   )

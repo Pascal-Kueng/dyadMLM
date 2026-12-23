@@ -432,8 +432,9 @@ warn_about_one_sided_terms <- function(
 ) {
   single_answer_note <- if (has_single_answers) {
     paste0(
-      " Do not do this if each person has only one yes/no or ordinal answer at ",
-      "this level, because the data can't determine both random effects then."
+      " Do not do this if each random effect describes only one yes/no or ",
+      "ordinal answer per person, because the data can't determine both random ",
+      "effects then."
     )
   }
   for (name in names(collected)) {
@@ -647,7 +648,7 @@ warn_about_arbitrary_results <- function(collected, blocks, group_ids, rows) {
     if ("single answers" %in% terms) {
       warning(
         problem, "The random effects describe every single yes/no or ordinal ",
-        "answer. One answer per person is not enough for both a shared random ",
+        "answer. This is not enough information for both a shared random ",
         "effect and the same one with the member contrast (or one for each ",
         "person or role). Use only one of them, usually the shared one. If its ",
         "variance is almost zero, try the one with the member contrast instead. ",
@@ -776,22 +777,22 @@ split_block_covariance <- function(block, block_number) {
 # Warn about singular fits in a glmmTMB model. Every term of every result
 # is checked for two cases:
 # 1. Its SD is practically zero: the SD times the typical size of the term's
-#    predictor is below 1% of the outcome SD, or below 0.01 on a log, logit or
-#    similar scale. With a log link, that is 1% of the expected outcome. Other
+#    predictor is below 1% of the outcome SD, or below 0.001 on a log, logit or
+#    similar scale. With a log link, that is 0.1% of the expected outcome. Other
 #    links, such as the inverse, have no fixed scale and are not checked.
 # 2. Its partner correlation is +1 or -1, because the variance of the shared
 #    part or of everything else is practically zero.
 # Both cases follow lme4::isSingular(), which also flags variances near zero
-# and correlations near +1 or -1. The cutoffs (1% and 0.999) are somewhat
+# and correlations near +1 or -1. The cutoffs (1%, 0.001 and 0.999) are somewhat
 # arbitrary. They are looser than lme4's tolerance of 1e-4, because glmmTMB
 # estimates log-SDs and stops at small values instead of zero. There is no
 # consensus on a tolerance yet, so adapt the cutoffs once there is one.
 warn_about_singular_fit <- function(results, covariances, family, outcome) {
-  reference_size <- NA_real_
+  smallest_size <- NA_real_
   if (family$family == "gaussian" && family$link == "identity") {
-    reference_size <- stats::sd(outcome)
+    smallest_size <- 0.01 * stats::sd(outcome)
   } else if (family$link %in% c("log", "logit", "probit", "cloglog", "cauchit")) {
-    reference_size <- 1
+    smallest_size <- 0.001
   }
 
   notes <- character()
@@ -806,7 +807,7 @@ warn_about_singular_fit <- function(results, covariances, family, outcome) {
       # 1. Practically zero SD. Both members have the same SD.
       predictor_size <- coefficients$scale[[match(term, coefficients$term)]]
       effect_size <- sdcor[k, k] * predictor_size
-      if (isTRUE(effect_size > 0 && effect_size < 0.01 * reference_size)) {
+      if (isTRUE(effect_size > 0 && effect_size < smallest_size)) {
         notes <- c(notes, paste0(
           label, ": This random effect explains almost no variation in the ",
           "outcome. This means that its correlations can't be interpreted. ",
