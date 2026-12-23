@@ -2,9 +2,8 @@
 #'
 #' Checks whether a `dyadMLM_data` object can be used for the currently
 #' supported undirected DIM construction.
-#' DIM requires one final exchangeable dyad composition, which may result
-#' from pooling exchangeable compositions. Distinguishable dyads are not
-#' currently supported.
+#' DIM requires one final exchangeable dyad composition. Distinguishable
+#' dyads are not currently supported.
 #'
 #' @param data A `dyadMLM_data` object after composition inference.
 #'
@@ -40,8 +39,10 @@ validate_dim_compatibility <- function(data) {
       dyad_composition_text,
       ". ",
       "Use this model type only when partners are exchangeable for your analysis, for example by omitting `role`; ",
-      "otherwise use `model_types = \"apim\"`, `model_types = \"dsm\"`, `model_types = \"none\"`, or use `keep_compositions`, ",
-      "`set_exchangeable_compositions`, or `pool_compositions` to prepare exactly one exchangeable composition.",
+      "otherwise use `model_types = \"apim\"`, `model_types = \"dsm\"`, `model_types = \"none\"`, or use `keep_compositions` ",
+      "or `set_exchangeable_compositions` to prepare exactly one exchangeable composition. ",
+      "To pool several compositions, first filter your data to these dyads, then prepare it without `role` ",
+      "and `keep_compositions` (see `vignette(\"preparing-dyadic-data\")`).",
       call. = FALSE
     )
   }

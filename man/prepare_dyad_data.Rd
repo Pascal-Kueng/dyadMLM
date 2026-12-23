@@ -66,8 +66,7 @@ between-person variables are not.}
 or more of \code{"apim"}, \code{"dim"}, and \code{"dsm"}. \code{"apim"} creates
 actor and partner predictors. \code{"dim"} creates dyad-mean and
 within-dyad member-deviation predictors. DIM requires one final
-exchangeable dyad composition, which may result from pooling
-exchangeable compositions. \code{"dsm"} creates dyadic-score model
+exchangeable dyad composition. \code{"dsm"} creates dyadic-score model
 predictor columns. DIM and DSM scores are \code{NA} unless both partners have a
 value. \code{"none"} skips model-specific predictor
 construction after validation, composition inference, and optional
@@ -109,36 +108,16 @@ for example \code{"female_x_male"}, \code{"female-male"}, \code{"female_male"}, 
 To set multiple compositions, use a character vector of such strings.
 Unlike \code{include_arbitrary_member_contrast}, this reclassifies the selected
 compositions as exchangeable and changes their composition-role coding and
-indicators, which is required for composition pooling and DIM
-compatibility.}
+indicators, which is required for DIM compatibility.}
 
 \item{keep_compositions}{Optional observed dyad compositions to keep
-before exchangeability overrides and pooling. Requires \code{role}. Composition
+before exchangeability overrides. Requires \code{role}. Composition
 references use the same format as \code{set_exchangeable_compositions}. \code{NULL}
 keeps all observed compositions.}
 
-\item{pool_compositions}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#superseded}{\figure{lifecycle-superseded.svg}{options: alt='[Superseded]'}}}{\strong{[Superseded]}} Optionally
-pool exchangeable dyad compositions into a shared final composition label.
-Must be a named list where each name is the final composition label and
-each value is a character vector of composition references, for example
-\code{list(same_sex_couples = c("female-female", "male-male"))}. Only
-exchangeable compositions can be pooled. Each pool must contain at least
-two distinct observed compositions after composition references are
-resolved.
-
-A model fitted to the pooled data is equivalent to one that adds up the
-compositions' columns with \code{I()} in the formula, such as
-\code{I(.is_female_x_female + .is_male_x_male)} and the sum of their
-\verb{.member_contrast_*} columns. Pooling with \code{I()} is recommended because
-both models can then be fitted on the same dataset, and it's easy to use
-\code{\link[=compare_nested_models]{compare_nested_models()}} to test the pooling. Another advantage is
-greater flexibility and control: the fixed effects and the covariance can
-also be pooled separately. \code{pool_compositions} can be a convenient
-alternative when the pooling is decided in advance, for example based on
-theory. It is also needed to prepare DIM columns for several compositions
-while \code{role} is supplied, because DIM requires one exchangeable
-composition. See the
-\href{https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.html}{vignette on multiple dyad compositions}.}
+\item{pool_compositions}{No longer available and stops with an error. See the
+\href{https://pascal-kueng.github.io/dyadMLM/articles/preparing-dyadic-data.html#pooling-dyad-compositions}{section on pooling}
+for what to use instead.}
 
 \item{incomplete_dyads}{How to handle dyads with fewer than two unique
 members across all rows in \code{data}. \code{"error"} stops with an error and
@@ -170,7 +149,7 @@ names. Other generated column names are unaffected.}
 distinguishable model and the exchangeability-constrained model that
 \code{\link[=compare_nested_models]{compare_nested_models()}} needs for a distinguishability test. Use
 \code{set_exchangeable_compositions} instead to reclassify
-compositions for pooling or DIM compatibility.}
+compositions for DIM compatibility.}
 
 \item{add_apim_gmc_predictors}{Whether to add APIM GMC variants for numeric
 predictors. \code{TRUE} retains the raw columns and adds \verb{.\{pred\}_gmc} plus its
@@ -235,21 +214,6 @@ prepared <- prepare_dyad_data(
 )
 
 print(prepared)
-
-pooled <- prepare_dyad_data(
-  data,
-  dyad = dyad_id,
-  member = person_id,
-  role = role,
-  predictors = x,
-  model_types = "apim",
-  set_exchangeable_compositions = "female-male",
-  pool_compositions = list(
-    romantic_couples = c("female-female", "male-male", "female-male")
-  )
-)
-
-print(pooled)
 
 ild_data <- data.frame(
   dyad_id = rep(c(1, 2), each = 4),

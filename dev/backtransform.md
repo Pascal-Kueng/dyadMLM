@@ -418,7 +418,6 @@ draw-wise result.
 - Single-composition model with a `.is_*` shared block.
 - Mixed model with two exchangeable compositions.
 - Mixed model containing both distinguishable and exchangeable blocks.
-- Pooled composition with a generated pool name.
 - One composition at both stable and same-occasion grouping levels.
 - Missing outcome rows, ensuring support validation uses fitted rows.
 - Formula terms appearing in a different valid order.

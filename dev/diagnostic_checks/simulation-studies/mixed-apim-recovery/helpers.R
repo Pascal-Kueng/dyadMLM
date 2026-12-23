@@ -90,6 +90,16 @@ draw_normal <- function(n, covariance) {
   matrix(rnorm(n * nrow(covariance)), nrow = n) %*% chol(covariance)
 }
 
+# Pools the female-female and male-male dyads into one `same_sex` composition.
+pool_same_sex <- function(data) {
+  data$.is_same_sex <- data$.is_female_x_female + data$.is_male_x_male
+  data$.member_contrast_same_sex_arbitrary <-
+    data$.member_contrast_female_x_female_arbitrary + data$.member_contrast_male_x_male_arbitrary
+  composition <- as.character(data$.composition)
+  data$.composition <- ifelse(composition == "female_x_male", composition, "same_sex")
+  data
+}
+
 # Generate from named members and hand-computed predictors, before package preparation.
 generate_recovery_data <- function(condition, dataset_seed) {
   set.seed(dataset_seed)
@@ -154,12 +164,12 @@ generate_recovery_data <- function(condition, dataset_seed) {
   }
   prepared <- if (days > 1L) {
     prepare_dyad_data(generated, dyad = coupleID, member = personID, role = gender, time = day,
-      predictors = support, model_types = "apim", short_colnames = FALSE, seed = dataset_seed,
-      pool_compositions = if (condition$pooling == "pooled") list("same-sex" = c("female-female", "male-male")) else NULL)
+      predictors = support, model_types = "apim", short_colnames = FALSE, seed = dataset_seed)
   } else {
     prepare_dyad_data(generated, dyad = coupleID, member = personID, role = gender,
       predictors = support, model_types = "apim", short_colnames = FALSE, seed = dataset_seed)
   }
+  if (condition$pooling == "pooled") prepared <- pool_same_sex(prepared)
   prepared
 }
 

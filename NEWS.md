@@ -13,14 +13,14 @@
   - Sums such as `I(a + b)` and factors such as `factor(day)` in the formula are
     supported.
 
-* `pool_compositions` in `prepare_dyad_data()` is superseded for APIMs. It
-  still works. The fit is equivalent to a model adding up the compositions'
-  indicators and member contrasts with `I()` in the formula. `I()` is
-  recommended, because one prepared dataset can then fit and compare the pooled
-  and unpooled models. The
-  [vignette on multiple dyad compositions](https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.html)
-  shows this step by step. `pool_compositions` is still needed to prepare DIM
-  columns for several compositions while `role` is supplied.
+* `pool_compositions` in `prepare_dyad_data()` was removed.
+  - In an APIM, pool in the model formula: add up the compositions' `.is_*`
+    columns, and their `.member_contrast_*` columns, with `I()`. One prepared
+    dataset can then fit and compare the pooled and unpooled models. The
+    [vignette on multiple dyad compositions](https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.html)
+    shows this step by step.
+  - For a DIM, keep only the dyads that you want to pool and leave out `role`.
+    `vignette("preparing-dyadic-data")` has an example.
 
 * The Getting Started vignette is now an overview of data preparation and is
   called "Preparing Dyadic Data". Open it with

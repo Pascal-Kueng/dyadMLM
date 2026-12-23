@@ -17,9 +17,8 @@ recorded.
 \description{
 Adds Dyad-Individual Model (DIM) style dyad-mean and within-dyad
 member-deviation columns for the predictors recorded in a \code{dyadMLM_data}
-object. DIM requires one final exchangeable dyad composition, which may
-result from pooling exchangeable compositions. Distinguishable dyads are
-not currently supported. For intensive longitudinal predictors decomposed
+object. DIM requires one final exchangeable dyad composition. Distinguishable
+dyads are not currently supported. For intensive longitudinal predictors decomposed
 by \code{\link[=center_predictors]{center_predictors()}}, raw
 predictors and within-person components are decomposed within each dyad-time
 occasion, while between-person components are decomposed once within each

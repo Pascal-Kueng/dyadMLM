@@ -106,20 +106,9 @@ print_dyad_compositions <- function(dyad_compositions) {
 
   cat("# Dyad compositions:\n")
 
-  pooled_from <- rep(NA_character_, nrow(dyad_compositions))
-  if ("pooled_from" %in% names(dyad_compositions)) {
-    pooled_from <- dyad_compositions$pooled_from
-  }
-  has_pooled_members <- !is.na(pooled_from)
-
-  composition_label <- as.character(dyad_compositions$composition)
-  composition_label[has_pooled_members] <- paste0(composition_label[has_pooled_members], " (pooled)")
-  composition_width <- max(nchar(as.character(dyad_compositions$composition), type = "width"))
-  if (any(has_pooled_members)) {
-    composition_width <- composition_width + nchar(" (pooled)", type = "width")
-  }
-  composition_width <- max(composition_width, nchar(composition_label, type = "width"))
-  composition <- format(composition_label, width = composition_width, justify = "left")
+  composition <- format(
+    as.character(dyad_compositions$composition), justify = "left"
+  )
 
   dyad_type_label <- ifelse(
     dyad_compositions$dyad_type_source == "set_by_user",
@@ -138,11 +127,6 @@ print_dyad_compositions <- function(dyad_compositions) {
         composition_n_dyads[[i]],
         paste0(dyad_count_label[[i]], "\n"),
         sep = " ")
-
-    if (has_pooled_members[[i]]) {
-      pooled_members <- strsplit(pooled_from[[i]], ",\\s*")[[1]]
-      cat(pillar::style_subtle(paste0("#   ", pooled_members, "\n")), sep = "")
-    }
   }
 
   cat("#\n")

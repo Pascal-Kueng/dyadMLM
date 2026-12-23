@@ -277,6 +277,6 @@ GMC columns remain APIM-specific.
   and exact long-format interaction model.
 - Analysis-composition controls run before DIM/DSM compatibility checks.
   The implemented order is `keep_compositions`, then
-  `set_exchangeable_compositions`, then `pool_compositions`. DIM continues to
+  `set_exchangeable_compositions`. DIM continues to
   require one final exchangeable composition, whereas DSM requires one final
   distinguishable composition matching `dsm_role_order`.

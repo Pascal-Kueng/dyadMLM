@@ -84,9 +84,9 @@ test_that("resolve_composition_references uses the supplied argument name in err
     resolve_composition_references(
       references = "female-female",
       observed_compositions = "female_x_male",
-      arg_name = "pool_compositions"
+      arg_name = "keep_compositions"
     ),
-    "`pool_compositions` contains unknown dyad composition(s): female_x_female",
+    "`keep_compositions` contains unknown dyad composition(s): female_x_female",
     fixed = TRUE
   )
 })

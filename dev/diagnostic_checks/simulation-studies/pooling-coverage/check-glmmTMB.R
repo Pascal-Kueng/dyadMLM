@@ -35,7 +35,7 @@ for (dataset in seq_along(checks)) {
     mutate(personID = row_number())
 
   # 2. Fit the separate model and the pooled model. Both have one intercept per composition.
-  separate_data <- prepare_dyad_data(dyads, dyad = coupleID, member = personID, role = gender,
+  prepared_data <- prepare_dyad_data(dyads, dyad = coupleID, member = personID, role = gender,
     seed = dataset)
   separate_model <- glmmTMB::glmmTMB(
     closeness ~ 0 + .is_female_x_female + .is_male_x_male +
@@ -43,15 +43,14 @@ for (dataset in seq_along(checks)) {
       us(0 + .member_contrast_female_x_female_arbitrary | coupleID) +
       us(0 + .is_male_x_male | coupleID) +
       us(0 + .member_contrast_male_x_male_arbitrary | coupleID),
-    dispformula = ~ 0, family = gaussian(), data = separate_data)
+    dispformula = ~ 0, family = gaussian(), data = prepared_data)
 
-  pooled_data <- prepare_dyad_data(dyads, dyad = coupleID, member = personID, role = gender,
-    pool_compositions = list(same_sex = c("female-female", "male-male")), seed = dataset)
   pooled_model <- glmmTMB::glmmTMB(
     closeness ~ 0 + gender +
-      us(0 + .is_exchangeable | coupleID) +
-      us(0 + .member_contrast_arbitrary | coupleID),
-    dispformula = ~ 0, family = gaussian(), data = pooled_data)
+      us(0 + I(.is_female_x_female + .is_male_x_male) | coupleID) +
+      us(0 + I(.member_contrast_female_x_female_arbitrary +
+        .member_contrast_male_x_male_arbitrary) | coupleID),
+    dispformula = ~ 0, family = gaussian(), data = prepared_data)
 
   # 3. Compare glmmTMB and compare_nested_models() with the closed forms.
   comparison <- compare_nested_models(pooled_model, separate_model)

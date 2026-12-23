@@ -736,34 +736,3 @@ test_that("dyadMLM data print marks dyad types set by user", {
     printed
   )))
 })
-
-test_that("dyadMLM data print describes pooled compositions", {
-  data <- tibble::tibble(
-    dyad_id = c(1, 1, 2, 2, 3, 3),
-    person_id = c("A", "B", "C", "D", "E", "F"),
-    role = c("female", "male", "female", "female", "male", "male")
-  )
-
-  result <- prepare_dyad_data(
-    data,
-    dyad = dyad_id,
-    member = person_id,
-    role = role,
-    set_exchangeable_compositions = "female-male",
-    pool_compositions = list(ss = c("female-female", "male-male")),
-    seed = 123
-  )
-
-  printed <- capture_wide_print(result)
-
-  expect_true(any(grepl(
-    "ss \\(pooled\\)\\s+exchangeable\\s+2 dyads",
-    printed
-  )))
-  expect_true(any(grepl("#   female_x_female", printed, fixed = TRUE)))
-  expect_true(any(grepl("#   male_x_male", printed, fixed = TRUE)))
-
-  composition_lines <- printed[grepl("female_x_male|ss \\(pooled\\)", printed)]
-  exchangeable_start <- regexpr("exchangeable", composition_lines)
-  expect_equal(exchangeable_start[[1]], exchangeable_start[[2]])
-})

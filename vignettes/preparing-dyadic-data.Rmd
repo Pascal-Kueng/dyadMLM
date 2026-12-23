@@ -104,10 +104,9 @@ prepared data afterwards leaves them centered on the wrong rows.
 2. It recognizes each dyad's composition from `role`, for example female-male
    or female-female. Without `role`, all dyads are treated as one exchangeable
    composition. `keep_compositions` can be used to select which of these
-   compositions to keep in the prepared data. `set_exchangeable_compositions`
-   and `pool_compositions` can be used to recode them, for instance to treat a
-   distinguishable composition as exchangeable, or to combine female-female
-   and male-male into a single same-gender composition (see
+   compositions to keep in the prepared data, and
+   `set_exchangeable_compositions` to treat a distinguishable composition as
+   exchangeable (see
    [Working with multiple dyad compositions](#working-with-multiple-dyad-compositions)).
 3. It adds the composition columns `.composition` and `.composition_role`,
    the `.is_*` indicators for role-specific or composition-specific effects,
@@ -379,9 +378,8 @@ how to fit them in one model and pool them step by step.
 Sometimes a mixed dataset contains dyad compositions that should not be part of
 a given analysis. Use `keep_compositions` to keep only dyads whose *observed*
 composition matches the requested labels. The filtering happens before
-exchangeability constraints and pooling, so `set_exchangeable_compositions`
-and `pool_compositions` (described later) can only refer to retained dyad
-compositions.
+exchangeability constraints, so `set_exchangeable_compositions` (described
+later) can only refer to retained dyad compositions.
 
 ```{r prepare-mixed-cross-sectional-included}
 mixed_cross_data_included <- dyadMLM::prepare_dyad_data(
@@ -410,45 +408,39 @@ APIMs (see
 [testing distinguishability in the APIM vignette](apim.html#testing-distinguishability)).
 
 `set_exchangeable_compositions` reclassifies a distinguishable composition as
-exchangeable in the data itself. This is only needed to pool it with
-`pool_compositions`, or to prepare DIM columns for it while `role` is supplied.
+exchangeable in the data itself. This is only needed to prepare DIM columns for
+it while `role` is supplied.
 
 ### Pooling dyad compositions
 
-Pooled compositions share some or all parameters. Usually, it is best to pool
-in the model formula, by adding up the compositions' indicators and member
-contrasts with `I()`. One prepared dataset can then fit both the pooled and the
-unpooled model, and `dyadMLM::compare_nested_models()` can test the pooling.
-The fixed effects and the covariance can also be pooled separately. The
+Pooled compositions share some or all parameters. In an APIM, pool in the model
+formula, by adding up the compositions' indicators and member contrasts with
+`I()`. One prepared dataset can then fit both the pooled and the unpooled
+model, and `dyadMLM::compare_nested_models()` can test the pooling. The fixed
+effects and the covariance can also be pooled separately. The
 [vignette on multiple dyad compositions](multiple-compositions.html#pool-parameters-across-compositions)
 shows this step by step.
 
-When the pooling is decided in advance, for example on theoretical
-considerations, `pool_compositions` provides an alternative (though the `I()`
-syntax is still recommended). It pools exchangeable compositions in the data
-instead. A model fitted to the pooled data is the same model as the `I()`
-version. `pool_compositions` is also needed to prepare DIM columns for several
-compositions while `role` is supplied, because DIM requires one exchangeable
-composition. Here, `male-male` and `female-female` dyads become one
-`same-gender` composition:
+DIM columns need one exchangeable composition. To prepare them for several
+compositions together, keep only the dyads that you want to pool and leave out
+`role`. All dyads then count as one exchangeable composition. Here, we pool the
+`female-female` and `male-male` dyads. We take the original columns of the data
+prepared with `keep_compositions` above, which contain only these dyads:
 
 ```{r prepare-mixed-cross-sectional_pooled}
-mixed_cross_data_pooled <- dyadMLM::prepare_dyad_data(
-  dyads_cross,
+same_gender_data <- as.data.frame(mixed_cross_data_included)[names(dyads_cross)]
+
+same_gender_dim_data <- dyadMLM::prepare_dyad_data(
+  same_gender_data,
   dyad = coupleID,
   member = personID,
-  role = gender,
-  pool_compositions = list(
-    "same-gender" = c("male-male", "female-female")
-  ),
+  predictors = provided_support,
+  model_types = "dim",
   seed = 123
 )
 
-grep("^\\.(is|member_contrast)_", names(mixed_cross_data_pooled), value = TRUE)
+print(same_gender_dim_data, n = 4)
 ```
-
-Only exchangeable compositions can be pooled. To pool `female-male` with other
-compositions, first reclassify it with `set_exchangeable_compositions`.
 
 ## Next steps
 

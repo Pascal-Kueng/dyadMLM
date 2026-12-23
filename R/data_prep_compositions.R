@@ -7,12 +7,9 @@
 #' @param seed Optional seed for random `.member_contrast_*` sign assignment.
 #'   If `NULL`, the current R session's RNG state is used.
 #' @param keep_compositions Optional observed dyad compositions to keep
-#'   before exchangeability overrides and pooling.
+#'   before exchangeability overrides.
 #' @param set_exchangeable_compositions Optional dyad compositions to treat as
 #'   exchangeable for analysis.
-#' @param pool_compositions Optional named list that pools exchangeable dyad
-#'   compositions into user-named final composition labels. Each pool must
-#'   resolve to at least two distinct observed compositions.
 #' @param short_colnames Whether to use shorter composition-dependent generated
 #'   column names when the final data contain one composition.
 #' @param include_arbitrary_member_contrast Whether to also generate arbitrary
@@ -28,7 +25,6 @@
 #' @keywords internal
 infer_dyad_compositions <- function(data, seed = NULL, keep_compositions = NULL,
                                     set_exchangeable_compositions = NULL,
-                                    pool_compositions = NULL,
                                     short_colnames = TRUE,
                                     include_arbitrary_member_contrast = FALSE) {
   if (!inherits(data, "dyadMLM_data")) {
@@ -86,14 +82,6 @@ infer_dyad_compositions <- function(data, seed = NULL, keep_compositions = NULL,
         call. = FALSE
       )
     }
-    if (length(pool_compositions) > 0) {
-      stop(
-        "`pool_compositions` requires `role` to be supplied. ",
-        "Without `role`, all dyads are already treated as one exchangeable composition.",
-        " Either remove `pool_compositions` or supply `role`.",
-        call. = FALSE
-      )
-    }
 
     data[[dyad_composition_col]] <- dyad_assumed_exchangeable_label
     data[[dyad_composition_role_col]] <- dyad_assumed_exchangeable_label
@@ -109,7 +97,6 @@ infer_dyad_compositions <- function(data, seed = NULL, keep_compositions = NULL,
       composition = dyad_assumed_exchangeable_label,
       dyad_type = "exchangeable",
       dyad_type_source = "assumed_no_role",
-      pooled_from = NA_character_,
       n_dyads = meta_data$n_dyads
     )
 
@@ -138,9 +125,7 @@ infer_dyad_compositions <- function(data, seed = NULL, keep_compositions = NULL,
     ) |>
     dplyr::group_by(.data[[group_name]]) |>
     dplyr::summarise(
-      .dy_raw_composition = {
-        canonical_composition(.data[[role_name]])
-      },
+      "{dyad_composition_col}" := canonical_composition(.data[[role_name]]),
       .dy_dyad_type = {
         has_one_role <- dplyr::n_distinct(.data[[role_name]]) == 1
 
@@ -152,19 +137,14 @@ infer_dyad_compositions <- function(data, seed = NULL, keep_compositions = NULL,
       },
       .dy_dyad_type_source = "inferred",
       .groups = "drop"
-    ) |>
-    dplyr::mutate(
-      "{dyad_composition_col}" := .data[[dyad_raw_composition_col]],
-      .dy_pool_member = NA_character_
     )
 
-  # Apply composition filtering before exchangeability overrides and pooling.
+  # Apply composition filtering before exchangeability overrides.
   include_result <- apply_keep_compositions(
     data = data,
     dyad_roles = dyad_roles,
     keep_compositions = keep_compositions,
     set_exchangeable_compositions = set_exchangeable_compositions,
-    pool_compositions = pool_compositions,
     group_name = group_name
   )
   data <- include_result$data
@@ -176,12 +156,6 @@ infer_dyad_compositions <- function(data, seed = NULL, keep_compositions = NULL,
     set_exchangeable_compositions = set_exchangeable_compositions
   )
 
-  # Apply any user-requested composition pooling
-  dyad_roles <- apply_pool_compositions(
-    dyad_roles = dyad_roles,
-    pool_compositions = pool_compositions
-  )
-
   # Summarize dyad compositions and attach to attributes.
   # From dataset to 1 row per composition summary
   attr(data, "dyadMLM")$dyad_compositions <- dyad_roles |>
@@ -190,20 +164,7 @@ infer_dyad_compositions <- function(data, seed = NULL, keep_compositions = NULL,
     ) |>
     dplyr::summarise( # for each composition
       dyad_type = dplyr::first(.data[[dyad_type_col]]), # always identical per composition, so use first.
-      dyad_type_source = ifelse(
-        # Check whether all are either inferred or set by user, otherwise use mixed
-        dplyr::n_distinct(.data[[dyad_type_source_col]]) == 1L,
-        dplyr::first(.data[[dyad_type_source_col]]),
-        "mixed"
-      ),
-      pooled_from = {
-        pool_members <- stats::na.omit(.data[[dyad_pool_member_col]])
-        if (length(pool_members) == 0) {
-          NA_character_ # if not pooled.
-        } else {
-          paste(sort(unique(pool_members)), collapse = ", ")
-        }
-      },
+      dyad_type_source = dplyr::first(.data[[dyad_type_source_col]]),
       n_dyads = dplyr::n(),
       .groups = "drop"
     )
@@ -254,25 +215,7 @@ infer_dyad_compositions <- function(data, seed = NULL, keep_compositions = NULL,
     as.character(data[[dyad_composition_col]])
   )
 
-  # A pool named like a role label of a distinguishable composition would share
-  # that role's indicator column.
-  conflicting_pool_names <- intersect(
-    trimws(names(pool_compositions)),
-    data[[dyad_composition_role_col]][
-      data[[dyad_type_col]] == "distinguishable"
-    ]
-  )
-  if (length(conflicting_pool_names) > 0L) {
-    stop(
-      "`pool_compositions` names must not match generated role labels in other compositions. ",
-      "Conflicting name(s): ",
-      paste(sort(conflicting_pool_names), collapse = ", "),
-      ". Choose a different pool name.",
-      call. = FALSE
-    )
-  }
-
-  # Add a temporary pooled contrast, then expand it into one contrast column
+  # Add one temporary contrast, then expand it into one contrast column
   # per selected composition in finalize_composition_columns().
   needs_member_contrast <-
     data[[dyad_type_col]] == "exchangeable" |
@@ -285,10 +228,8 @@ infer_dyad_compositions <- function(data, seed = NULL, keep_compositions = NULL,
   )
 
   # Remove columns that are no longer needed after constructing contrasts.
-  data[[dyad_raw_composition_col]] <- NULL
   data[[dyad_type_col]] <- NULL
   data[[dyad_type_source_col]] <- NULL
-  data[[dyad_pool_member_col]] <- NULL
 
   # Finalize factors and construct the generated composition columns.
   data <- finalize_composition_columns(
@@ -303,7 +244,7 @@ infer_dyad_compositions <- function(data, seed = NULL, keep_compositions = NULL,
 
 apply_keep_compositions <- function(data, dyad_roles, keep_compositions,
                                        set_exchangeable_compositions,
-                                       pool_compositions, group_name) {
+                                       group_name) {
   if (is.null(keep_compositions)) {
     return(list(data = data, dyad_roles = dyad_roles))
   }
@@ -322,7 +263,7 @@ apply_keep_compositions <- function(data, dyad_roles, keep_compositions,
     arg_name = "keep_compositions"
   )
 
-  # Resolve later composition references so we can catch references removed by
+  # Resolve the exchangeability overrides so we can catch references removed by
   # the filter and provide a clearer error.
   set_exchangeable_compositions_resolved <- resolve_composition_references(
     references = set_exchangeable_compositions,
@@ -330,25 +271,17 @@ apply_keep_compositions <- function(data, dyad_roles, keep_compositions,
     arg_name = "set_exchangeable_compositions"
   )
 
-  pool_composition_references <- NULL
-  if (is.list(pool_compositions)) {
-    pool_composition_references <- unlist(pool_compositions, use.names = FALSE)
-  }
-  pool_compositions_resolved <- resolve_composition_references(
-    references = pool_composition_references,
-    observed_compositions = dyad_roles[[dyad_composition_col]],
-    arg_name = "pool_compositions"
+  references_removed_by_filter <- setdiff(
+    set_exchangeable_compositions_resolved,
+    keep_compositions_resolved
   )
-
-  # Check if later arguments refer to compositions removed by the filter.
-  referenced_later <- c(set_exchangeable_compositions_resolved, pool_compositions_resolved)
-  if (!all(referenced_later %in% keep_compositions_resolved)) {
-    references_removed_by_include <- setdiff(referenced_later, keep_compositions_resolved)
+  if (length(references_removed_by_filter) > 0L) {
     stop(
       "`keep_compositions` filters out composition(s) that are later referenced by ",
-      "`set_exchangeable_compositions` or `pool_compositions`: ",
-      paste(sort(references_removed_by_include), collapse = ", "),
-      ". Add them to `keep_compositions` or remove them from the later argument.",
+      "`set_exchangeable_compositions`: ",
+      paste(sort(references_removed_by_filter), collapse = ", "),
+      ". Add them to `keep_compositions` or remove them from ",
+      "`set_exchangeable_compositions`.",
       call. = FALSE
     )
   }
@@ -436,132 +369,6 @@ apply_exchangeable_composition_overrides <- function(dyad_roles, set_exchangeabl
 
 
 
-apply_pool_compositions <- function(dyad_roles, pool_compositions) {
-  if (is.null(pool_compositions) || length(pool_compositions) == 0) {
-    return(dyad_roles)
-  }
-
-  if (!is.list(pool_compositions) || is.null(names(pool_compositions))) {
-    stop(
-      "`pool_compositions` must be a named list, for example ",
-      "`list(romantic_couples = c(\"female-female\", \"male-male\"))`.",
-      call. = FALSE
-    )
-  }
-
-  pool_names <- trimws(names(pool_compositions))
-  if (any(is.na(pool_names)) || any(pool_names == "")) {
-    stop(
-      "All `pool_compositions` elements must have non-empty names. ",
-      "Use names for the final pooled compositions, for example ",
-      "`list(romantic_couples = c(\"female-female\", \"male-male\"))`.",
-      call. = FALSE
-    )
-  }
-  if (any(duplicated(pool_names))) {
-    stop(
-      "`pool_compositions` names must be unique. Duplicated name(s): ",
-      paste(sort(unique(pool_names[duplicated(pool_names)])), collapse = ", "),
-      ". Rename the duplicated pools.",
-      call. = FALSE
-    )
-  }
-
-  observed_compositions <- dyad_roles[[dyad_composition_col]]
-  already_pooled_compositions <- character()
-
-  for (i in seq_along(pool_compositions)) { # for each requested pool
-    pool_name <- pool_names[[i]]
-    references_to_pool <- pool_compositions[[i]]
-
-    if (!is.character(references_to_pool) || length(references_to_pool) < 2) {
-      stop(
-        "Pool `", pool_name,
-        "` in `pool_compositions` must be a character vector of at least two dyad compositions, ",
-        "for example `c(\"female-female\", \"male-male\")`.",
-        call. = FALSE
-      )
-    }
-
-    resolved_compositions_to_pool <- resolve_composition_references(
-      references = references_to_pool,
-      observed_compositions = observed_compositions,
-      arg_name = "pool_compositions"
-    )
-
-    if (length(resolved_compositions_to_pool) < 2) {
-      stop(
-        "Each `pool_compositions` element must resolve to at least two distinct observed dyad compositions. ",
-        "Pool `", pool_name, "` resolved to: ",
-        paste(resolved_compositions_to_pool, collapse = ", "),
-        ".",
-        call. = FALSE
-      )
-    }
-
-    # While still looping, check whether any composition has already been
-    # assigned to a previous pool. To avoid duplications
-    duplicated_compositions <- intersect(resolved_compositions_to_pool, already_pooled_compositions)
-    if (length(duplicated_compositions) > 0) {
-      stop(
-        "`pool_compositions` cannot assign the same composition to more than one pool. ",
-        "Pool `", pool_name, "` reuses composition(s): ",
-        paste(sort(duplicated_compositions), collapse = ", "),
-        ". Remove each composition from all but one pool.",
-        call. = FALSE
-      )
-    }
-
-    pool_name_collision <- pool_name %in% setdiff(observed_compositions, resolved_compositions_to_pool)
-    if (pool_name_collision) {
-      stop(
-        "`pool_compositions` names must not match observed compositions that are not part of that pool. ",
-        "Conflicting name(s): ",
-        pool_name,
-        ". Choose a different pool name, or include the matching observed composition in that pool.",
-        call. = FALSE
-      )
-    }
-
-    # check if user tries to pool distinguishable dyads
-    non_exchangeable_rows <- dyad_roles |>
-      dplyr::filter(
-        .data[[dyad_composition_col]] %in% resolved_compositions_to_pool,
-        .data[[dyad_type_col]] != "exchangeable"
-      )
-
-    if (nrow(non_exchangeable_rows) > 0) {
-      non_exchangeable_compositions <- non_exchangeable_rows |>
-        dplyr::pull(.data[[dyad_composition_col]]) |>
-        unique()
-
-      stop(
-        "`pool_compositions` can only pool exchangeable compositions. ",
-        "Set distinguishable compositions exchangeable first with `set_exchangeable_compositions`. ",
-        "Non-exchangeable composition(s): ",
-        paste(sort(non_exchangeable_compositions), collapse = ", "),
-        ".",
-        call. = FALSE
-      )
-    }
-
-    # Actual pooling
-    ## subsetting all rows **within the current pooling step**.
-    is_pooled <- dyad_roles[[dyad_composition_col]] %in% resolved_compositions_to_pool
-
-    # Retain each row's source composition before assigning the pool label.
-    dyad_roles[[dyad_pool_member_col]][is_pooled] <- dyad_roles[[dyad_composition_col]][is_pooled]
-
-    # Now replace the current composition with the pool name.
-    dyad_roles[[dyad_composition_col]][is_pooled] <- pool_name
-
-    already_pooled_compositions <- c(already_pooled_compositions, resolved_compositions_to_pool)
-  }
-
-  dyad_roles
-}
-
-
 finalize_composition_columns <- function(
     data,
     short_colnames,
@@ -584,9 +391,8 @@ finalize_composition_columns <- function(
   )
 
   meta_data <- attr(data, "dyadMLM")
-  # Short names omit the composition label. They are unambiguous only when
-  # filtering and pooling leave one final composition; with more than one,
-  # short names would be ambiguous and therefore are not allowed.
+  # Short names omit the composition label. They are unambiguous only with one
+  # final composition, so they are not allowed with more than one.
   has_single_composition <- nrow(meta_data$dyad_compositions) == 1L
   use_short_composition_colnames <-
     short_colnames && has_single_composition

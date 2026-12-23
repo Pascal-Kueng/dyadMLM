@@ -49,8 +49,7 @@
 #'   or more of `"apim"`, `"dim"`, and `"dsm"`. `"apim"` creates
 #'   actor and partner predictors. `"dim"` creates dyad-mean and
 #'   within-dyad member-deviation predictors. DIM requires one final
-#'   exchangeable dyad composition, which may result from pooling
-#'   exchangeable compositions. `"dsm"` creates dyadic-score model
+#'   exchangeable dyad composition. `"dsm"` creates dyadic-score model
 #'   predictor columns. DIM and DSM scores are `NA` unless both partners have a
 #'   value. `"none"` skips model-specific predictor
 #'   construction after validation, composition inference, and optional
@@ -89,34 +88,14 @@
 #'   To set multiple compositions, use a character vector of such strings.
 #'   Unlike `include_arbitrary_member_contrast`, this reclassifies the selected
 #'   compositions as exchangeable and changes their composition-role coding and
-#'   indicators, which is required for composition pooling and DIM
-#'   compatibility.
+#'   indicators, which is required for DIM compatibility.
 #' @param keep_compositions Optional observed dyad compositions to keep
-#'   before exchangeability overrides and pooling. Requires `role`. Composition
+#'   before exchangeability overrides. Requires `role`. Composition
 #'   references use the same format as `set_exchangeable_compositions`. `NULL`
 #'   keeps all observed compositions.
-#' @param pool_compositions `r lifecycle::badge("superseded")` Optionally
-#'   pool exchangeable dyad compositions into a shared final composition label.
-#'   Must be a named list where each name is the final composition label and
-#'   each value is a character vector of composition references, for example
-#'   `list(same_sex_couples = c("female-female", "male-male"))`. Only
-#'   exchangeable compositions can be pooled. Each pool must contain at least
-#'   two distinct observed compositions after composition references are
-#'   resolved.
-#'
-#'   A model fitted to the pooled data is equivalent to one that adds up the
-#'   compositions' columns with `I()` in the formula, such as
-#'   `I(.is_female_x_female + .is_male_x_male)` and the sum of their
-#'   `.member_contrast_*` columns. Pooling with `I()` is recommended because
-#'   both models can then be fitted on the same dataset, and it's easy to use
-#'   [compare_nested_models()] to test the pooling. Another advantage is
-#'   greater flexibility and control: the fixed effects and the covariance can
-#'   also be pooled separately. `pool_compositions` can be a convenient
-#'   alternative when the pooling is decided in advance, for example based on
-#'   theory. It is also needed to prepare DIM columns for several compositions
-#'   while `role` is supplied, because DIM requires one exchangeable
-#'   composition. See the
-#'   [vignette on multiple dyad compositions](https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.html).
+#' @param pool_compositions No longer available and stops with an error. See the
+#'   [section on pooling](https://pascal-kueng.github.io/dyadMLM/articles/preparing-dyadic-data.html#pooling-dyad-compositions)
+#'   for what to use instead.
 #' @param incomplete_dyads How to handle dyads with fewer than two unique
 #'   members across all rows in `data`. `"error"` stops with an error and
 #'   `"drop"` removes the entire dyad. A dyad with more than two unique members
@@ -143,7 +122,7 @@
 #'   distinguishable model and the exchangeability-constrained model that
 #'   [compare_nested_models()] needs for a distinguishability test. Use
 #'   `set_exchangeable_compositions` instead to reclassify
-#'   compositions for pooling or DIM compatibility.
+#'   compositions for DIM compatibility.
 #' @param add_apim_gmc_predictors Whether to add APIM GMC variants for numeric
 #'   predictors. `TRUE` retains the raw columns and adds `.{pred}_gmc` plus its
 #'   actor and partner versions, centered over all retained non-missing values
@@ -188,21 +167,6 @@
 #'
 #' print(prepared)
 #'
-#' pooled <- prepare_dyad_data(
-#'   data,
-#'   dyad = dyad_id,
-#'   member = person_id,
-#'   role = role,
-#'   predictors = x,
-#'   model_types = "apim",
-#'   set_exchangeable_compositions = "female-male",
-#'   pool_compositions = list(
-#'     romantic_couples = c("female-female", "male-male", "female-male")
-#'   )
-#' )
-#'
-#' print(pooled)
-#'
 #' ild_data <- data.frame(
 #'   dyad_id = rep(c(1, 2), each = 4),
 #'   person_id = rep(c(1, 2), times = 4),
@@ -245,6 +209,17 @@ prepare_dyad_data <- function(
     include_arbitrary_member_contrast = TRUE,
     add_apim_gmc_predictors = FALSE
   ) {
+
+  if (!is.null(pool_compositions)) {
+    stop(
+      "`pool_compositions` is no longer available. In an APIM, pool ",
+      "compositions in the model formula: add up their `.is_*` columns, and ",
+      "their `.member_contrast_*` columns, with `I()`. For a DIM, keep only ",
+      "the dyads that you want to pool and leave out `role`. See ",
+      "`vignette(\"preparing-dyadic-data\")` for examples.",
+      call. = FALSE
+    )
+  }
 
   model_types <- normalize_model_types(model_types)
   temporal_decomposition <- rlang::arg_match(temporal_decomposition)
@@ -342,7 +317,6 @@ prepare_dyad_data <- function(
     seed = seed,
     keep_compositions = keep_compositions,
     set_exchangeable_compositions = set_exchangeable_compositions,
-    pool_compositions = pool_compositions,
     short_colnames = short_colnames,
     include_arbitrary_member_contrast = include_arbitrary_member_contrast
   )

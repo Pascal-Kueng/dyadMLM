@@ -4,10 +4,7 @@
 #   setup_validate_dyad_data_debug()
 #   setup_infer_dyad_compositions_debug()
 #   setup_infer_dyad_compositions_debug(
-#     set_exchangeable_compositions = "female-male",
-#     pool_compositions = list(
-#       romantic_couples = c("female-female", "male-male", "female-male")
-#     )
+#     set_exchangeable_compositions = "female-male"
 #   )
 #   setup_center_predictors_debug()
 #   setup_add_actor_partner_columns_debug()
@@ -112,7 +109,7 @@ setup_validate_dyad_data_debug <- function(dataset = c("gaussian", "nbinom")) {
 
 setup_infer_dyad_compositions_debug <- function(
     dataset = c("gaussian", "nbinom"), seed = 123,
-    set_exchangeable_compositions = NULL, pool_compositions = NULL) {
+    set_exchangeable_compositions = NULL) {
   source_data_preparation_internals()
   predictor_name <- debug_predictor_name(dataset)
 
@@ -139,9 +136,7 @@ setup_infer_dyad_compositions_debug <- function(
     ) |>
     dplyr::group_by(.data[[dyad_name]]) |>
     dplyr::summarise(
-      .dy_raw_composition = {
-        canonical_composition(.data[[role_name]])
-      },
+      .composition = canonical_composition(.data[[role_name]]),
       .dy_dyad_type = {
         has_one_role <- dplyr::n_distinct(.data[[role_name]]) == 1
 
@@ -153,10 +148,6 @@ setup_infer_dyad_compositions_debug <- function(
       },
       .dy_dyad_type_source = "inferred",
       .groups = "drop"
-    ) |>
-    dplyr::mutate(
-      .composition = .data$.dy_raw_composition,
-      .dy_pool_member = NA_character_
     )
 
   resolved_set_exchangeable_compositions <- resolve_composition_references(
@@ -170,34 +161,20 @@ setup_infer_dyad_compositions_debug <- function(
     set_exchangeable_compositions = set_exchangeable_compositions
   )
 
-  dyad_roles_after_pooling <- apply_pool_compositions(
-    dyad_roles = dyad_roles_after_exchangeability,
-    pool_compositions = pool_compositions
-  )
-
-  dyad_compositions <- dyad_roles_after_pooling |>
+  dyad_compositions <- dyad_roles_after_exchangeability |>
     dplyr::group_by(
       composition = .data[[dyad_composition_col]]
     ) |>
     dplyr::summarise(
       dyad_type = dplyr::first(.data[[dyad_type_col]]),
-      dyad_type_source = ifelse(
-        dplyr::n_distinct(.data[[dyad_type_source_col]]) == 1L,
-        dplyr::first(.data[[dyad_type_source_col]]),
-        "mixed"
-      ),
-      pooled_from = paste(sort(unique(stats::na.omit(.data[[dyad_pool_member_col]]))), collapse = ", "),
+      dyad_type_source = dplyr::first(.data[[dyad_type_source_col]]),
       n_dyads = dplyr::n(),
       .groups = "drop"
-    ) |>
-    dplyr::mutate(
-      pooled_from = dplyr::na_if(.data$pooled_from, "")
     ) |>
     dplyr::select(
       "composition",
       "dyad_type",
       "dyad_type_source",
-      "pooled_from",
       "n_dyads"
     )
 
@@ -205,7 +182,6 @@ setup_infer_dyad_compositions_debug <- function(
     data = data,
     seed = seed,
     set_exchangeable_compositions = set_exchangeable_compositions,
-    pool_compositions = pool_compositions,
     resolved_set_exchangeable_compositions = resolved_set_exchangeable_compositions,
     meta_data = meta_data,
     dyad_name = dyad_name,
@@ -214,7 +190,6 @@ setup_infer_dyad_compositions_debug <- function(
     has_role = has_role,
     dyad_roles = dyad_roles,
     dyad_roles_after_exchangeability = dyad_roles_after_exchangeability,
-    dyad_roles_after_pooling = dyad_roles_after_pooling,
     dyad_compositions = dyad_compositions
   )
 
@@ -224,7 +199,7 @@ setup_infer_dyad_compositions_debug <- function(
 
 setup_center_predictors_debug <- function(
     dataset = c("gaussian", "nbinom"), seed = 123,
-    set_exchangeable_compositions = NULL, pool_compositions = NULL) {
+    set_exchangeable_compositions = NULL) {
   source_data_preparation_internals()
   predictor_name <- debug_predictor_name(dataset)
 
@@ -239,8 +214,7 @@ setup_center_predictors_debug <- function(
   data <- infer_dyad_compositions(
     data,
     seed = seed,
-    set_exchangeable_compositions = set_exchangeable_compositions,
-    pool_compositions = pool_compositions
+    set_exchangeable_compositions = set_exchangeable_compositions
   )
 
   meta_data <- attr(data, "dyadMLM")
@@ -253,7 +227,6 @@ setup_center_predictors_debug <- function(
   assign_debug_vars(
     data = data,
     set_exchangeable_compositions = set_exchangeable_compositions,
-    pool_compositions = pool_compositions,
     meta_data = meta_data,
     out = out,
     dyad = dyad,
@@ -268,7 +241,7 @@ setup_center_predictors_debug <- function(
 
 setup_add_actor_partner_columns_debug <- function(
     dataset = c("gaussian", "nbinom"), seed = 123,
-    set_exchangeable_compositions = NULL, pool_compositions = NULL) {
+    set_exchangeable_compositions = NULL) {
   source_data_preparation_internals()
   predictor_name <- debug_predictor_name(dataset)
 
@@ -283,8 +256,7 @@ setup_add_actor_partner_columns_debug <- function(
   data <- infer_dyad_compositions(
     data,
     seed = seed,
-    set_exchangeable_compositions = set_exchangeable_compositions,
-    pool_compositions = pool_compositions
+    set_exchangeable_compositions = set_exchangeable_compositions
   )
   data <- center_predictors(data)
 
@@ -300,7 +272,6 @@ setup_add_actor_partner_columns_debug <- function(
   assign_debug_vars(
     data = data,
     set_exchangeable_compositions = set_exchangeable_compositions,
-    pool_compositions = pool_compositions,
     meta_data = meta_data,
     out = out,
     dyad = dyad,
@@ -317,7 +288,7 @@ setup_add_actor_partner_columns_debug <- function(
 
 setup_add_dyad_individual_columns_debug <- function(
     dataset = c("gaussian", "nbinom"), seed = 123,
-    set_exchangeable_compositions = NULL, pool_compositions = NULL) {
+    set_exchangeable_compositions = NULL) {
   source_data_preparation_internals()
   predictor_name <- debug_predictor_name(dataset)
 
@@ -333,8 +304,7 @@ setup_add_dyad_individual_columns_debug <- function(
   data <- infer_dyad_compositions(
     data,
     seed = seed,
-    set_exchangeable_compositions = set_exchangeable_compositions,
-    pool_compositions = pool_compositions
+    set_exchangeable_compositions = set_exchangeable_compositions
   )
   data <- center_predictors(data)
 
@@ -382,7 +352,6 @@ setup_add_dyad_individual_columns_debug <- function(
   assign_debug_vars(
     data = data,
     set_exchangeable_compositions = set_exchangeable_compositions,
-    pool_compositions = pool_compositions,
     meta_data = meta_data,
     out = out,
     dyad = dyad,

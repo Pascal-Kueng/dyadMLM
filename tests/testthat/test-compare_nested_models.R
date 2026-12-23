@@ -39,9 +39,6 @@ test_that("compare_nested_models compares reparameterized nested models", {
     member = personID,
     role = gender,
     set_exchangeable_compositions = "male-female",
-    pool_compositions = list(
-      non_female_x_female = c("male-male", "female-male")
-    ),
     seed = 123
   )
 
@@ -66,11 +63,16 @@ test_that("compare_nested_models compares reparameterized nested models", {
   restricted_model <- glmmTMB::glmmTMB(
     closeness ~ 0 +
       .is_female_x_female +
-      .is_non_female_x_female +
+      I(.is_male_x_male + .is_female_x_male) +
       us(0 + .is_female_x_female | coupleID) +
       us(0 + .member_contrast_female_x_female_arbitrary | coupleID) +
-      us(0 + .is_non_female_x_female | coupleID) +
-      us(0 + .member_contrast_non_female_x_female_arbitrary | coupleID),
+      us(0 + I(.is_male_x_male + .is_female_x_male) | coupleID) +
+      us(
+        0 + I(
+          .member_contrast_male_x_male_arbitrary +
+            .member_contrast_female_x_male_arbitrary
+        ) | coupleID
+      ),
     dispformula = ~0,
     family = gaussian(),
     data = restricted_data

@@ -9,7 +9,6 @@ infer_dyad_compositions(
   seed = NULL,
   keep_compositions = NULL,
   set_exchangeable_compositions = NULL,
-  pool_compositions = NULL,
   short_colnames = TRUE,
   include_arbitrary_member_contrast = FALSE
 )
@@ -21,14 +20,10 @@ infer_dyad_compositions(
 If \code{NULL}, the current R session's RNG state is used.}
 
 \item{keep_compositions}{Optional observed dyad compositions to keep
-before exchangeability overrides and pooling.}
+before exchangeability overrides.}
 
 \item{set_exchangeable_compositions}{Optional dyad compositions to treat as
 exchangeable for analysis.}
-
-\item{pool_compositions}{Optional named list that pools exchangeable dyad
-compositions into user-named final composition labels. Each pool must
-resolve to at least two distinct observed compositions.}
 
 \item{short_colnames}{Whether to use shorter composition-dependent generated
 column names when the final data contain one composition.}

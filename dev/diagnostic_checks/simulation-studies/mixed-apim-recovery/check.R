@@ -151,8 +151,8 @@ check_equivalence <- function(design, pooling, swap_members = FALSE) {
     same_sex <- data$sim_composition != "female_x_male"
     raw$personID[same_sex] <- 4L * raw$coupleID[same_sex] - 1L - raw$personID[same_sex]
     swapped <- prepare_dyad_data(raw, dyad = coupleID, member = personID, role = gender,
-      time = day, predictors = support, model_types = "apim", short_colnames = FALSE, seed = seed,
-      pool_compositions = list("same-sex" = c("female-female", "male-male")))
+      time = day, predictors = support, model_types = "apim", short_colnames = FALSE, seed = seed)
+    swapped <- pool_same_sex(swapped)
     swapped <- swapped[match(seq_len(nrow(raw)), swapped$original_row), ]
     assert_close(swapped$.member_contrast_same_sex_arbitrary,
       -data$.member_contrast_same_sex_arbitrary)

@@ -46,12 +46,7 @@ test_that("prepare_dyad_data returns validated data with dyad composition metada
     dyad_compositions$dyad_type_source,
     c("inferred", "inferred", "inferred")
   )
-  expect_equal(
-    dyad_compositions$pooled_from,
-    c(NA_character_, NA_character_, NA_character_)
-  )
   expect_equal(dyad_compositions$n_dyads, c(1L, 1L, 1L))
-  expect_false(".dy_raw_composition" %in% names(result))
   expect_true(is.factor(result$.composition))
   expect_true(is.factor(result$.composition_role))
   indicator_names <- grep("^\\.is_", names(result), value = TRUE)
@@ -392,7 +387,7 @@ test_that("prepare_dyad_data can set a distinguishable composition exchangeable 
   expect_true(".x_within_dyad_dev" %in% names(result))
 })
 
-test_that("prepare_dyad_data can pool exchangeable compositions for DIM", {
+test_that("leaving out `role` pools all compositions for DIM", {
   data <- data.frame(
     dyad_id = c(1, 1, 2, 2, 3, 3),
     person_id = c("A", "B", "C", "D", "E", "F"),
@@ -404,111 +399,30 @@ test_that("prepare_dyad_data can pool exchangeable compositions for DIM", {
     data,
     dyad = dyad_id,
     member = person_id,
-    role = role,
     predictors = x,
     model_types = "dim",
-    temporal_decomposition = "none",
-    set_exchangeable_compositions = "female-male",
-    pool_compositions = list(romantic_couples = c("female-female", "male-male", "female-male")),
     seed = 123
   )
 
   dyad_compositions <- attr(result, "dyadMLM")$dyad_compositions
-
   expect_equal(nrow(dyad_compositions), 1L)
-  expect_equal(dyad_compositions$composition, "romantic_couples")
   expect_equal(dyad_compositions$dyad_type, "exchangeable")
-  expect_equal(dyad_compositions$dyad_type_source, "mixed")
-  expect_equal(
-    dyad_compositions$pooled_from,
-    "female_x_female, female_x_male, male_x_male"
-  )
-  expect_true(paste0(dyad_retained_prefix, "is_exchangeable") %in% names(result))
-  expect_true(
-    paste0(dyad_retained_prefix, "member_contrast_arbitrary") %in% names(result)
-  )
-  expect_false(".member_contrast_romantic_couples_arbitrary" %in% names(result))
-  expect_true(".x_dyad_mean_gmc" %in% names(result))
-  expect_true(".x_within_dyad_dev" %in% names(result))
+  expect_equal(result$.x_dyad_mean_gmc, c(-2, -2, 0, 0, 2, 2))
+  expect_equal(result$.x_within_dyad_dev, rep(c(-0.5, 0.5), 3))
 })
 
-test_that("prepare_dyad_data rejects pool names matching unpooled role labels", {
-  data <- data.frame(
-    dyad = rep(1:3, each = 2),
-    member = rep(1:2, 3),
-    role = c("A", "B", "C", "C", "D", "D"),
-    x = 1:6
+test_that("`pool_compositions` stops and says what to use instead", {
+  expect_error(
+    prepare_dyad_data(
+      dyads_cross,
+      dyad = coupleID,
+      member = personID,
+      role = gender,
+      pool_compositions = list(same_gender = c("female-female", "male-male"))
+    ),
+    "`pool_compositions` is no longer available. In an APIM, pool",
+    fixed = TRUE
   )
-
-  for (pool_name in c("A_x_B_A", "A_x_B_B", " A_x_B_A ")) {
-    expect_error(
-      prepare_dyad_data(
-        data, dyad, member,
-        role = role,
-        predictors = x,
-        pool_compositions = stats::setNames(
-          list(c("C-C", "D-D")), pool_name
-        ),
-        seed = 1
-      ),
-      paste0(
-        "Conflicting name(s): ", trimws(pool_name),
-        ". Choose a different pool name."
-      ),
-      fixed = TRUE
-    )
-  }
-})
-
-test_that("prepare_dyad_data keeps pooled and unpooled role indicators separate", {
-  data <- data.frame(
-    dyad = rep(1:3, each = 2),
-    member = rep(1:2, 3),
-    role = c("A", "B", "C", "C", "D", "D"),
-    x = 1:6
-  )
-
-  result <- prepare_dyad_data(
-    data, dyad, member,
-    role = role,
-    predictors = x,
-    pool_compositions = list(pooled = c("C-C", "D-D")),
-    seed = 1
-  )
-
-  expect_equal(result$.is_A_x_B_A, c(1, 0, 0, 0, 0, 0))
-  expect_equal(result$.is_A_x_B_B, c(0, 1, 0, 0, 0, 0))
-  expect_equal(result$.is_pooled, c(0, 0, 1, 1, 1, 1))
-})
-
-test_that("prepare_dyad_data validates pool names against final role labels", {
-  data <- data.frame(
-    dyad = rep(1:3, each = 2),
-    member = rep(1:2, 3),
-    role = c("A", "B", "C", "C", "D", "D"),
-    x = 1:6
-  )
-
-  filtered <- prepare_dyad_data(
-    data, dyad, member,
-    role = role,
-    predictors = x,
-    keep_compositions = c("C-C", "D-D"),
-    pool_compositions = list(A_x_B_A = c("C-C", "D-D")),
-    seed = 1
-  )
-  expect_equal(filtered$.is_exchangeable, rep(1, 4))
-
-  exchangeable <- prepare_dyad_data(
-    data, dyad, member,
-    role = role,
-    predictors = x,
-    set_exchangeable_compositions = "A-B",
-    pool_compositions = list(A_x_B_A = c("C-C", "D-D")),
-    seed = 1
-  )
-  expect_equal(exchangeable$.is_A_x_B, c(1, 1, 0, 0, 0, 0))
-  expect_equal(exchangeable$.is_A_x_B_A, c(0, 0, 1, 1, 1, 1))
 })
 
 test_that("prepare_dyad_data treats data without role as assumed exchangeable dyads", {
@@ -519,7 +433,6 @@ test_that("prepare_dyad_data treats data without role as assumed exchangeable dy
 
   result <- prepare_dyad_data(data, dyad = dyad_id, member = person_id, seed = 123)
 
-  expect_false(".dy_raw_composition" %in% names(result))
   expect_true(is.factor(result$.composition))
   expect_true(is.factor(result$.composition_role))
   expect_true(paste0(dyad_retained_prefix, "is_exchangeable") %in% names(result))
@@ -540,7 +453,6 @@ test_that("prepare_dyad_data treats data without role as assumed exchangeable dy
       composition = "assumed_exchangeable",
       dyad_type = "exchangeable",
       dyad_type_source = "assumed_no_role",
-      pooled_from = NA_character_,
       n_dyads = 2L
     )
   )
@@ -593,25 +505,6 @@ test_that("prepare_dyad_data errors when setting compositions exchangeable witho
       seed = 123
     ),
     "`set_exchangeable_compositions` requires `role` to be supplied.",
-    fixed = TRUE
-  )
-})
-
-test_that("prepare_dyad_data errors when pooling compositions without role", {
-  data <- data.frame(
-    dyad_id = c(1, 1, 2, 2),
-    person_id = c("A", "B", "C", "D")
-  )
-
-  expect_error(
-    prepare_dyad_data(
-      data,
-      dyad = dyad_id,
-      member = person_id,
-      pool_compositions = list(couples = "female-male"),
-      seed = 123
-    ),
-    "`pool_compositions` requires `role` to be supplied.",
     fixed = TRUE
   )
 })
@@ -763,54 +656,7 @@ test_that("prepare_dyad_data filters before DIM compatibility checks", {
   expect_equal(meta$dim_predictors$predictor, "x")
 })
 
-test_that("prepare_dyad_data can filter, constrain, and pool in one call", {
-  data <- data.frame(
-    dyad_id = c(1, 1, 2, 2, 3, 3, 4, 4),
-    person_id = c("A", "B", "C", "D", "E", "F", "G", "H"),
-    role = c("female", "female", "male", "male", "female", "male", "nonbinary", "nonbinary"),
-    x = c(1, 2, 3, 4, 5, 6, 7, 8)
-  )
-
-  result <- prepare_dyad_data(
-    data,
-    dyad = dyad_id,
-    member = person_id,
-    role = role,
-    predictors = x,
-    model_types = "dim",
-    temporal_decomposition = "none",
-    keep_compositions = c("female-female", "male-male", "female-male"),
-    set_exchangeable_compositions = "female-male",
-    pool_compositions = list(
-      romantic_couples = c("female-female", "male-male", "female-male")
-    ),
-    seed = 123
-  )
-
-  dyad_compositions <- attr(result, "dyadMLM")$dyad_compositions
-
-  expect_equal(unique(result$dyad_id), c(1, 2, 3))
-  expect_equal(nrow(result), 6L)
-  expect_equal(attr(result, "dyadMLM")$n_dyads, 3L)
-  expect_equal(nrow(dyad_compositions), 1L)
-  expect_equal(dyad_compositions$composition, "romantic_couples")
-  expect_equal(dyad_compositions$dyad_type, "exchangeable")
-  expect_equal(dyad_compositions$dyad_type_source, "mixed")
-  expect_equal(dyad_compositions$pooled_from, "female_x_female, female_x_male, male_x_male")
-  expect_equal(dyad_compositions$n_dyads, 3L)
-  expect_equal(levels(result$.composition), "romantic_couples")
-  expect_false(any(grepl("nonbinary", names(result), fixed = TRUE)))
-  expect_true(paste0(dyad_retained_prefix, "is_exchangeable") %in% names(result))
-  expect_true(
-    paste0(dyad_retained_prefix, "member_contrast_arbitrary") %in% names(result)
-  )
-  expect_false(".member_contrast_romantic_couples_arbitrary" %in% names(result))
-  expect_true(".x_dyad_mean_gmc" %in% names(result))
-  expect_true(".x_within_dyad_dev" %in% names(result))
-  expect_equal(attr(result, "dyadMLM")$dim_predictors$predictor, "x")
-})
-
-test_that("prepare_dyad_data applies keep_compositions before constraining and pooling", {
+test_that("prepare_dyad_data applies keep_compositions before constraining", {
   data <- data.frame(
     dyad_id = c(1, 1, 2, 2, 3, 3),
     person_id = c("A", "B", "C", "D", "E", "F"),
@@ -827,21 +673,7 @@ test_that("prepare_dyad_data applies keep_compositions before constraining and p
       set_exchangeable_compositions = "female-male",
       seed = 123
     ),
-    "`keep_compositions` filters out composition(s) that are later referenced by `set_exchangeable_compositions` or `pool_compositions`: female_x_male. Add them to `keep_compositions` or remove them from the later argument.",
-    fixed = TRUE
-  )
-
-  expect_error(
-    prepare_dyad_data(
-      data,
-      dyad = dyad_id,
-      member = person_id,
-      role = role,
-      keep_compositions = c("female-female", "male-male"),
-      pool_compositions = list(couples = c("female-female", "female-male")),
-      seed = 123
-    ),
-    "`keep_compositions` filters out composition(s) that are later referenced by `set_exchangeable_compositions` or `pool_compositions`: female_x_male. Add them to `keep_compositions` or remove them from the later argument.",
+    "`keep_compositions` filters out composition(s) that are later referenced by `set_exchangeable_compositions`: female_x_male. Add them to `keep_compositions` or remove them from `set_exchangeable_compositions`.",
     fixed = TRUE
   )
 })
