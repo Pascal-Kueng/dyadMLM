@@ -89,7 +89,10 @@ test_that("omitted terms and blocks give the fitted covariance and a warning", {
       result <- suppressMessages(
         recover_exchangeable_covariance(model, dyad = coupleID)
       ),
-      "If this is on purpose, you can ignore this warning.",
+      paste0(
+        "so their correlation is ", if (length(case[[3L]]) > 0L) 1 else -1,
+        ".\n\nIf this constraint was set on purpose, you can ignore this warning."
+      ),
       fixed = TRUE
     )
     pair <- result$covariance_1
@@ -115,7 +118,12 @@ test_that("a missing shared block gives a warning, whatever else is there", {
   for (i in seq_along(models)) {
     expect_warning(
       result <- recover_exchangeable_covariance(models[[i]], dyad = coupleID),
-      paste0("cannot be positively correlated for `", missing_terms[[i]], "`"),
+      paste0(
+        "a random effect for `", missing_terms[[i]],
+        "` that differs between the partners of a dyad, but it has no matching ",
+        "random effect that both partners share. This means that the partners ",
+        "can't be similar in this random effect"
+      ),
       fixed = TRUE
     )
     expect_identical(result$covariance_1$difference_only_terms, missing_terms[[i]])
@@ -859,7 +867,7 @@ test_that("models without a member covariance for exchangeable dyads stop", {
   data <- block_sum_data()
   expect_error(
     recover_exchangeable_covariance(list()),
-    "Name the column that identifies the dyads",
+    "`dyad` is missing",
     fixed = TRUE
   )
 
@@ -1094,7 +1102,7 @@ test_that("different predictors with the same values stay different terms", {
   expect_message(
     expect_warning(
       result <- recover_exchangeable_covariance(model, dyad = coupleID),
-      "always have the same random effect for `holiday` (",
+      "a random effect for `holiday` that both partners of a dyad share",
       fixed = TRUE
     ),
     "The result does not include `ar1(0 + day_f | personID)`",
@@ -1440,7 +1448,7 @@ test_that("a brms residual with ar(), se() or mi(error) is not added", {
         "does not include the residual variance of the model",
         fixed = TRUE
       ),
-      "always have the same random effect",
+      "always get the same value for this random effect",
       fixed = TRUE
     )
     expect_equal(result$covariance_1$varcov[[1L, 1L]], 1)
@@ -1543,7 +1551,7 @@ test_that("a person ID that repeats in every dyad is left out", {
       result <- recover_exchangeable_covariance(
         model, dyad = coupleID, data = data
       ),
-      "always have the same random effect for `(Intercept)`",
+      "a random effect for `(Intercept)` that both partners of a dyad share",
       fixed = TRUE
     ),
     "The result does not include `us(1 | member)`.",
@@ -1662,7 +1670,8 @@ test_that("results that the data can't determine give a warning", {
   )
   expect_length(warnings, 1L)
   expect_match(
-    warnings, "Do not interpret `covariance_1` and `covariance_2`.", fixed = TRUE
+    warnings, "`covariance_1` and `covariance_2`: The data can't determine all of",
+    fixed = TRUE
   )
   expect_match(
     warnings, "`us(0 + time | coupleID)`, `us(1 | coupleID)`.", fixed = TRUE

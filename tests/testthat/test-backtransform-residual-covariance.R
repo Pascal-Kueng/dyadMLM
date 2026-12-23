@@ -413,12 +413,12 @@ test_that("the rules for a singular fit flag the right terms", {
   # 2. Partner correlation of +1 or -1
   expect_warning(
     warn(0.5, 0.5, partner_correlation = 1),
-    "The partner correlation is almost +1, because the two members hardly differ in it",
+    "The partner correlation is almost +1. This means that the two members hardly differ in it",
     fixed = TRUE
   )
   expect_warning(
     warn(0.5, 0.5, partner_correlation = -0.9999),
-    "The partner correlation is almost -1, because the shared random effect is almost zero",
+    "The partner correlation is almost -1. This means that the shared random effect is almost zero",
     fixed = TRUE
   )
   # A term left out of the difference block is at +1 by design.
