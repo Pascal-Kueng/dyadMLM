@@ -452,7 +452,10 @@ compositions, first reclassify it with `set_exchangeable_compositions`.
 
 ## Next steps
 
-Continue with the
+`suggest_dyad_model()` writes the code of a starting APIM for the prepared data,
+for example `suggest_dyad_model(ild_apim_data, outcome = closeness)`.
+
+For the models themselves, continue with the
 [Actor-Partner Interdependence Model (APIM) vignette](apim.html).
 
 ## Citation

@@ -18,6 +18,7 @@ test_that("the public API and metadata use only the cleaned names", {
     getNamespaceExports("dyadMLM"),
     c(
       "prepare_dyad_data",
+      "suggest_dyad_model",
       "compare_nested_models",
       "recover_exchangeable_covariance",
       "simulate_dyad_responses",
