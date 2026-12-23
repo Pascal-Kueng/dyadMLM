@@ -1,5 +1,5 @@
 ---
-title: "Getting Started"
+title: "Preparing Dyadic Data"
 author: "Pascal Küng"
 description: >
   Overview of data preparation: the data format, what prepare_dyad_data()
@@ -8,7 +8,7 @@ description: >
 bibliography: references.bib
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Getting Started}
+  %\VignetteIndexEntry{Preparing Dyadic Data}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---

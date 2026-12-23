@@ -51,8 +51,8 @@ dyads. The intensive longitudinal examples cover concurrent associations,
 member-specific residual persistence, and a brief lagged-outcome extension.
 
 For data preparation options, see the
-[Getting Started vignette](getting-started.html). For an overview of the
-available model-specific vignettes, including the
+[vignette on preparing dyadic data](preparing-dyadic-data.html). For an
+overview of the available model-specific vignettes, including the
 [Dyad-Individual Model](dim.html) and
 [Dyadic Score Model](dsm.html), see the
 [online package overview](https://pascal-kueng.github.io/dyadMLM/). To fit

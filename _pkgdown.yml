@@ -1,5 +1,9 @@
 url: https://pascal-kueng.github.io/dyadMLM/
 
+# Keep links to the old name of the data preparation vignette working.
+redirects:
+- [articles/getting-started.html, articles/preparing-dyadic-data.html]
+
 # Match the six-panel reference figures to the 10-by-6.5-inch vignette figures.
 figures:
   fig.width: 10
@@ -32,8 +36,8 @@ navbar:
     articles:
       text: Vignettes
       menu:
-      - text: Getting Started
-        href: articles/getting-started.html
+      - text: Preparing Dyadic Data
+        href: articles/preparing-dyadic-data.html
       - text: Actor-Partner Interdependence Model
         href: articles/apim.html
       - text: Multiple Dyad Compositions
@@ -51,10 +55,10 @@ navbar:
       aria-label: GitHub
 
 articles:
-- title: Start here
-  desc: Data format and an overview of data preparation.
+- title: Data preparation
+  desc: Data format and an overview of the preparation options.
   contents:
-  - getting-started
+  - preparing-dyadic-data
 - title: Models
   desc: Fitting and interpreting the APIM, DIM and DSM, and several dyad compositions in one APIM.
   contents:
