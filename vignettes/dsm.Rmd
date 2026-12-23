@@ -693,8 +693,8 @@ print(ild_dsm_data, n = 4)
 
 The specification below estimates same-day associations between support and
 closeness and allows separate linear trends for the outcome level and the
-female-minus-male outcome difference. It also includes the role-specific AR(1)
-components specified and interpreted in the APIM vignette.
+female-minus-male outcome difference. It also includes the shared and
+difference AR(1) processes from the APIM vignette.
 
 ```{r fit-ild-dsm, eval = has_glmmTMB}
 
@@ -735,9 +735,9 @@ dsm_ILD <- glmmTMB::glmmTMB(
     # Same-day outcome-level and outcome-difference covariance
     us(1 + .dsm_role_contrast | coupleID:diaryday) +
 
-    # Role-specific residual persistence
-    ar1(0 + .is_female:factor(diaryday) | coupleID) +
-    ar1(0 + .is_male:factor(diaryday) | coupleID),
+    # Residual persistence and carryover: shared and difference process
+    ar1(0 + factor(diaryday) | coupleID) +
+    ar1(0 + .dsm_role_contrast:factor(diaryday) | coupleID),
   dispformula = ~ 0,
   family = gaussian(),
   data = ild_dsm_data,
@@ -751,8 +751,8 @@ glmmTMB::VarCorr(dsm_ILD)
 
 ```
 
-This AR-adjusted, fixed-slope DSM omits the actor random slopes and the carryover
-between partners that are present in the simulation. See the
+This AR-adjusted, fixed-slope DSM omits the actor random slopes that are present
+in the simulation. See the
 [distinguishable APIM AR(1) section](apim.html#distinguishable-residual-ar1) for
 the corresponding specification and interpretation. For unequally spaced
 occasions, see [`ou()`](apim.html#unequal-spacing-ou).

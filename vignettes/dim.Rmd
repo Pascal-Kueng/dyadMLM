@@ -570,9 +570,8 @@ summary(dim_ILD)
 ```
 
 This concurrent model includes stable dyad-level and same-day partner
-covariance. To add a persistent within-member component while pooling the AR
-parameters across exchangeable members, we fit the complete model with one
-member-series term:
+covariance. To also describe persistence across days and carryover between
+partners, we add a shared and a difference AR(1) process:
 
 ```{r fit-ild-dim-ar1, eval = has_glmmTMB}
 dim_ILD_ar_model <- glmmTMB::glmmTMB(
@@ -597,8 +596,9 @@ dim_ILD_ar_model <- glmmTMB::glmmTMB(
     us(1 | coupleID:diaryday) +
     us(0 + .member_contrast_arbitrary | coupleID:diaryday) +
 
-    # Pooled residual persistence across member series
-    ar1(0 + factor(diaryday) | coupleID:personID),
+    # Residual persistence and carryover: shared and difference process
+    ar1(0 + factor(diaryday) | coupleID) +
+    ar1(0 + .member_contrast_arbitrary:factor(diaryday) | coupleID),
   dispformula = ~ 0,
   family = gaussian(),
   data = ild_exchangeable_data,
@@ -613,10 +613,9 @@ glmmTMB::VarCorr(dim_ILD_ar_model)
 ```
 
 See the [exchangeable APIM AR(1) section](apim.html#exchangeable-residual-ar1)
-for the distinction between the persistent within-member component and same-day
-partner covariance. To keep this example focused, both models omit the actor
-random slopes and the carryover between partners that are also present in the
-simulation. For unequally spaced occasions, see
+for more on these processes and the same-day partner correlation. To keep this
+example focused, both models omit the actor random slopes that are also present
+in the simulation. For unequally spaced occasions, see
 [`ou()`](apim.html#unequal-spacing-ou).
 
 ### Interpretation of concurrent ILD DIM coefficients
