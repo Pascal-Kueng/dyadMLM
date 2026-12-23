@@ -65,7 +65,7 @@ test_that("Several compositions get one model with separate terms", {
   )
   expect_code(
     code,
-    "ou(0 + I(.is_female_x_male_female + .is_female_x_male_male):.elapsed_time"
+    "ou(0 + I(.is_female_x_male_female + .is_female_x_male_male):.dy_elapsed_time"
   )
 })
 
@@ -79,6 +79,8 @@ test_that("ou() divides time by the average gap between occasions", {
   code <- suggest_dyad_model(prompt_data, closeness, "ou")
 
   expect_code(code, "glmmTMB::numFactor(as.numeric(prompt_data$sent_at) / 80000)")
+  grouped_data <- dplyr::group_by(prompt_data, coupleID)
+  expect_no_error(suggest_dyad_model(grouped_data, closeness, "ou"))
 })
 
 test_that("Lagged outcomes are raw, and the outcome is never a predictor", {
@@ -107,8 +109,21 @@ test_that("A predictor that both partners share has no partner effect", {
   code <- suggest_dyad_model(diary_data, closeness)
 
   expect_code(code, ":.weekend_cwp_actor +")
-  expect_code(code, "weekend: within-person effect (both partners have the same raw values")
+  expect_code(code, "weekend: within-person effect (both partners have the same raw value")
   expect_no_match(code, "weekend_[a-z]+_partner")
+})
+
+test_that("Partners who report a predictor on different days keep the partner effect", {
+  diary_data <- dyads_ild |>
+    dplyr::mutate(
+      age = dplyr::if_else(diaryday == (gender == "male"), 30 + personID %% 20, NA)
+    ) |>
+    prepare_dyad_data(
+      dyad = coupleID, member = personID, role = gender, time = diaryday,
+      predictors = age, keep_compositions = "female-male", seed = 1
+    )
+
+  expect_code(suggest_dyad_model(diary_data, closeness), ":.age_cbp_partner +")
 })
 
 test_that("A predictor that never changes within a person has no within-person effect", {
@@ -202,11 +217,11 @@ test_that("Data that would give a wrong model stop with an explanation", {
     fixed = TRUE
   )
 
-  three_days <- diary_data[diary_data$diaryday <= 2, ]
+  is_male_male <- diary_data$.composition == "male_x_male"
+  few_days <- diary_data[!is_male_male | diary_data$diaryday <= 2, ]
   expect_error(
-    suggest_dyad_model(three_days, closeness, "ar1"),
-    "needs at least four occasions",
-    fixed = TRUE
+    suggest_dyad_model(few_days, closeness, "ar1"),
+    "needs at least four occasions .* in each composition. One has 3."
   )
 
   one_partner <- diary_data[!duplicated(diary_data$coupleID), ]

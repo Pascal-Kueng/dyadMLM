@@ -94,11 +94,9 @@ suggest_dyad_model <- function(
       call. = FALSE
     )
   }
-  apim_columns <- c(
-    meta$apim_predictors$actor_column,
-    meta$apim_predictors$partner_column
-  )
-  missing_columns <- setdiff(apim_columns, names(data))
+  generated <- dyad_generated_columns(meta)
+  needed_columns <- generated$column[generated$model_family %in% c("composition", "apim")]
+  missing_columns <- setdiff(needed_columns, names(data))
   if (length(missing_columns) > 0L) {
     stop(
       "`data` no longer has the prepared column(s) ",
@@ -189,7 +187,8 @@ suggest_dyad_model <- function(
     # A predictor that both partners share, such as weekend, has no separate
     # partner effect. The raw values decide, because the centered ones differ if
     # one partner missed an occasion.
-    if (all(raw_actor == raw_partner, na.rm = TRUE)) {
+    is_same_value <- raw_actor == raw_partner
+    if (any(is_same_value, na.rm = TRUE) && all(is_same_value, na.rm = TRUE)) {
       predictors$partner_column[[i]] <- NA
     }
   }
@@ -237,12 +236,17 @@ suggest_dyad_model <- function(
   if (autocorrelation %in% c("ar1", "ou")) {
     # With fewer occasions, stable differences, autocorrelation and residuals
     # can't be told apart.
-    n_occasions <- length(unique(complete_data[[meta$time]]))
-    if (n_occasions < 4L) {
+    n_occasions <- tapply(
+      complete_data[[meta$time]],
+      as.character(complete_data[[dyad_composition_col]]),
+      dplyr::n_distinct
+    )
+    if (min(n_occasions) < 4L) {
       stop(
         "`autocorrelation = \"", autocorrelation, "\"` needs at least four ",
-        "occasions with values of the outcome and all predictors. The data have ",
-        n_occasions, ". Use `autocorrelation = \"none\"`.",
+        "occasions with values of the outcome and all predictors in each ",
+        "composition. One has ", min(n_occasions), ". Use ",
+        "`autocorrelation = \"none\"`.",
         call. = FALSE
       )
     }
@@ -264,23 +268,24 @@ suggest_dyad_model <- function(
     # ou() starts at a rate of 1 per unit of time. If the usual gap is much larger,
     # such as 24 hours, the model doesn't converge.
     person_gaps <- complete_data |>
+      dplyr::ungroup() |>
       dplyr::reframe(
         gap = diff(sort(as.numeric(.data[[meta$time]]))),
         .by = dplyr::all_of(c(meta$dyad, meta$member))
       )
     average_gap <- signif(mean(person_gaps$gap), 2L)
-    occasion <- ".elapsed_time"
+    occasion <- ".dy_elapsed_time"
     code_before_models <- c(
       code_before_models,
       write_comment(
-        "ou() needs the time in this form.", time, "must measure elapsed time, for",
+        "ou() needs the time in this form.", paste0("`", meta$time, "`"), "must measure elapsed time, for",
         "example in hours, not count occasions. Dividing it by the average gap",
         "between occasions helps the model converge. Hundreds of different times",
         "need a lot of memory. If you have that many, round them before you prepare",
-        "the data, for example to the hour, but keep the occasions of a person apart."
+        "the data, for example to the hour, but keep the occasions of a dyad apart."
       ),
       paste0(
-        data_name, "$.elapsed_time <- glmmTMB::numFactor(as.numeric(",
+        data_name, "$.dy_elapsed_time <- glmmTMB::numFactor(as.numeric(",
         data_name, "$", time, ") / ", average_gap, ")"
       ),
       ""
@@ -289,7 +294,6 @@ suggest_dyad_model <- function(
 
   # 5. Collect the columns for the random effects of each composition.
   has_one_composition <- nrow(compositions) == 1L
-  generated <- dyad_generated_columns(meta)
   indicator_columns <- generated$column[generated$column_role == "composition_indicator"]
   contrast_columns <- generated$column[generated$column_role == "member_contrast"]
 
@@ -374,8 +378,7 @@ suggest_dyad_model <- function(
       )
     }
     if (model_name != "exchangeable") {
-      terms[[1L]] <- "0 +\n    # Intercepts\n    "
-      terms <- c(paste0(terms[[1L]], terms[[2L]]), terms[-(1:2)])
+      terms[[2L]] <- paste0("# Intercepts\n    ", terms[[2L]])
     }
 
     # Fixed effects. Means per occasion must come before the predictors. Otherwise
@@ -383,13 +386,13 @@ suggest_dyad_model <- function(
     next_comment <- character()
     has_occasion_means <- !is.null(time) && autocorrelation != "ou"
     if (has_occasion_means) {
-      replaces <- "Use the lines below in place of the intercepts."
+      replaces <- "Keep the 0 and use the lines below in place of the intercepts."
       if (model_name == "exchangeable") {
         replaces <- "Add the line below."
       }
       next_comment <- c(
         write_comment(
-          "Optional: one mean per occasion.", replaces, "Leave out the time trend and",
+          "Optional: a separate mean for each occasion.", replaces, "Leave out the time trend and",
           "predictors that are the same for everyone at an occasion."
         ),
         paste("#", multiply_columns(model$intercepts, paste0("factor(", time, ")")), "+"),
@@ -411,23 +414,24 @@ suggest_dyad_model <- function(
       if (is.na(predictor$partner_column)) {
         kind <- "effect"
         no_partner_effect <- paste(
-          "(both partners have the same raw values, so there is no separate partner",
-          "effect)"
+          "(both partners have the same raw value whenever both are observed, so there is",
+          "no separate partner effect)"
         )
       }
       if (predictor$lag == 1L) {
         kind <- paste(kind, "of the previous occasion")
       }
-      comment <- write_comment(
-        paste0(predictor$predictor, ": ", level, kind),
-        no_partner_effect
-      )
       if (predictor$predictor == outcome_column) {
         comment <- write_comment(
-          "Previous", outcome_column, "of the actor and the partner, not centered.",
-          "Stable differences between people can bias these effects, mostly with few",
-          "occasions. Occasions without a previous one are dropped, so compare models",
-          "only if they use the same rows."
+          paste0(outcome_column, ":"), "values of the actor and the partner at",
+          paste0("`", meta$time, "`"), "- 1, not centered. Stable differences between",
+          "people can bias these effects, mostly with few occasions. Rows without these",
+          "values are dropped, so compare models only if they use the same rows."
+        )
+      } else {
+        comment <- write_comment(
+          paste0(predictor$predictor, ": ", level, kind),
+          no_partner_effect
         )
       }
       terms <- c(terms, add_comment(effects, c(next_comment, comment)))
@@ -489,7 +493,7 @@ suggest_dyad_model <- function(
         # Label the first block of each composition.
         is_first_block <- !duplicated(names(model$random_blocks))
         stable_differences[is_first_block] <- paste0(
-          "# ", names(model$random_blocks)[is_first_block], " dyads\n    ",
+          "\n    # ", names(model$random_blocks)[is_first_block], " dyads\n    ",
           stable_differences[is_first_block]
         )
       }
@@ -557,8 +561,10 @@ suggest_dyad_model <- function(
     if (!has_one_composition) {
       each_composition <- "Each composition has its own two processes."
     }
+    weak_correlation <- "a correlation near 0"
     only_positive <- character()
     if (autocorrelation == "ou") {
+      weak_correlation <- "correlations near 0 even across short gaps"
       only_positive <- paste(
         "ou() only allows positive correlations over time. The partners can still be",
         "negatively correlated."
@@ -574,9 +580,9 @@ suggest_dyad_model <- function(
       write_comment(
         "If a model doesn't converge, one of the processes may hardly carry over. Look",
         "in glmmTMB::VarCorr() for a process with an SD near 0 compared with the SD of",
-        "the outcome, or with a correlation near 0 even across short gaps. If you find",
-        "one, remove only this process from", paste0(from_models, "."), "The last term",
-        "must end with a comma."
+        "the outcome, or with", paste0(weak_correlation, "."), "If you find one, try",
+        "removing only this process from", paste0(from_models, "."), "The last term of the",
+        "formula must then end with a comma, not a plus."
       ),
       ""
     )
@@ -611,10 +617,15 @@ suggest_dyad_model <- function(
     }
     large_matrix <- character()
     if (has_processes) {
+      if (!has_one_composition && "distinguishable" %in% compositions$dyad_type) {
+        partners <- paste(
+          partners, "and, for the autocorrelation only, in distinguishable dyads"
+        )
+      }
       large_matrix <- paste0(
-        "The ", autocorrelation, "() terms get a large matrix with one row per ",
-        "partner and occasion. The result for ", dyad, ":", time, " doesn't include ",
-        "it, so it is only one part of the residuals of an occasion."
+        "The result for the ", autocorrelation, "() terms is a large matrix with one ",
+        "row per partner and occasion. The result for ", dyad, ":", time, " doesn't ",
+        "include them, so it is only one part of the residuals of an occasion."
       )
     }
     code_after_models <- c(
@@ -633,15 +644,15 @@ suggest_dyad_model <- function(
   if (length(models) == 2L) {
     same_terms <- "covariates."
     if (!is.null(time)) {
-      same_terms <- paste(
+      same_terms <-
         "covariates, effects of time and random slopes, each slope for both roles."
-      )
     }
     not_tested <- character()
     if (has_processes) {
       not_tested <- paste(
-        "Both also keep the autocorrelation the same for both roles, so the test can't",
-        "show whether it differs. If it does, the result can be misleading."
+        "Both also use the same two autocorrelation processes for both roles, so the",
+        "test can't show whether the roles differ in them. If they do, the result can",
+        "be misleading."
       )
     }
     code_after_models <- c(
@@ -733,7 +744,8 @@ add_comment <- function(terms, comment) {
   return(terms)
 }
 
-# Joins the texts and wraps them to comment lines of up to 80 characters.
+# Joins the texts and wraps them to comment lines. Inside a formula, the lines have
+# up to 80 characters.
 write_comment <- function(...) {
-  return(strwrap(paste(c(...), collapse = " "), width = 77L, prefix = "# "))
+  return(strwrap(paste(c(...), collapse = " "), width = 75L, prefix = "# "))
 }
