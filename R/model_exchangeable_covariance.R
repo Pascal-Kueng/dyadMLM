@@ -650,10 +650,11 @@ warn_about_arbitrary_results <- function(collected, blocks, group_ids, rows) {
         problem, "The random effects describe every single yes/no or ordinal ",
         "answer. This is not enough information for both a shared random ",
         "effect and the same one with the member contrast (or one for each ",
-        "person or role). Use only one of them, usually the shared one. If its ",
-        "variance is almost zero, try the one with the member contrast instead. ",
-        "Until then, all other variances and the fixed effects can also have the ",
-        "wrong size.",
+        "person or role). If the random effects listed above include slopes, ",
+        "remove the slopes first. If this warning stays, use only one of the two, ",
+        "usually the shared one. If its variance is almost zero, try the one with ",
+        "the member contrast instead. Until then, all other variances and the ",
+        "fixed effects can also have the wrong size.",
         call. = FALSE
       )
       return(affected)
@@ -810,8 +811,8 @@ warn_about_singular_fit <- function(results, covariances, family, outcome) {
       if (isTRUE(effect_size > 0 && effect_size < smallest_size)) {
         notes <- c(notes, paste0(
           label, ": This random effect explains almost no variation in the ",
-          "outcome. This means that its correlations can't be interpreted. ",
-          "Consider removing the random effects for it."
+          "outcome. This usually means that its correlations can't be ",
+          "interpreted. Consider removing the random effects for it."
         ))
         next
       }
