@@ -135,9 +135,9 @@ resolve_fitted_row_argument <- function(argument_quo, argument_name, model_frame
     value <- model_frame[[column_name]]
   } else {
     if (is.null(data)) {
-      stop("The model does not contain the column `", column_name, "`, because it is ",
-           "not in the model formula. Supply the data used to fit the model with ",
-           "`data = your_data`. Rows that the model left out are no problem.",
+      stop("The fitted model has no column `", column_name, "`. Check the spelling. ",
+           "If the column is in the data used to fit the model, supply these data ",
+           "with `data = your_data`. They can include rows that the model left out.",
            call. = FALSE)
     }
     fitted_data <- data[match_fitted_rows(model_frame, data), , drop = FALSE]

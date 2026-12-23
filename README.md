@@ -242,7 +242,7 @@ Recover the member-level SDs and partner correlation:
 covariance <- recover_exchangeable_covariance(model, dyad = coupleID)
 
 print(covariance, representation = "sdcor")
-#> Variances and covariances of the members of exchangeable dyads
+#> Estimates for the members of exchangeable dyads
 #> 
 #> Covariance 1: level coupleID
 #> Shared:     us(1 | coupleID)

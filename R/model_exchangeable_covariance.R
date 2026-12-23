@@ -160,9 +160,9 @@ recover_exchangeable_covariance <- function(
   }
   if (length(extracted$blocks) == 0L) {
     stop(
-      "The model has no random effects that this function can use. Add random ",
-      "effects for the dyads, such as `(1 | coupleID) + ",
-      "(0 + .member_contrast_arbitrary | coupleID)`.",
+      "The model has no random effects that this function can use. It needs a ",
+      "random effect for the dyads in the main model formula, such as ",
+      "`(1 | coupleID)`.",
       call. = FALSE
     )
   }
@@ -208,7 +208,8 @@ recover_exchangeable_covariance <- function(
       coefficients = "(Intercept)",
       values = rep(1, nrow(rows)),
       term = "residual variance",
-      covariance = array(extracted$residual_variance, c(n_draws, 1L, 1L))
+      covariance = array(extracted$residual_variance, c(n_draws, 1L, 1L)),
+      is_unstructured = FALSE
     )
     groups <- tibble::add_row(
       groups,
@@ -228,8 +229,9 @@ recover_exchangeable_covariance <- function(
   extracted$blocks <- all_blocks[is_kept]
   if (!any(is_kept)) {
     stop(
-      "The model has no random effects for the dyads in `dyad`. Check that ",
-      "`dyad` names the right column. The model also needs a random effect for ",
+      "The function found no random effect that groups the two members of a ",
+      "dyad together. Check that `dyad` names the right column, and that both ",
+      "members of the dyads have data. The model also needs a random effect for ",
       "each dyad, such as `(1 | coupleID)`, or for each dyad and day, such as ",
       "`(1 | coupleID:day)`.",
       call. = FALSE
@@ -246,18 +248,20 @@ recover_exchangeable_covariance <- function(
   covariances <- collected$results
   if (length(covariances) == 0L) {
     stop(
-      "The model has no random effects for exchangeable dyads. These are a ",
-      "shared random effect, such as `(1 | coupleID)`, and one with a member ",
-      "contrast, such as `(0 + .member_contrast_arbitrary | coupleID)`. If ",
-      "your model has separate random effects for each role, such as women and ",
-      "men, you don't need this function. `VarCorr()` shows their variances ",
-      "and covariances.",
+      "The model has no random effects for exchangeable dyads. If it has ",
+      "separate random effects for each role, such as women and men, you don't ",
+      "need this function. `VarCorr(model)` shows their variances and ",
+      "correlations. Otherwise, add a random effect for the exchangeable dyads, ",
+      "such as `(1 | coupleID)`.",
       call. = FALSE
     )
   }
   names(covariances) <- paste0("covariance_", seq_along(covariances))
   message_about_left_out_blocks(all_blocks[!is_kept], collected$left_out, rows)
-  warn_about_one_sided_terms(covariances)
+  warn_about_one_sided_terms(covariances, model_frame)
+  warn_about_overlapping_blocks(
+    covariances, extracted$blocks, coefficients, extracted$group_ids, rows
+  )
   if (extracted$has_unknown_residual) {
     warn_about_unknown_residual(covariances, residual_levels)
   }
@@ -304,50 +308,145 @@ describe_one_sided_terms <- function(result) {
   }
   if (length(result$difference_only_terms) > 0L) {
     lines <- c(lines, paste0(
-      "Only difference: ",
+      "Not shared: ",
       paste0("`", result$difference_only_terms, "`", collapse = ", "),
-      " (negative partner correlation)"
+      " (partner correlation of 0 or below)"
     ))
   }
   return(lines)
 }
 
 # Terms or blocks can be left out on purpose or by accident, so say what this
-# means and how to add them.
-warn_about_one_sided_terms <- function(collected) {
+# means and how to add them. A slope without a difference part can also be a
+# product with the contrast.
+warn_about_one_sided_terms <- function(collected, model_frame) {
   for (name in names(collected)) {
     result <- collected[[name]]
-    if (length(result$shared_only_terms) > 0L) {
+    shared_only <- result$shared_only_terms
+    if (length(shared_only) > 0L) {
+      possible_products <- intersect(shared_only, names(model_frame))
       warning(
         "`", name, "`: The two members of a dyad always have the same random ",
-        "effect for ",
-        paste0("`", result$shared_only_terms, "`", collapse = ", "),
-        " (partner correlation of 1). The reason is that the model has a ",
-        "shared random effect, but none with a member contrast. If this is on ",
-        "purpose, you can ignore this warning. If the members can differ, add ",
-        "a random effect with your member contrast, such as ",
-        "`.member_contrast_arbitrary` for the intercept, or ",
-        "`.member_contrast_arbitrary:predictor` for a slope. Write the slope ",
-        "with `:` in the formula. A product that you calculated in the data ",
-        "is not recognized.",
+        "effect for ", paste0("`", shared_only, "`", collapse = ", "),
+        " (partner correlation of 1), because the model has no matching ",
+        "random effect with the member contrast. If this is on purpose, you can ",
+        "ignore this warning. If the members can differ, add a separate ",
+        "random effect with your member contrast, such as ",
+        "`(0 + .member_contrast_arbitrary | ", result$level, ")` for the ",
+        "intercept, or `(0 + .member_contrast_arbitrary:predictor | ",
+        result$level, ")` for a slope.",
+        if (length(possible_products) > 0L) {
+          paste0(
+            " If you calculated ",
+            paste0("`", possible_products, "`", collapse = " or "),
+            " in the data as a predictor times the member contrast, this ",
+            "result is wrong. Write the product as `contrast:predictor` in the ",
+            "random effect with the member contrast instead."
+          )
+        },
         call. = FALSE
       )
     }
     if (length(result$difference_only_terms) > 0L) {
       warning(
-        "`", name, "`: The random effects of the two members of a dyad can ",
-        "only be negatively correlated for ",
+        "`", name, "`: The random effects of the two members of a dyad ",
+        "cannot be positively correlated for ",
         paste0("`", result$difference_only_terms, "`", collapse = ", "),
-        ". The reason is that the model has a random effect with a member ",
-        "contrast, but no shared one. If this is on purpose, you can ignore ",
-        "this warning. If the members can also be similar, add a random ",
-        "effect without the member contrast, such as `1` for the intercept, ",
-        "or `predictor` for a slope.",
+        ", because the model has no matching shared random effect. If this is on ",
+        "purpose, you can ignore this warning. If the members can also be ",
+        "similar, add a shared random effect, such as `(1 | ", result$level,
+        ")` for the intercept, or `(0 + predictor | ", result$level,
+        ")` for a slope.",
         call. = FALSE
       )
     }
   }
   return(invisible(collected))
+}
+
+# An unstructured block for a factor, such as us(0 + time | couple), can take any
+# covariance between the times. A random intercept of the couple, or of the couple
+# at one time, is then already a part of it. Only the sum of the two is estimated,
+# and the model divides it arbitrarily, often without a convergence warning.
+warn_about_overlapping_blocks <- function(
+  collected,
+  blocks,
+  coefficients,
+  group_ids,
+  rows
+) {
+  # 1. Describe each block: its values without the sign, its kind, and the
+  # results that include it.
+  values <- list()
+  kinds <- list()
+  for (i in seq_along(blocks)) {
+    own <- coefficients[coefficients$block == i, ]
+    values[[i]] <- as.matrix(blocks[[i]]$values)
+    values[[i]][, own$is_difference] <-
+      values[[i]][, own$is_difference] * rows$sign
+    kinds[[i]] <- unique(own[c("is_difference", "is_member_level")])
+  }
+
+  for (i in seq_along(blocks)) {
+    # 2. Find the unstructured blocks for a factor. They have as many different
+    # rows of values as coefficients. Dyads of other compositions have only zeros.
+    is_described <- rowSums(values[[i]] != 0) > 0
+    factor_level <- do.call(paste, as.data.frame(values[[i]]))[is_described]
+    n_coefficients <- ncol(values[[i]])
+    if (!blocks[[i]]$is_unstructured || n_coefficients < 2L ||
+        length(unique(factor_level)) != n_coefficients ||
+        qr(values[[i]])$rank != n_coefficients) {
+      next
+    }
+    group <- group_ids[[blocks[[i]]$group]][is_described]
+
+    for (j in setdiff(seq_along(blocks), i)) {
+      # 3. The other block is a part of it when its values depend on the factor
+      # level only, and when it has one group per group or per group and level.
+      other_group <- group_ids[[blocks[[j]]$group]]
+      if (is.null(other_group) || !identical(kinds[[i]], kinds[[j]]) ||
+          any(values[[j]][!is_described, ] != 0)) {
+        next
+      }
+      other_group <- other_group[is_described]
+      other_values <- do.call(paste, as.data.frame(values[[j]]))[is_described]
+      has_level_values <-
+        length(unique(paste(factor_level, other_values))) == n_coefficients
+      has_same_groups <- is_same_grouping(other_group, group) ||
+        is_same_grouping(other_group, paste(group, factor_level))
+      if (!has_level_values || !has_same_groups) {
+        next
+      }
+
+      # 4. Within one result, only the sum counts, so nothing is arbitrary.
+      in_result <- vapply(
+        collected, function(result) return(i %in% result$blocks), logical(1)
+      )
+      other_in_result <- vapply(
+        collected, function(result) return(j %in% result$blocks), logical(1)
+      )
+      if (any(in_result & other_in_result) || !any(in_result) ||
+          !any(other_in_result)) {
+        next
+      }
+      affected <- names(collected)[in_result | other_in_result]
+      warning(
+        "Do not interpret ", paste0("`", affected, "`", collapse = " and "),
+        ". The model can't separate two of their random effects, because `",
+        blocks[[i]]$term, "` already includes everything that `",
+        blocks[[j]]$term, "` describes. It divides the variance between them ",
+        "arbitrarily. Remove one of the two. Then use the same terms with and ",
+        "without the member contrast, and fit the model again.",
+        call. = FALSE
+      )
+    }
+  }
+  return(invisible(collected))
+}
+
+# Whether two grouping factors put the same rows together.
+is_same_grouping <- function(ids_1, ids_2) {
+  return(identical(match(ids_1, ids_1), match(ids_2, ids_2)))
 }
 
 # Warn about singular fits in a glmmTMB model. Every term of every result
@@ -394,9 +493,10 @@ warn_about_singular_fit <- function(
       effect_size <- sdcor[k, k] * predictor_size
       if (isTRUE(effect_size > 0 && effect_size < 0.01 * outcome_sd)) {
         notes <- c(notes, paste0(
-          label, ": The standard deviation is almost zero (below 1% of the ",
-          "outcome's standard deviation). Do not interpret its correlations. ",
-          "Consider removing this random effect."
+          label, ": This random effect explains almost no variation in the ",
+          "outcome (below 1% of its standard deviation). Do not interpret its ",
+          "correlations. ",
+          "Consider removing the random effects for it."
         ))
         next
       }
@@ -413,14 +513,15 @@ warn_about_singular_fit <- function(
           label, ": The partner correlation is almost ",
           if (partner_correlation > 0) {
             paste0(
-              "+1, because the two members hardly differ. Consider removing ",
+              "+1, because the two members hardly differ in it. Consider removing ",
               "the random effect that lets them differ, such as the one with ",
               "the member contrast."
             )
           } else {
             paste0(
-              "-1, because the two members have hardly anything in common. ",
-              "Consider removing the shared random effect."
+              "-1, because the shared random effect is almost zero. What ",
+              "remains is opposite for the two members. Consider removing the ",
+              "shared random effect."
             )
           }
         ))
@@ -429,7 +530,7 @@ warn_about_singular_fit <- function(
   }
   if (length(notes) > 0L) {
     warning(
-      "Some random effects are too complex for these data (singular fit):",
+      "Some random effects may be too complex for these data (singular fit):",
       "\n\n- ", paste(notes, collapse = "\n- "),
       call. = FALSE
     )
@@ -464,11 +565,10 @@ print.exchangeable_covariance <- function(
   }
 
   title <- if (length(x) == 1L) {
-    "Variances and covariances of the members of exchangeable dyads"
+    "Estimates for the members of exchangeable dyads"
   } else {
     paste0(
-      "Variances and covariances of the members of exchangeable dyads (",
-      length(x), " results)"
+      "Estimates for the members of exchangeable dyads (", length(x), " results)"
     )
   }
   cat(title, "\n", sep = "")
@@ -566,7 +666,8 @@ print.exchangeable_covariance <- function(
 # - `backend`: "glmmTMB" or "brms"
 # - `blocks`: one record per random-effect block, with its `group`,
 #   `coefficients`, their `values` on the fitted rows, `term`, and `covariance`,
-#   an array of draws by coefficients by coefficients
+#   an array of draws by coefficients by coefficients, and `is_unstructured`,
+#   whether all its variances and correlations are free
 # - `group_ids`: the group of each fitted row, for each grouping factor
 # - `residual_variance`: the draws of a single Gaussian residual variance, or NULL
 # - `has_unknown_residual`: whether the model has another residual variance
@@ -606,10 +707,15 @@ find_member_contrasts <- function(member_contrast, model_frame, data) {
   if (length(single_names) == 0L) {
     stop(
       "No member contrast was found. This is a column that is 1 for one member ",
-      "of a dyad and -1 for the other, such as `.member_contrast_arbitrary`. ",
-      "If your data come from `prepare_dyad_data()`, supply the data used to ",
-      "fit the model in `data`. If you made the member contrast yourself, name ",
-      "it in `member_contrast`.",
+      "of a dyad and -1 for the other, such as `.member_contrast_arbitrary`.",
+      "\n\n- If your data come from `prepare_dyad_data()`, supply the data used ",
+      "to fit the model with `data = your_data`.\n",
+      "- If you made the member contrast yourself, name it in quotes, such as ",
+      "`member_contrast = \"my_contrast\"`. With repeated observations, also ",
+      "supply `member = personID` and `data = your_data`.\n",
+      "- If your model has separate random effects for each role, such as women ",
+      "and men, you don't need this function. `VarCorr(model)` shows their ",
+      "variances and correlations.",
       call. = FALSE
     )
   }
@@ -639,10 +745,11 @@ find_member_contrasts <- function(member_contrast, model_frame, data) {
     if (!is.numeric(values) || !all(values %in% c(-1, 0, 1)) ||
         !all(c(-1, 1) %in% values)) {
       stop(
-        "The member contrast `", contrast_name, "` must be 1 for one member of ",
-        "a dyad and -1 for the other. In dyads of other compositions, it must ",
-        "be 0 for both. Correct the values in this column and fit the model ",
-        "again.",
+        "The member contrast `", contrast_name, "` must be a numeric column ",
+        "that is 1 for one member of a dyad and -1 for the other. In dyads of ",
+        "other compositions, it must be 0 for both. Check that you named the ",
+        "right column, and correct its values if needed. If the model uses this ",
+        "column, fit it again afterwards.",
         call. = FALSE
       )
     }
@@ -679,7 +786,8 @@ describe_fitted_rows <- function(dyad_ids, contrasts, model_frame) {
         "The member contrasts contradict each other. In ", sum(disagrees),
         " rows, `", contrast_name, "` is 1 where another member contrast is ",
         "-1, or the other way around. Give each person the same sign in all ",
-        "member contrasts, and fit the model again.",
+        "member contrasts for their dyad. If the model uses the corrected ",
+        "column, fit it again afterwards.",
         call. = FALSE
       )
     }
@@ -697,10 +805,10 @@ describe_fitted_rows <- function(dyad_ids, contrasts, model_frame) {
   rows$composition_id <- do.call(paste, unname(dyad_columns))
   if (anyDuplicated(unique(rows[c("dyad", "composition_id")])$dyad)) {
     stop(
-      "Some dyads belong to more than one composition, because a member ",
-      "contrast is 0 in only some of their rows. It must be 0 for both members ",
-      "of a dyad or for none of them. Correct the member contrast and fit the ",
-      "model again.",
+      "Some dyads belong to more than one composition. First check that `dyad` ",
+      "names the right column. Then check your member contrast. It must be 0 in ",
+      "all rows of a dyad or in none of them. If you correct it and the model ",
+      "uses it, fit the model again.",
       call. = FALSE
     )
   }
@@ -782,22 +890,23 @@ sort_exchangeable_groups <- function(group_ids, rows) {
     if (groups$is_dyad_level[[i]] && n_apart > 0L) {
       problem <- paste0(
         "In some dyads, the two members are in the same group of `",
-        groups$group[[i]], "`. In ", n_apart, " other dyads, they never are. "
+        groups$group[[i]], "`. In others, they never are (number of dyads: ",
+        n_apart, "). "
       )
       if (length(unique(in_member)) == length(unique(paste(dyads, signs)))) {
         stop(
           problem, "The function can't describe both kinds of dyads together. ",
           "For a random effect that both members share, group by the dyad, such ",
           "as `(1 | coupleID)`. For a random effect of each person, group by ",
-          "the person, such as `(1 | personID)`.",
+          "the person, such as `(1 | personID)`, and keep one for the dyad.",
           call. = FALSE
         )
       }
       warning(
         problem, "If the only reason is that these members were never measured ",
         "at the same time, you can ignore this warning. Otherwise, the result ",
-        "does not apply to these ", n_apart, " dyads. Check the values of the ",
-        "grouping variable.",
+        "does not apply to these dyads. Check the values of the grouping ",
+        "variable.",
         call. = FALSE
       )
     }
@@ -855,7 +964,7 @@ validate_member_signs <- function(rows, member_ids) {
       members$dyad[changes][[1L]], "` (dyads with this problem: ",
       length(unique(members$dyad[changes])), "). Give each person the same ",
       "value, 1 or -1, in all of their rows. If the member contrast is right, ",
-      "check the columns in `dyad` and `member`.",
+      "check that `dyad` and `member` name the right columns.",
       call. = FALSE
     )
   }
@@ -865,8 +974,8 @@ validate_member_signs <- function(rows, member_ids) {
       "The member contrast is the same for both members, for example in dyad `",
       members$dyad[is_same][[1L]], "` (dyads with this problem: ",
       length(unique(members$dyad[is_same])), "). It must be 1 for one member ",
-      "and -1 for the other. If the member contrast is right, check the ",
-      "columns in `dyad` and `member`.",
+      "and -1 for the other. If the member contrast is right, check that ",
+      "`dyad` and `member` name the right columns.",
       call. = FALSE
     )
   }
@@ -876,9 +985,9 @@ validate_member_signs <- function(rows, member_ids) {
   if (any(n_members == 1L)) {
     message(
       "Dyads with data from only one member: ", sum(n_members == 1L), " of ",
-      length(n_members), ". If the other member has no data, this is fine. If ",
-      "both members have data, check the columns in `member` and ",
-      "`member_contrast`."
+      length(n_members), ". This is fine if the other member has no data, or if ",
+      "the model left out their rows because of missing values. Otherwise, ",
+      "check the columns in `dyad`, `member` and `member_contrast`."
     )
   }
   return(invisible(rows))
@@ -891,10 +1000,10 @@ validate_two_members <- function(group_ids, groups, rows) {
     ids <- group_ids[[level]]
     if (max(table(ids)) == 2L && !has_one_row_per_member(ids, rows)) {
       stop(
-        "Some groups of `", level, "` have two rows of the same member, but ",
-        "each member can have only one. Check your data for duplicate rows, ",
-        "and check that the member contrast is 1 for one member and -1 for the ",
-        "other.",
+        "Some groups of `", level, "` have two rows with the same member ",
+        "contrast, but each member can have only one row there. Check your data ",
+        "for duplicate rows, and for mistakes in the person IDs and the member ",
+        "contrast.",
         call. = FALSE
       )
     }
@@ -1090,12 +1199,16 @@ collect_exchangeable_covariances <- function(
         )
       if (any(selected$is_mixed)) {
         warning(
-          "The random effects for `", level, "`", composition_text, " treat the ",
-          "members both as exchangeable and as different in their roles. The ",
-          "function can't combine the two, so the result does not include these ",
-          "random effects. For exchangeable members, remove the random effects ",
-          "of each role. For members with different roles, such as women and ",
-          "men, use only the random effects of each role, and see `VarCorr()`.",
+          "The result does not include ",
+          paste0(
+            "`", unique(selected$block_term[selected$is_mixed]), "`",
+            collapse = ", "
+          ),
+          composition_text, ", because these random effects treat the members ",
+          "both as exchangeable and as different in their roles. If the members ",
+          "are exchangeable, remove the random effects of each role. If their ",
+          "roles matter, such as women and men, use only the random effects of ",
+          "each role, and see `VarCorr(model)`.",
           call. = FALSE
         )
       }
@@ -1120,6 +1233,7 @@ collect_exchangeable_covariances <- function(
         result <- add_up_exchangeable_blocks(blocks, in_result)
         result$composition <- composition
         result$level <- level
+        result$blocks <- unique(in_result$block)
         collected[[length(collected) + 1L]] <- result
         block_ranges <- rbind(block_ranges, range(in_result$block))
       }
@@ -1224,11 +1338,12 @@ validate_no_unnamed_contrasts <- function(
     if (is_contrast) {
       stop(
         "`", coefficients$label[[k]], "` in `", coefficients$block_term[[k]],
-        "` has one value for one member and another value for the other member, ",
-        "the same two values in every dyad. If it is your member contrast, name ",
-        "it in `member_contrast`. If it is a role, such as women and men, the ",
-        "members are distinguishable. You don't need this function then, ",
-        "because `VarCorr()` shows their variances and covariances.",
+        "` tells the two members apart in the same way in every dyad. If it ",
+        "contains your member contrast, name that column in quotes, such as ",
+        "`member_contrast = \"my_contrast\"`. It must be 1 for one member and -1 ",
+        "for the other. If it contains a role, such as women and men, the ",
+        "members are distinguishable. You don't need this function then. Use ",
+        "`VarCorr(model)` to see the random effects.",
         call. = FALSE
       )
     }
@@ -1240,10 +1355,12 @@ validate_no_unnamed_contrasts <- function(
           !isTRUE(all.equal(values[, k], values[, other]))) {
         stop(
           "`", coefficients$label[[k]], "` and `", coefficients$label[[other]],
-          "` are the same predictor, but one of them is multiplied by the ",
-          "member contrast. Do not calculate this product in the data. Write it ",
-          "in the formula as `contrast:predictor`. If you made the member ",
-          "contrast yourself, name it in `member_contrast`.",
+          "` have the same values, but one of them is multiplied by the member ",
+          "contrast. Do not calculate this product in the data. Write it in the ",
+          "formula as `contrast:predictor`, in a random effect of its own, such ",
+          "as `(0 + contrast:predictor | coupleID)`. If you made the member ",
+          "contrast yourself, name it in quotes, such as ",
+          "`member_contrast = \"my_contrast\"`.",
           call. = FALSE
         )
       }
@@ -1278,10 +1395,9 @@ validate_same_coding <- function(coefficients, values) {
       "function can't add them up: ",
       paste0("`", unique(coefficients$term), "`", collapse = ", "),
       ". Write each term the same way in all random effects:\n\n",
-      "- If one of them is a factor, use a numeric 0/1 column instead, or write ",
-      "`0 + factor` everywhere.\n",
-      "- If a shared random effect or one with the member contrast is missing, ",
-      "add it.\n",
+      "- For a factor such as `phase`, use `(0 + phase | coupleID)` and ",
+      "`(0 + contrast:phase | coupleID)`. If it has two levels, you can use a ",
+      "numeric 0/1 column everywhere instead.\n",
       "- If they are columns for your own compositions, name one member ",
       "contrast per composition in `member_contrast`.",
       call. = FALSE
@@ -1322,7 +1438,10 @@ add_up_exchangeable_blocks <- function(blocks, coefficients) {
         "`", block$term, "` combines shared random effects and random effects ",
         "with the member contrast. The model then estimates a correlation ",
         "between the two, and this means that the members are not ",
-        "exchangeable. Write them as separate random effects, such as ",
+        "exchangeable. If you calculated one of these terms in the data as a ",
+        "predictor times the member contrast, write it in the formula as ",
+        "`contrast:predictor` instead. Then write the two kinds as separate ",
+        "random effects, such as ",
         "`(1 | coupleID) + (0 + .member_contrast_arbitrary | coupleID)`.",
         call. = FALSE
       )
@@ -1364,23 +1483,30 @@ message_about_left_out_blocks <- function(other_blocks, left_out, rows) {
   for (block in other_blocks) {
     left_out <- c(left_out, paste0("`", block$term, "`"))
   }
-  is_residual <- left_out == "`residual variance`"
+  is_residual <- startsWith(left_out, "`residual variance`")
   if (any(!is_residual)) {
     message(
       "The result does not include ",
-      paste(left_out[!is_residual], collapse = ", "), ". It only includes ",
-      "random effects that describe how the two exchangeable members of a dyad ",
-      "are related. To see the others, use `VarCorr()`. If you expected one of ",
-      "them here, check its grouping variable and the column in `dyad`."
+      paste(left_out[!is_residual], collapse = ", "), ". It leaves out ",
+      "random effects that several dyads share, such as those of a school, ",
+      "separate random effects for each role, and random effects for each ",
+      "person without a matching one for the dyad. To see all random effects, ",
+      "use `VarCorr(model)`. If you expected one of them here, check its ",
+      "grouping variable and the column in `dyad`."
     )
   }
-  if (any(is_residual)) {
+  for (residual in left_out[is_residual]) {
     message(
-      "The result does not include the residual variance, because the model ",
-      "has no random intercept that it can be added to. In diary data, this ",
-      "must be a random intercept for each dyad and day, such as ",
-      "`(1 | coupleID:day)`. If each person has only one row, check that every ",
-      "dyad has its own ID in `dyad`."
+      "The result does not include the ",
+      sub("`residual variance`", "residual variance", residual, fixed = TRUE),
+      ", because the function can't tell which random intercept it belongs to. ",
+      "The variances shown are those of the random effects only. In diary ",
+      "data, you can include it with a random intercept for each dyad and ",
+      "measurement, such as `(1 | coupleID:day)`. If your model already has ",
+      "unstructured random effects for all measurements, such as ",
+      "`us(0 + day | coupleID) + us(0 + contrast:day | coupleID)`, set ",
+      "`dispformula = ~ 0` instead. If each person has only one row, check ",
+      "that every dyad has its own ID in `dyad`."
     )
   }
   n_dyads <- length(unique(rows$dyad[rows$sign == 0]))
@@ -1403,12 +1529,12 @@ warn_about_unknown_residual <- function(collected, residual_levels) {
   for (i in seq_along(collected)) {
     if (collected[[i]]$level %in% residual_levels) {
       warning(
-        "`", names(collected)[[i]], "`: The variances of the two members are ",
-        "too small, and their correlation can be wrong, because the function ",
-        "can't add the residual variance of this model. This happens when the ",
-        "residual variance is not the same in all rows, when the residuals are ",
-        "correlated, or with a Student-t family. For a complete result, use a ",
-        "Gaussian model with one residual variance for all rows.",
+        "`", names(collected)[[i]], "` does not include the residual variance ",
+        "of the model. It describes the random effects only. The function can ",
+        "only add a residual variance that is the same in all rows of a ",
+        "Gaussian model. It can't add it with predictors of the residual ",
+        "variance, correlated residuals, known measurement errors, or a ",
+        "Student-t family.",
         call. = FALSE
       )
     }
@@ -1421,9 +1547,9 @@ warn_about_unknown_residual <- function(collected, residual_levels) {
 covariance_array_to_sdcor <- function(varcov) {
   if (!all(is.finite(varcov))) {
     stop(
-      "Some variances or covariances in the model are missing or infinite. The ",
-      "model has probably not converged. Check the warnings from fitting it, ",
-      "and try a model with fewer random effects.",
+      "Some variances or covariances in the model are missing or infinite. ",
+      "Check whether the model converged. If it did not, try a model with fewer ",
+      "random effects.",
       call. = FALSE
     )
   }
@@ -1465,7 +1591,8 @@ glmmTMB_extract_exchangeable_residual_blocks <- function(model) {
     warning(
       "The result does not include the random effects in these parts of the ",
       "model: ", paste(ignored_components, collapse = ", "), ". It only ",
-      "includes those in the main model formula.",
+      "includes those in the main model formula. To see the others, use ",
+      "`VarCorr(model)`.",
       call. = FALSE
     )
   }
@@ -1500,7 +1627,8 @@ glmmTMB_extract_exchangeable_residual_blocks <- function(model) {
       stop(
         "The function can't read all correlations of `", term_labels[[i]],
         "`. If you fitted the model with `glmmTMBControl(full_cor = FALSE)`, ",
-        "fit it again with `full_cor = TRUE`.",
+        "fit it again with `full_cor = TRUE`. Otherwise, check whether two of ",
+        "its terms have the same name.",
         call. = FALSE
       )
     }
@@ -1529,7 +1657,8 @@ glmmTMB_extract_exchangeable_residual_blocks <- function(model) {
       coefficients = coefficients,
       values = values,
       term = paste0(covariance_structure, "(", term_labels[[i]], ")"),
-      covariance = covariance_array
+      covariance = covariance_array,
+      is_unstructured = covariance_structure == "us"
     )
   }
 
@@ -1577,9 +1706,9 @@ brms_extract_exchangeable_residual_blocks <- function(model) {
   unsupported_parameter_rows <- nzchar(re_terms$dpar) | nzchar(re_terms$nlpar)
   if (any(unsupported_parameter_rows)) {
     warning(
-      "The result does not include random effects for other parameters than the ",
-      "mean of the outcome, such as `sigma`, or for nonlinear parameters. To ",
-      "see them, use `VarCorr()`.",
+      "The result only includes random effects for the mean of the outcome. It ",
+      "does not include those for other parameters, such as `sigma`, or for ",
+      "nonlinear parameters. To see them, use `VarCorr(model)`.",
       call. = FALSE
     )
   }
@@ -1593,8 +1722,8 @@ brms_extract_exchangeable_residual_blocks <- function(model) {
       any(re_terms$dist == "student")) {
     stop(
       "The function can't use random effects with `gr(..., by = ...)`, ",
-      "`gr(..., cov = ...)` or `gr(..., dist = \"student\")`. Fit the model ",
-      "again without these options.",
+      "`gr(..., cov = ...)` or `gr(..., dist = \"student\")`. If your ",
+      "analysis allows it, fit the model again without these options.",
       call. = FALSE
     )
   }
@@ -1603,10 +1732,10 @@ brms_extract_exchangeable_residual_blocks <- function(model) {
   # Several independent blocks can share a group.
   if (anyDuplicated(unique(re_terms[c("id", "gn")])$id)) {
     stop(
-      "Several random effects in the model are linked by the same `|ID|` label. ",
-      "The function can't use these. Fit the model again without the labels, or ",
-      "with a different label for each random effect, such as ",
-      "`(1 |a| coupleID) + (0 + contrast |b| coupleID)`.",
+      "The function can't use random effects that are linked by the same `|ID|` ",
+      "label. If they should be correlated, write them as one random effect, ",
+      "such as `(1 + time | coupleID)`. If not, such as shared random effects ",
+      "and those with the member contrast, remove the label.",
       call. = FALSE
     )
   }
@@ -1634,7 +1763,8 @@ brms_extract_exchangeable_residual_blocks <- function(model) {
       stop(
         "The function can't read the random effect `",
         deparse1(block$form[[1L]]), "`. It can't use special `brms` terms, such ",
-        "as `mo()`. Fit the model again with an ordinary predictor instead.",
+        "as `mo()`. If your analysis allows it, fit the model again with an ",
+        "ordinary predictor.",
         call. = FALSE
       )
     }
@@ -1678,7 +1808,8 @@ brms_extract_exchangeable_residual_blocks <- function(model) {
       coefficients = coefficients,
       values = values,
       term = paste0("(", formula_rhs, " ", bar, " ", group, ")"),
-      covariance = covariance_array
+      covariance = covariance_array,
+      is_unstructured = isTRUE(block$cor[[1L]])
     )
   }
 

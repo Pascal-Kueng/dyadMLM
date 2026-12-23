@@ -244,7 +244,7 @@ test_that("brms ignores non-mean random effects", {
       },
       .package = "brms"
     ),
-    "random effects for other parameters than the mean of the outcome",
+    "only includes random effects for the mean of the outcome",
     fixed = TRUE
   )
   expect_length(blocks$blocks, 1L)
@@ -396,14 +396,14 @@ test_that("the rules for a singular fit flag the right terms", {
   # 1. Practically zero SD
   expect_warning(
     warn(tiny, 0.5),
-    "`(Intercept)` in `covariance_1`: The standard deviation is almost zero",
+    "`(Intercept)` in `covariance_1`: This random effect explains almost no variation",
     fixed = TRUE
   )
   # A slope counts with the size of its predictor: 0.001 x 100 is not small.
   expect_no_warning(warn(0.5, tiny))
   expect_warning(
     warn(0.5, tiny / 100),
-    "`slope` in `covariance_1`: The standard deviation is almost zero",
+    "`slope` in `covariance_1`: This random effect explains almost no variation",
     fixed = TRUE
   )
 
@@ -415,7 +415,7 @@ test_that("the rules for a singular fit flag the right terms", {
   )
   expect_warning(
     warn(0.5, 0.5, partner_correlation = -0.9999),
-    "The partner correlation is almost -1, because the two members have hardly anything",
+    "The partner correlation is almost -1, because the shared random effect is almost zero",
     fixed = TRUE
   )
   # A term left out of the difference block is at +1 by design.
@@ -450,7 +450,7 @@ test_that("singular fits of diary models are flagged", {
   # No stable dyad-level variance at all.
   expect_warning(
     recover_from_diary(stable_dyad_sd = 0),
-    "`(Intercept)` in `covariance_1`: The standard deviation is almost zero",
+    "`(Intercept)` in `covariance_1`: This random effect explains almost no variation",
     fixed = TRUE
   )
   # Stable dyad-level variance, but no stable differences between members.
@@ -694,7 +694,7 @@ test_that("exchangeable covariance results print structured pairings", {
   printed <- capture.output(returned <- print(result))
   expect_identical(returned, result)
   expect_true(any(grepl(
-    "Variances and covariances of the members of exchangeable dyads",
+    "Estimates for the members of exchangeable dyads",
     printed,
     fixed = TRUE
   )))
@@ -743,7 +743,7 @@ test_that("exchangeable covariance results print structured pairings", {
   multiple[[2L]]$difference_term <- "us(0 + IDIFF | coupleID:day)"
   multiple_printed <- capture.output(print(multiple, representation = "varcov"))
   expect_true(any(grepl(
-    "Variances and covariances of the members of exchangeable dyads (2 results)",
+    "Estimates for the members of exchangeable dyads (2 results)",
     multiple_printed,
     fixed = TRUE
   )))
@@ -781,7 +781,7 @@ test_that("exchangeable covariance results print structured pairings", {
   ))
   expect_true(any(
     one_sided_printed ==
-      "Only difference: `stress` (negative partner correlation)"
+      "Not shared: `stress` (partner correlation of 0 or below)"
   ))
 })
 
