@@ -452,28 +452,31 @@ and difference pair back to the member scale, so all blocks can be read
 the same way.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span></span>
-<span>  <span class="fu">dyadMLM</span><span class="fu">::</span><span class="fu"><a href="../reference/recover_exchangeable_covariance.html">recover_exchangeable_covariance</a></span><span class="op">(</span><span class="va">full_model</span><span class="op">)</span>,</span>
+<span>  <span class="fu">dyadMLM</span><span class="fu">::</span><span class="fu"><a href="../reference/recover_exchangeable_covariance.html">recover_exchangeable_covariance</a></span><span class="op">(</span><span class="va">full_model</span>, dyad <span class="op">=</span> <span class="va">coupleID</span><span class="op">)</span>,</span>
 <span>  representation <span class="op">=</span> <span class="st">"sdcor"</span></span>
 <span><span class="op">)</span></span>
-<span><span class="co">#&gt; Recovered exchangeable member-level covariances (2 block pairs)</span></span>
+<span><span class="co">#&gt; The back-transformed result does not include 120 dyads, because the model has no member contrast for them. This is usually the case when they are modelled as distinguishable. In this case, that's the correct and expected result, and to see their variances and correlations, use `VarCorr(model)`.</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Pair `pair_1`</span></span>
+<span><span class="co">#&gt; If you wanted to model them as exchangeable, supply the data used to fit the model in `data`. If you made the member contrast yourself, also name it in the function, such as `member_contrast = my_contrast`.</span></span>
+<span><span class="co">#&gt; Estimates for the members of exchangeable dyads (2 results)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; ── Covariance 1: female_x_female, level coupleID ───────────────────────────────</span></span>
 <span><span class="co">#&gt; Shared:     us(0 + .is_female_x_female | coupleID)</span></span>
 <span><span class="co">#&gt; Difference: us(0 + .member_contrast_female_x_female_arbitrary | coupleID)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Standard deviations and correlations:</span></span>
-<span><span class="co">#&gt;                        1     2    </span></span>
-<span><span class="co">#&gt; 1 member1: (Intercept) 0.952 0.275</span></span>
-<span><span class="co">#&gt; 2 member2: (Intercept) 0.275 0.952</span></span>
+<span><span class="co">#&gt; Standard deviations (diagonal) and correlations:</span></span>
+<span><span class="co">#&gt;                         1     2    </span></span>
+<span><span class="co">#&gt; 1 member_1: (Intercept) 0.952 0.275</span></span>
+<span><span class="co">#&gt; 2 member_2: (Intercept) 0.275 0.952</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Pair `pair_2`</span></span>
+<span><span class="co">#&gt; ── Covariance 2: male_x_male, level coupleID ───────────────────────────────────</span></span>
 <span><span class="co">#&gt; Shared:     us(0 + .is_male_x_male | coupleID)</span></span>
 <span><span class="co">#&gt; Difference: us(0 + .member_contrast_male_x_male_arbitrary | coupleID)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Standard deviations and correlations:</span></span>
-<span><span class="co">#&gt;                        1     2    </span></span>
-<span><span class="co">#&gt; 1 member1: (Intercept) 0.924 0.341</span></span>
-<span><span class="co">#&gt; 2 member2: (Intercept) 0.341 0.924</span></span></code></pre></div>
+<span><span class="co">#&gt; Standard deviations (diagonal) and correlations:</span></span>
+<span><span class="co">#&gt;                         1     2    </span></span>
+<span><span class="co">#&gt; 1 member_1: (Intercept) 0.924 0.341</span></span>
+<span><span class="co">#&gt; 2 member_2: (Intercept) 0.341 0.924</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="compare-effects-across-compositions">Compare effects across compositions<a class="anchor" aria-label="anchor" href="#compare-effects-across-compositions"></a>
@@ -607,37 +610,37 @@ female-male member contrast.</p>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span></span>
-<span>  <span class="fu">dyadMLM</span><span class="fu">::</span><span class="fu"><a href="../reference/recover_exchangeable_covariance.html">recover_exchangeable_covariance</a></span><span class="op">(</span><span class="va">fm_exchangeable_model</span><span class="op">)</span>,</span>
+<span>  <span class="fu">dyadMLM</span><span class="fu">::</span><span class="fu"><a href="../reference/recover_exchangeable_covariance.html">recover_exchangeable_covariance</a></span><span class="op">(</span><span class="va">fm_exchangeable_model</span>, dyad <span class="op">=</span> <span class="va">coupleID</span><span class="op">)</span>,</span>
 <span>  representation <span class="op">=</span> <span class="st">"sdcor"</span></span>
 <span><span class="op">)</span></span>
-<span><span class="co">#&gt; Recovered exchangeable member-level covariances (3 block pairs)</span></span>
+<span><span class="co">#&gt; Estimates for the members of exchangeable dyads (3 results)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Pair `pair_1`</span></span>
+<span><span class="co">#&gt; ── Covariance 1: female_x_female, level coupleID ───────────────────────────────</span></span>
 <span><span class="co">#&gt; Shared:     us(0 + .is_female_x_female | coupleID)</span></span>
 <span><span class="co">#&gt; Difference: us(0 + .member_contrast_female_x_female_arbitrary | coupleID)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Standard deviations and correlations:</span></span>
-<span><span class="co">#&gt;                        1     2    </span></span>
-<span><span class="co">#&gt; 1 member1: (Intercept) 0.952 0.275</span></span>
-<span><span class="co">#&gt; 2 member2: (Intercept) 0.275 0.952</span></span>
+<span><span class="co">#&gt; Standard deviations (diagonal) and correlations:</span></span>
+<span><span class="co">#&gt;                         1     2    </span></span>
+<span><span class="co">#&gt; 1 member_1: (Intercept) 0.952 0.275</span></span>
+<span><span class="co">#&gt; 2 member_2: (Intercept) 0.275 0.952</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Pair `pair_2`</span></span>
+<span><span class="co">#&gt; ── Covariance 2: male_x_male, level coupleID ───────────────────────────────────</span></span>
 <span><span class="co">#&gt; Shared:     us(0 + .is_male_x_male | coupleID)</span></span>
 <span><span class="co">#&gt; Difference: us(0 + .member_contrast_male_x_male_arbitrary | coupleID)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Standard deviations and correlations:</span></span>
-<span><span class="co">#&gt;                        1     2    </span></span>
-<span><span class="co">#&gt; 1 member1: (Intercept) 0.924 0.341</span></span>
-<span><span class="co">#&gt; 2 member2: (Intercept) 0.341 0.924</span></span>
+<span><span class="co">#&gt; Standard deviations (diagonal) and correlations:</span></span>
+<span><span class="co">#&gt;                         1     2    </span></span>
+<span><span class="co">#&gt; 1 member_1: (Intercept) 0.924 0.341</span></span>
+<span><span class="co">#&gt; 2 member_2: (Intercept) 0.341 0.924</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Pair `pair_3`</span></span>
+<span><span class="co">#&gt; ── Covariance 3: female_x_male, level coupleID ─────────────────────────────────</span></span>
 <span><span class="co">#&gt; Shared:     us(0 + I(.is_female_x_male_female + .is_female_x_male_male) | coupleID)</span></span>
 <span><span class="co">#&gt; Difference: us(0 + .member_contrast_female_x_male_arbitrary | coupleID)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Standard deviations and correlations:</span></span>
-<span><span class="co">#&gt;                        1      2     </span></span>
-<span><span class="co">#&gt; 1 member1: (Intercept) 1.089  -0.039</span></span>
-<span><span class="co">#&gt; 2 member2: (Intercept) -0.039 1.089</span></span></code></pre></div>
+<span><span class="co">#&gt; Standard deviations (diagonal) and correlations:</span></span>
+<span><span class="co">#&gt;                         1      2     </span></span>
+<span><span class="co">#&gt; 1 member_1: (Intercept) 1.089  -0.039</span></span>
+<span><span class="co">#&gt; 2 member_2: (Intercept) -0.039 1.089</span></span></code></pre></div>
 <p>The pooled female-male SD (1.09) is larger than either role’s SD in
 the full model, where female-male dyads are distinguishable (0.94 and
 0.91). The partner correlation is close to zero (-0.04), whereas before
@@ -724,28 +727,28 @@ the difference block their member contrasts.</p>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span></span>
-<span>  <span class="fu">dyadMLM</span><span class="fu">::</span><span class="fu"><a href="../reference/recover_exchangeable_covariance.html">recover_exchangeable_covariance</a></span><span class="op">(</span><span class="va">same_gender_model</span><span class="op">)</span>,</span>
+<span>  <span class="fu">dyadMLM</span><span class="fu">::</span><span class="fu"><a href="../reference/recover_exchangeable_covariance.html">recover_exchangeable_covariance</a></span><span class="op">(</span><span class="va">same_gender_model</span>, dyad <span class="op">=</span> <span class="va">coupleID</span><span class="op">)</span>,</span>
 <span>  representation <span class="op">=</span> <span class="st">"sdcor"</span></span>
 <span><span class="op">)</span></span>
-<span><span class="co">#&gt; Recovered exchangeable member-level covariances (2 block pairs)</span></span>
+<span><span class="co">#&gt; Estimates for the members of exchangeable dyads (2 results)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Pair `pair_1`</span></span>
+<span><span class="co">#&gt; ── Covariance 1: female_x_female + male_x_male, level coupleID ─────────────────</span></span>
 <span><span class="co">#&gt; Shared:     us(0 + I(.is_female_x_female + .is_male_x_male) | coupleID)</span></span>
 <span><span class="co">#&gt; Difference: us(0 + I(.member_contrast_female_x_female_arbitrary + .member_contrast_male_x_male_arbitrary) | coupleID)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Standard deviations and correlations:</span></span>
-<span><span class="co">#&gt;                        1     2    </span></span>
-<span><span class="co">#&gt; 1 member1: (Intercept) 1.074 0.464</span></span>
-<span><span class="co">#&gt; 2 member2: (Intercept) 0.464 1.074</span></span>
+<span><span class="co">#&gt; Standard deviations (diagonal) and correlations:</span></span>
+<span><span class="co">#&gt;                         1     2    </span></span>
+<span><span class="co">#&gt; 1 member_1: (Intercept) 1.074 0.464</span></span>
+<span><span class="co">#&gt; 2 member_2: (Intercept) 0.464 1.074</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Pair `pair_2`</span></span>
+<span><span class="co">#&gt; ── Covariance 2: female_x_male, level coupleID ─────────────────────────────────</span></span>
 <span><span class="co">#&gt; Shared:     us(0 + I(.is_female_x_male_female + .is_female_x_male_male) | coupleID)</span></span>
 <span><span class="co">#&gt; Difference: us(0 + .member_contrast_female_x_male_arbitrary | coupleID)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Standard deviations and correlations:</span></span>
-<span><span class="co">#&gt;                        1      2     </span></span>
-<span><span class="co">#&gt; 1 member1: (Intercept) 1.089  -0.039</span></span>
-<span><span class="co">#&gt; 2 member2: (Intercept) -0.039 1.089</span></span></code></pre></div>
+<span><span class="co">#&gt; Standard deviations (diagonal) and correlations:</span></span>
+<span><span class="co">#&gt;                         1      2     </span></span>
+<span><span class="co">#&gt; 1 member_1: (Intercept) 1.089  -0.039</span></span>
+<span><span class="co">#&gt; 2 member_2: (Intercept) -0.039 1.089</span></span></code></pre></div>
 <p>The pooled SD and partner correlation (1.07 and 0.46) are larger than
 in either composition before (0.95 and 0.92, and 0.28 and 0.34). At
 average support, predicted closeness is higher for female-female than
@@ -784,19 +787,19 @@ composition.</p>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span></span>
-<span>  <span class="fu">dyadMLM</span><span class="fu">::</span><span class="fu"><a href="../reference/recover_exchangeable_covariance.html">recover_exchangeable_covariance</a></span><span class="op">(</span><span class="va">all_pooled_model</span><span class="op">)</span>,</span>
+<span>  <span class="fu">dyadMLM</span><span class="fu">::</span><span class="fu"><a href="../reference/recover_exchangeable_covariance.html">recover_exchangeable_covariance</a></span><span class="op">(</span><span class="va">all_pooled_model</span>, dyad <span class="op">=</span> <span class="va">coupleID</span><span class="op">)</span>,</span>
 <span>  representation <span class="op">=</span> <span class="st">"sdcor"</span></span>
 <span><span class="op">)</span></span>
-<span><span class="co">#&gt; Recovered exchangeable member-level covariance</span></span>
+<span><span class="co">#&gt; Estimates for the members of exchangeable dyads</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Pair `pair_1`</span></span>
+<span><span class="co">#&gt; ── Covariance 1: level coupleID ────────────────────────────────────────────────</span></span>
 <span><span class="co">#&gt; Shared:     us(1 | coupleID)</span></span>
 <span><span class="co">#&gt; Difference: us(0 + I(.member_contrast_female_x_female_arbitrary + .member_contrast_female_x_male_arbitrary + .member_contrast_male_x_male_arbitrary) | coupleID)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Standard deviations and correlations:</span></span>
-<span><span class="co">#&gt;                        1     2    </span></span>
-<span><span class="co">#&gt; 1 member1: (Intercept) 1.085 0.288</span></span>
-<span><span class="co">#&gt; 2 member2: (Intercept) 0.288 1.085</span></span></code></pre></div>
+<span><span class="co">#&gt; Standard deviations (diagonal) and correlations:</span></span>
+<span><span class="co">#&gt;                         1     2    </span></span>
+<span><span class="co">#&gt; 1 member_1: (Intercept) 1.085 0.288</span></span>
+<span><span class="co">#&gt; 2 member_2: (Intercept) 0.288 1.085</span></span></code></pre></div>
 <p>This model again fits worse than the previous one (p &lt; 0.001).</p>
 </div>
 <div class="section level3">
@@ -996,51 +999,54 @@ of the study (day 6.5).</p>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span></span>
-<span>  <span class="fu">dyadMLM</span><span class="fu">::</span><span class="fu"><a href="../reference/recover_exchangeable_covariance.html">recover_exchangeable_covariance</a></span><span class="op">(</span><span class="va">ild_same_day_model</span><span class="op">)</span>,</span>
+<span>  <span class="fu">dyadMLM</span><span class="fu">::</span><span class="fu"><a href="../reference/recover_exchangeable_covariance.html">recover_exchangeable_covariance</a></span><span class="op">(</span><span class="va">ild_same_day_model</span>, dyad <span class="op">=</span> <span class="va">coupleID</span><span class="op">)</span>,</span>
 <span>  representation <span class="op">=</span> <span class="st">"sdcor"</span></span>
 <span><span class="op">)</span></span>
-<span><span class="co">#&gt; Recovered exchangeable member-level covariances (4 block pairs)</span></span>
+<span><span class="co">#&gt; The back-transformed result does not include 120 dyads, because the model has no member contrast for them. This is usually the case when they are modelled as distinguishable. In this case, that's the correct and expected result, and to see their variances and correlations, use `VarCorr(model)`.</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Pair `pair_1`</span></span>
+<span><span class="co">#&gt; If you wanted to model them as exchangeable, supply the data used to fit the model in `data`. If you made the member contrast yourself, also name it in the function, such as `member_contrast = my_contrast`.</span></span>
+<span><span class="co">#&gt; Estimates for the members of exchangeable dyads (4 results)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; ── Covariance 1: female_x_female, level coupleID ───────────────────────────────</span></span>
 <span><span class="co">#&gt; Shared:     us(0 + .is_female_x_female | coupleID)</span></span>
 <span><span class="co">#&gt; Difference: us(0 + .member_contrast_female_x_female_arbitrary | coupleID)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Standard deviations and correlations:</span></span>
-<span><span class="co">#&gt;                        1     2    </span></span>
-<span><span class="co">#&gt; 1 member1: (Intercept) 0.916 0.280</span></span>
-<span><span class="co">#&gt; 2 member2: (Intercept) 0.280 0.916</span></span>
+<span><span class="co">#&gt; Standard deviations (diagonal) and correlations:</span></span>
+<span><span class="co">#&gt;                         1     2    </span></span>
+<span><span class="co">#&gt; 1 member_1: (Intercept) 0.916 0.280</span></span>
+<span><span class="co">#&gt; 2 member_2: (Intercept) 0.280 0.916</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Pair `pair_2`</span></span>
+<span><span class="co">#&gt; ── Covariance 2: male_x_male, level coupleID ───────────────────────────────────</span></span>
 <span><span class="co">#&gt; Shared:     us(0 + .is_male_x_male | coupleID)</span></span>
 <span><span class="co">#&gt; Difference: us(0 + .member_contrast_male_x_male_arbitrary | coupleID)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Standard deviations and correlations:</span></span>
-<span><span class="co">#&gt;                        1     2    </span></span>
-<span><span class="co">#&gt; 1 member1: (Intercept) 0.886 0.349</span></span>
-<span><span class="co">#&gt; 2 member2: (Intercept) 0.349 0.886</span></span>
+<span><span class="co">#&gt; Standard deviations (diagonal) and correlations:</span></span>
+<span><span class="co">#&gt;                         1     2    </span></span>
+<span><span class="co">#&gt; 1 member_1: (Intercept) 0.886 0.349</span></span>
+<span><span class="co">#&gt; 2 member_2: (Intercept) 0.349 0.886</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Pair `pair_3`</span></span>
+<span><span class="co">#&gt; ── Covariance 3: female_x_female, level coupleID:diaryday ──────────────────────</span></span>
 <span><span class="co">#&gt; Shared:     us(0 + .is_female_x_female | coupleID:diaryday)</span></span>
 <span><span class="co">#&gt; Difference: us(0 + .member_contrast_female_x_female_arbitrary | coupleID:diaryday)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Standard deviations and correlations:</span></span>
-<span><span class="co">#&gt;                        1     2    </span></span>
-<span><span class="co">#&gt; 1 member1: (Intercept) 0.971 0.212</span></span>
-<span><span class="co">#&gt; 2 member2: (Intercept) 0.212 0.971</span></span>
+<span><span class="co">#&gt; Standard deviations (diagonal) and correlations:</span></span>
+<span><span class="co">#&gt;                         1     2    </span></span>
+<span><span class="co">#&gt; 1 member_1: (Intercept) 0.971 0.212</span></span>
+<span><span class="co">#&gt; 2 member_2: (Intercept) 0.212 0.971</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Pair `pair_4`</span></span>
+<span><span class="co">#&gt; ── Covariance 4: male_x_male, level coupleID:diaryday ──────────────────────────</span></span>
 <span><span class="co">#&gt; Shared:     us(0 + .is_male_x_male | coupleID:diaryday)</span></span>
 <span><span class="co">#&gt; Difference: us(0 + .member_contrast_male_x_male_arbitrary | coupleID:diaryday)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Standard deviations and correlations:</span></span>
-<span><span class="co">#&gt;                        1     2    </span></span>
-<span><span class="co">#&gt; 1 member1: (Intercept) 0.974 0.252</span></span>
-<span><span class="co">#&gt; 2 member2: (Intercept) 0.252 0.974</span></span></code></pre></div>
+<span><span class="co">#&gt; Standard deviations (diagonal) and correlations:</span></span>
+<span><span class="co">#&gt;                         1     2    </span></span>
+<span><span class="co">#&gt; 1 member_1: (Intercept) 0.974 0.252</span></span>
+<span><span class="co">#&gt; 2 member_2: (Intercept) 0.252 0.974</span></span></code></pre></div>
 <p><code><a href="../reference/recover_exchangeable_covariance.html">recover_exchangeable_covariance()</a></code> returns the
-exchangeable pairs. The female-male blocks are already on the member
-scale, so obtain them directly from
+exchangeable covariances. The female-male blocks are already on the
+member scale, so obtain them directly from
 <code>summary(ild_same_day_model)</code>.</p>
-<p>To add random slopes, include the slope in every stable block of a
+<p>To add random slopes, include the slope in the stable blocks of a
 composition. For example, to include an actor slope in this example,
 replace the stable blocks with:</p>
 <div class="sourceCode" id="cb17"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" tabindex="-1"></a><span class="co"># Female-male dyads: role-specific random intercepts and actor slopes</span></span>

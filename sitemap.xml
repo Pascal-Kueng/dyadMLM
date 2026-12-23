@@ -33,7 +33,6 @@
 <url><loc>https://pascal-kueng.github.io/dyadMLM/reference/dyads_ild.html</loc></url>
 <url><loc>https://pascal-kueng.github.io/dyadMLM/reference/dyads_nbinom_cross.html</loc></url>
 <url><loc>https://pascal-kueng.github.io/dyadMLM/reference/dyads_nbinom_ild.html</loc></url>
-<url><loc>https://pascal-kueng.github.io/dyadMLM/reference/extract_exchangeable_residual_blocks.html</loc></url>
 <url><loc>https://pascal-kueng.github.io/dyadMLM/reference/format_group_count.html</loc></url>
 <url><loc>https://pascal-kueng.github.io/dyadMLM/reference/format_group_list.html</loc></url>
 <url><loc>https://pascal-kueng.github.io/dyadMLM/reference/index.html</loc></url>
@@ -51,6 +50,7 @@
 <url><loc>https://pascal-kueng.github.io/dyadMLM/reference/resolve_dsm_role_order.html</loc></url>
 <url><loc>https://pascal-kueng.github.io/dyadMLM/reference/restore_observed_dyad_rows.html</loc></url>
 <url><loc>https://pascal-kueng.github.io/dyadMLM/reference/simulate_dyad_responses.html</loc></url>
+<url><loc>https://pascal-kueng.github.io/dyadMLM/reference/sub-.exchangeable_covariance.html</loc></url>
 <url><loc>https://pascal-kueng.github.io/dyadMLM/reference/summary.dyadMLM_data.html</loc></url>
 <url><loc>https://pascal-kueng.github.io/dyadMLM/reference/temporarily_complete_dyad_occasions.html</loc></url>
 <url><loc>https://pascal-kueng.github.io/dyadMLM/reference/validate_dim_compatibility.html</loc></url>

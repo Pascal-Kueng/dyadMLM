@@ -292,19 +292,19 @@
 <span><span class="co">#&gt; Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</span></span></code></pre></div>
 <p>Recover the member-level SDs and partner correlation:</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">covariance</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/recover_exchangeable_covariance.html">recover_exchangeable_covariance</a></span><span class="op">(</span><span class="va">model</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">covariance</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/recover_exchangeable_covariance.html">recover_exchangeable_covariance</a></span><span class="op">(</span><span class="va">model</span>, dyad <span class="op">=</span> <span class="va">coupleID</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">covariance</span>, representation <span class="op">=</span> <span class="st">"sdcor"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Recovered exchangeable member-level covariance</span></span>
+<span><span class="co">#&gt; Estimates for the members of exchangeable dyads</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Pair `pair_1`</span></span>
+<span><span class="co">#&gt; ── Covariance 1: level coupleID ───────────────────────────────────────────</span></span>
 <span><span class="co">#&gt; Shared:     us(1 | coupleID)</span></span>
 <span><span class="co">#&gt; Difference: us(0 + .member_contrast_arbitrary | coupleID)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Standard deviations and correlations:</span></span>
-<span><span class="co">#&gt;                        1      2     </span></span>
-<span><span class="co">#&gt; 1 member1: (Intercept) 1.089  -0.039</span></span>
-<span><span class="co">#&gt; 2 member2: (Intercept) -0.039 1.089</span></span></code></pre></div>
+<span><span class="co">#&gt; Standard deviations (diagonal) and correlations:</span></span>
+<span><span class="co">#&gt;                         1      2     </span></span>
+<span><span class="co">#&gt; 1 member_1: (Intercept) 1.089  -0.039</span></span>
+<span><span class="co">#&gt; 2 member_2: (Intercept) -0.039 1.089</span></span></code></pre></div>
 <p>Exchangeability gives both partners the same residual variance, while the residual correlation between partners is still estimated freely.</p>
 <p>For illustration, the path diagram from the <a href="https://pascal-kueng.github.io/dyadMLM/articles/apim.html#fitting-the-restricted-exchangeable-apim-with-glmmtmb">APIM vignette</a> shows these estimates:</p>
 <p><img src="reference/figures/README-cross-sectional-diagram-1.svg" alt="Fitted exchangeable APIM. Intercept 5.12, actor effect 1.28, partner effect 0.18, common residual SD 1.09, and residual correlation -0.04." width="100%"></p>

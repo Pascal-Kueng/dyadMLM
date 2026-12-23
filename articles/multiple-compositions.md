@@ -347,28 +347,31 @@ all blocks can be read the same way.
 ``` r
 
 print(
-  dyadMLM::recover_exchangeable_covariance(full_model),
+  dyadMLM::recover_exchangeable_covariance(full_model, dyad = coupleID),
   representation = "sdcor"
 )
-#> Recovered exchangeable member-level covariances (2 block pairs)
+#> The back-transformed result does not include 120 dyads, because the model has no member contrast for them. This is usually the case when they are modelled as distinguishable. In this case, that's the correct and expected result, and to see their variances and correlations, use `VarCorr(model)`.
 #> 
-#> Pair `pair_1`
+#> If you wanted to model them as exchangeable, supply the data used to fit the model in `data`. If you made the member contrast yourself, also name it in the function, such as `member_contrast = my_contrast`.
+#> Estimates for the members of exchangeable dyads (2 results)
+#> 
+#> ── Covariance 1: female_x_female, level coupleID ───────────────────────────────
 #> Shared:     us(0 + .is_female_x_female | coupleID)
 #> Difference: us(0 + .member_contrast_female_x_female_arbitrary | coupleID)
 #> 
-#> Standard deviations and correlations:
-#>                        1     2    
-#> 1 member1: (Intercept) 0.952 0.275
-#> 2 member2: (Intercept) 0.275 0.952
+#> Standard deviations (diagonal) and correlations:
+#>                         1     2    
+#> 1 member_1: (Intercept) 0.952 0.275
+#> 2 member_2: (Intercept) 0.275 0.952
 #> 
-#> Pair `pair_2`
+#> ── Covariance 2: male_x_male, level coupleID ───────────────────────────────────
 #> Shared:     us(0 + .is_male_x_male | coupleID)
 #> Difference: us(0 + .member_contrast_male_x_male_arbitrary | coupleID)
 #> 
-#> Standard deviations and correlations:
-#>                        1     2    
-#> 1 member1: (Intercept) 0.924 0.341
-#> 2 member2: (Intercept) 0.341 0.924
+#> Standard deviations (diagonal) and correlations:
+#>                         1     2    
+#> 1 member_1: (Intercept) 0.924 0.341
+#> 2 member_2: (Intercept) 0.341 0.924
 ```
 
 ## Compare effects across compositions
@@ -506,37 +509,37 @@ fm_exchangeable_model <- glmmTMB::glmmTMB(
 )
 
 print(
-  dyadMLM::recover_exchangeable_covariance(fm_exchangeable_model),
+  dyadMLM::recover_exchangeable_covariance(fm_exchangeable_model, dyad = coupleID),
   representation = "sdcor"
 )
-#> Recovered exchangeable member-level covariances (3 block pairs)
+#> Estimates for the members of exchangeable dyads (3 results)
 #> 
-#> Pair `pair_1`
+#> ── Covariance 1: female_x_female, level coupleID ───────────────────────────────
 #> Shared:     us(0 + .is_female_x_female | coupleID)
 #> Difference: us(0 + .member_contrast_female_x_female_arbitrary | coupleID)
 #> 
-#> Standard deviations and correlations:
-#>                        1     2    
-#> 1 member1: (Intercept) 0.952 0.275
-#> 2 member2: (Intercept) 0.275 0.952
+#> Standard deviations (diagonal) and correlations:
+#>                         1     2    
+#> 1 member_1: (Intercept) 0.952 0.275
+#> 2 member_2: (Intercept) 0.275 0.952
 #> 
-#> Pair `pair_2`
+#> ── Covariance 2: male_x_male, level coupleID ───────────────────────────────────
 #> Shared:     us(0 + .is_male_x_male | coupleID)
 #> Difference: us(0 + .member_contrast_male_x_male_arbitrary | coupleID)
 #> 
-#> Standard deviations and correlations:
-#>                        1     2    
-#> 1 member1: (Intercept) 0.924 0.341
-#> 2 member2: (Intercept) 0.341 0.924
+#> Standard deviations (diagonal) and correlations:
+#>                         1     2    
+#> 1 member_1: (Intercept) 0.924 0.341
+#> 2 member_2: (Intercept) 0.341 0.924
 #> 
-#> Pair `pair_3`
+#> ── Covariance 3: female_x_male, level coupleID ─────────────────────────────────
 #> Shared:     us(0 + I(.is_female_x_male_female + .is_female_x_male_male) | coupleID)
 #> Difference: us(0 + .member_contrast_female_x_male_arbitrary | coupleID)
 #> 
-#> Standard deviations and correlations:
-#>                        1      2     
-#> 1 member1: (Intercept) 1.089  -0.039
-#> 2 member2: (Intercept) -0.039 1.089
+#> Standard deviations (diagonal) and correlations:
+#>                         1      2     
+#> 1 member_1: (Intercept) 1.089  -0.039
+#> 2 member_2: (Intercept) -0.039 1.089
 ```
 
 The pooled female-male SD (1.09) is larger than either role’s SD in the
@@ -643,28 +646,28 @@ same_gender_model <- glmmTMB::glmmTMB(
 )
 
 print(
-  dyadMLM::recover_exchangeable_covariance(same_gender_model),
+  dyadMLM::recover_exchangeable_covariance(same_gender_model, dyad = coupleID),
   representation = "sdcor"
 )
-#> Recovered exchangeable member-level covariances (2 block pairs)
+#> Estimates for the members of exchangeable dyads (2 results)
 #> 
-#> Pair `pair_1`
+#> ── Covariance 1: female_x_female + male_x_male, level coupleID ─────────────────
 #> Shared:     us(0 + I(.is_female_x_female + .is_male_x_male) | coupleID)
 #> Difference: us(0 + I(.member_contrast_female_x_female_arbitrary + .member_contrast_male_x_male_arbitrary) | coupleID)
 #> 
-#> Standard deviations and correlations:
-#>                        1     2    
-#> 1 member1: (Intercept) 1.074 0.464
-#> 2 member2: (Intercept) 0.464 1.074
+#> Standard deviations (diagonal) and correlations:
+#>                         1     2    
+#> 1 member_1: (Intercept) 1.074 0.464
+#> 2 member_2: (Intercept) 0.464 1.074
 #> 
-#> Pair `pair_2`
+#> ── Covariance 2: female_x_male, level coupleID ─────────────────────────────────
 #> Shared:     us(0 + I(.is_female_x_male_female + .is_female_x_male_male) | coupleID)
 #> Difference: us(0 + .member_contrast_female_x_male_arbitrary | coupleID)
 #> 
-#> Standard deviations and correlations:
-#>                        1      2     
-#> 1 member1: (Intercept) 1.089  -0.039
-#> 2 member2: (Intercept) -0.039 1.089
+#> Standard deviations (diagonal) and correlations:
+#>                         1      2     
+#> 1 member_1: (Intercept) 1.089  -0.039
+#> 2 member_2: (Intercept) -0.039 1.089
 ```
 
 The pooled SD and partner correlation (1.07 and 0.46) are larger than in
@@ -706,19 +709,19 @@ all_pooled_model <- glmmTMB::glmmTMB(
 )
 
 print(
-  dyadMLM::recover_exchangeable_covariance(all_pooled_model),
+  dyadMLM::recover_exchangeable_covariance(all_pooled_model, dyad = coupleID),
   representation = "sdcor"
 )
-#> Recovered exchangeable member-level covariance
+#> Estimates for the members of exchangeable dyads
 #> 
-#> Pair `pair_1`
+#> ── Covariance 1: level coupleID ────────────────────────────────────────────────
 #> Shared:     us(1 | coupleID)
 #> Difference: us(0 + I(.member_contrast_female_x_female_arbitrary + .member_contrast_female_x_male_arbitrary + .member_contrast_male_x_male_arbitrary) | coupleID)
 #> 
-#> Standard deviations and correlations:
-#>                        1     2    
-#> 1 member1: (Intercept) 1.085 0.288
-#> 2 member2: (Intercept) 0.288 1.085
+#> Standard deviations (diagonal) and correlations:
+#>                         1     2    
+#> 1 member_1: (Intercept) 1.085 0.288
+#> 2 member_2: (Intercept) 0.288 1.085
 ```
 
 This model again fits worse than the previous one (p \< 0.001).
@@ -928,54 +931,57 @@ ild_same_day_model <- glmmTMB::glmmTMB(
 )
 
 print(
-  dyadMLM::recover_exchangeable_covariance(ild_same_day_model),
+  dyadMLM::recover_exchangeable_covariance(ild_same_day_model, dyad = coupleID),
   representation = "sdcor"
 )
-#> Recovered exchangeable member-level covariances (4 block pairs)
+#> The back-transformed result does not include 120 dyads, because the model has no member contrast for them. This is usually the case when they are modelled as distinguishable. In this case, that's the correct and expected result, and to see their variances and correlations, use `VarCorr(model)`.
 #> 
-#> Pair `pair_1`
+#> If you wanted to model them as exchangeable, supply the data used to fit the model in `data`. If you made the member contrast yourself, also name it in the function, such as `member_contrast = my_contrast`.
+#> Estimates for the members of exchangeable dyads (4 results)
+#> 
+#> ── Covariance 1: female_x_female, level coupleID ───────────────────────────────
 #> Shared:     us(0 + .is_female_x_female | coupleID)
 #> Difference: us(0 + .member_contrast_female_x_female_arbitrary | coupleID)
 #> 
-#> Standard deviations and correlations:
-#>                        1     2    
-#> 1 member1: (Intercept) 0.916 0.280
-#> 2 member2: (Intercept) 0.280 0.916
+#> Standard deviations (diagonal) and correlations:
+#>                         1     2    
+#> 1 member_1: (Intercept) 0.916 0.280
+#> 2 member_2: (Intercept) 0.280 0.916
 #> 
-#> Pair `pair_2`
+#> ── Covariance 2: male_x_male, level coupleID ───────────────────────────────────
 #> Shared:     us(0 + .is_male_x_male | coupleID)
 #> Difference: us(0 + .member_contrast_male_x_male_arbitrary | coupleID)
 #> 
-#> Standard deviations and correlations:
-#>                        1     2    
-#> 1 member1: (Intercept) 0.886 0.349
-#> 2 member2: (Intercept) 0.349 0.886
+#> Standard deviations (diagonal) and correlations:
+#>                         1     2    
+#> 1 member_1: (Intercept) 0.886 0.349
+#> 2 member_2: (Intercept) 0.349 0.886
 #> 
-#> Pair `pair_3`
+#> ── Covariance 3: female_x_female, level coupleID:diaryday ──────────────────────
 #> Shared:     us(0 + .is_female_x_female | coupleID:diaryday)
 #> Difference: us(0 + .member_contrast_female_x_female_arbitrary | coupleID:diaryday)
 #> 
-#> Standard deviations and correlations:
-#>                        1     2    
-#> 1 member1: (Intercept) 0.971 0.212
-#> 2 member2: (Intercept) 0.212 0.971
+#> Standard deviations (diagonal) and correlations:
+#>                         1     2    
+#> 1 member_1: (Intercept) 0.971 0.212
+#> 2 member_2: (Intercept) 0.212 0.971
 #> 
-#> Pair `pair_4`
+#> ── Covariance 4: male_x_male, level coupleID:diaryday ──────────────────────────
 #> Shared:     us(0 + .is_male_x_male | coupleID:diaryday)
 #> Difference: us(0 + .member_contrast_male_x_male_arbitrary | coupleID:diaryday)
 #> 
-#> Standard deviations and correlations:
-#>                        1     2    
-#> 1 member1: (Intercept) 0.974 0.252
-#> 2 member2: (Intercept) 0.252 0.974
+#> Standard deviations (diagonal) and correlations:
+#>                         1     2    
+#> 1 member_1: (Intercept) 0.974 0.252
+#> 2 member_2: (Intercept) 0.252 0.974
 ```
 
 [`recover_exchangeable_covariance()`](https://pascal-kueng.github.io/dyadMLM/reference/recover_exchangeable_covariance.md)
-returns the exchangeable pairs. The female-male blocks are already on
-the member scale, so obtain them directly from
+returns the exchangeable covariances. The female-male blocks are already
+on the member scale, so obtain them directly from
 `summary(ild_same_day_model)`.
 
-To add random slopes, include the slope in every stable block of a
+To add random slopes, include the slope in the stable blocks of a
 composition. For example, to include an actor slope in this example,
 replace the stable blocks with:
 

@@ -414,26 +414,31 @@ to recover the interpretable variance-covariance matrix:
 
 ``` r
 
-backtransformed <- dyadMLM::recover_exchangeable_covariance(apim_exchangeable_model)
+backtransformed <- dyadMLM::recover_exchangeable_covariance(
+  apim_exchangeable_model,
+  dyad = coupleID
+)
 
 # residual variance-covariance and SD-correlation representations
 print(backtransformed)
-#> Recovered exchangeable member-level covariance
+#> Estimates for the members of exchangeable dyads
 #> 
-#> Pair `pair_1`
+#> ── Covariance 1: level coupleID ────────────────────────────────────────────────
 #> Shared:     us(1 | coupleID)
 #> Difference: us(0 + .member_contrast_arbitrary | coupleID)
 #> 
-#> Variance-covariance:
-#>                        1      2     
-#> 1 member1: (Intercept) 1.185  -0.046
-#> 2 member2: (Intercept) -0.046 1.185 
+#> Variances (diagonal) and covariances:
+#>                         1      2     
+#> 1 member_1: (Intercept) 1.185  -0.046
+#> 2 member_2: (Intercept) -0.046 1.185 
 #> 
-#> Standard deviations and correlations:
-#>                        1      2     
-#> 1 member1: (Intercept) 1.089  -0.039
-#> 2 member2: (Intercept) -0.039 1.089
+#> Standard deviations (diagonal) and correlations:
+#>                         1      2     
+#> 1 member_1: (Intercept) 1.089  -0.039
+#> 2 member_2: (Intercept) -0.039 1.089
 ```
+
+#### Back-transformation formulas
 
 The back-transformation follows directly from the shared and
 member-difference random effects. If $`u_j`$ is the shared effect for
@@ -455,6 +460,21 @@ Because the two fitted blocks are independent,
 \operatorname{Cov}(u_{1j}, u_{2j})
 = \operatorname{Var}(u_j) - \operatorname{Var}(\widetilde{u}_j).
 ```
+
+With random slopes, the same holds for whole matrices. Write both blocks
+with the same terms in the same order. If $`\mathbf{S}`$ is the
+covariance matrix of the shared block and $`\mathbf{D}`$ that of the
+member-difference block, then $`\mathbf{S} + \mathbf{D}`$ is the
+covariance matrix within each member, and $`\mathbf{S} - \mathbf{D}`$
+the one between the two members. Add and subtract variances and
+covariances, not standard deviations and correlations.
+
+The formulas also apply to shared and member-difference blocks that
+[`recover_exchangeable_covariance()`](https://pascal-kueng.github.io/dyadMLM/reference/recover_exchangeable_covariance.md)
+leaves out, such as those of a zero-inflation part. The result is then
+on the linear-predictor scale of that part.
+
+#### Results of the fitted exchangeable APIM
 
 With the common centering, the shared intercept is the expected
 closeness of either member when both partners’ provided support equals
@@ -1097,45 +1117,53 @@ covariance. For unequally spaced occasions, see
 
 For the fitted AR model, we can recover the member-level covariance
 matrices for both the stable dyad effects and the same-occasion residual
-dependence. The two matched block pairs are returned separately:
+dependence. The two levels are returned separately. The AR(1) term is
+left out, with a message, because it is estimated per person and needs
+no back-transformation. Couple-level AR(1) terms, with a shared and a
+difference process, are recovered (see the [vignette on multiple
+compositions](https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.html#persistence-across-days)).
 
 ``` r
 
 
 recovered_covariance <- dyadMLM::recover_exchangeable_covariance(
-  ild_exchangeable_ar_model
+  ild_exchangeable_ar_model,
+  dyad = coupleID
 )
+#> The back-transformed variances and correlations do not include `ar1(0 + factor(diaryday) | coupleID:personID)`, because it does not seem to be a shared random effect of the dyad or one with the member contrast. This is intended and correct for random effects that several dyads share (such as those of a school), for separate random effects of each role, and for random effects of each person without a matching one for the dyad. To see all random effects, use `VarCorr(model)`.
+#> 
+#> If you expected this random effect to be included in the back-transformation, check if the grouping variable and the column in `dyad` are correct.
 
 print(recovered_covariance)
-#> Recovered exchangeable member-level covariances (2 block pairs)
+#> Estimates for the members of exchangeable dyads (2 results)
 #> 
-#> Pair `pair_1`
+#> ── Covariance 1: level coupleID ────────────────────────────────────────────────
 #> Shared:     us(1 | coupleID)
 #> Difference: us(0 + .member_contrast_arbitrary | coupleID)
 #> 
-#> Variance-covariance:
-#>                        1     2    
-#> 1 member1: (Intercept) 0.786 0.236
-#> 2 member2: (Intercept) 0.236 0.786
+#> Variances (diagonal) and covariances:
+#>                         1     2    
+#> 1 member_1: (Intercept) 0.786 0.236
+#> 2 member_2: (Intercept) 0.236 0.786
 #> 
-#> Standard deviations and correlations:
-#>                        1     2    
-#> 1 member1: (Intercept) 0.887 0.300
-#> 2 member2: (Intercept) 0.300 0.887
+#> Standard deviations (diagonal) and correlations:
+#>                         1     2    
+#> 1 member_1: (Intercept) 0.887 0.300
+#> 2 member_2: (Intercept) 0.300 0.887
 #> 
-#> Pair `pair_2`
+#> ── Covariance 2: level coupleID:diaryday ───────────────────────────────────────
 #> Shared:     us(1 | coupleID:diaryday)
 #> Difference: us(0 + .member_contrast_arbitrary | coupleID:diaryday)
 #> 
-#> Variance-covariance:
-#>                        1     2    
-#> 1 member1: (Intercept) 0.697 0.207
-#> 2 member2: (Intercept) 0.207 0.697
+#> Variances (diagonal) and covariances:
+#>                         1     2    
+#> 1 member_1: (Intercept) 0.697 0.207
+#> 2 member_2: (Intercept) 0.207 0.697
 #> 
-#> Standard deviations and correlations:
-#>                        1     2    
-#> 1 member1: (Intercept) 0.835 0.297
-#> 2 member2: (Intercept) 0.297 0.835
+#> Standard deviations (diagonal) and correlations:
+#>                         1     2    
+#> 1 member_1: (Intercept) 0.835 0.297
+#> 2 member_2: (Intercept) 0.297 0.835
 ```
 
 When an AR(1) term is in the model in addition to the same-occasion
@@ -1150,7 +1178,7 @@ two parts:
 - The part of the residual that does **not** persist across days. This
   is the same-day residual variance that is back-transformed via
   [`recover_exchangeable_covariance()`](https://pascal-kueng.github.io/dyadMLM/reference/recover_exchangeable_covariance.md)
-  (the second pair). Its partner correlation describes only this
+  (`covariance_2`). Its partner correlation describes only this
   day-specific part.
 
 For the whole same-day residual, add the AR(1) variance to each member’s
@@ -1164,7 +1192,7 @@ ar1_block <- glmmTMB::VarCorr(
 )$cond[["coupleID.personID"]]
 ar1_variance <- ar1_block[1, 1]
 
-whole_same_day <- recovered_covariance$pair_2$varcov + diag(ar1_variance, 2)
+whole_same_day <- recovered_covariance$covariance_2$varcov + diag(ar1_variance, 2)
 sqrt(diag(whole_same_day)) # SDs
 #> member_1: (Intercept) member_2: (Intercept) 
 #>              1.000721              1.000721
@@ -1174,8 +1202,8 @@ stats::cov2cor(whole_same_day) # partner correlation
 #> member_2: (Intercept)             0.2063889             1.0000000
 ```
 
-Report this value as the same-day residual partner correlation. The
-second pair alone gives a correlation further from zero, because it
+Report this value as the same-day residual partner correlation.
+`covariance_2` alone gives a correlation further from zero, because it
 leaves out the persistent part.
 
 The `cwp` terms estimate actor and partner associations for
@@ -1219,43 +1247,44 @@ ild_apim_random_slope_model <- update(
 )
 
 random_slope_covariance <- dyadMLM::recover_exchangeable_covariance(
-  ild_apim_random_slope_model
+  ild_apim_random_slope_model,
+  dyad = coupleID
 )
 
 print(random_slope_covariance)
-#> Recovered exchangeable member-level covariances (2 block pairs)
+#> Estimates for the members of exchangeable dyads (2 results)
 #> 
-#> Pair `pair_1`
+#> ── Covariance 1: level coupleID:diaryday ───────────────────────────────────────
 #> Shared:     us(1 | coupleID:diaryday)
 #> Difference: us(0 + .member_contrast_arbitrary | coupleID:diaryday)
 #> 
-#> Variance-covariance:
-#>                        1     2    
-#> 1 member1: (Intercept) 0.861 0.193
-#> 2 member2: (Intercept) 0.193 0.861
+#> Variances (diagonal) and covariances:
+#>                         1     2    
+#> 1 member_1: (Intercept) 0.861 0.193
+#> 2 member_2: (Intercept) 0.193 0.861
 #> 
-#> Standard deviations and correlations:
-#>                        1     2    
-#> 1 member1: (Intercept) 0.928 0.225
-#> 2 member2: (Intercept) 0.225 0.928
+#> Standard deviations (diagonal) and correlations:
+#>                         1     2    
+#> 1 member_1: (Intercept) 0.928 0.225
+#> 2 member_2: (Intercept) 0.225 0.928
 #> 
-#> Pair `pair_2`
+#> ── Covariance 2: level coupleID ────────────────────────────────────────────────
 #> Shared:     us(1 + .provided_support_cwp_actor | coupleID)
 #> Difference: us(0 + .member_contrast_arbitrary + .member_contrast_arbitrary:.provided_support_cwp_actor | coupleID)
 #> 
-#> Variance-covariance:
-#>                                        1     2     3     4    
-#> 1 member1: (Intercept)                 0.845 0.038 0.236 0.097
-#> 2 member1: .provided_support_cwp_actor 0.038 0.166 0.097 0.007
-#> 3 member2: (Intercept)                 0.236 0.097 0.845 0.038
-#> 4 member2: .provided_support_cwp_actor 0.097 0.007 0.038 0.166
+#> Variances (diagonal) and covariances:
+#>                                         1     2     3     4    
+#> 1 member_1: (Intercept)                 0.845 0.038 0.236 0.097
+#> 2 member_1: .provided_support_cwp_actor 0.038 0.166 0.097 0.007
+#> 3 member_2: (Intercept)                 0.236 0.097 0.845 0.038
+#> 4 member_2: .provided_support_cwp_actor 0.097 0.007 0.038 0.166
 #> 
-#> Standard deviations and correlations:
-#>                                        1     2     3     4    
-#> 1 member1: (Intercept)                 0.919 0.101 0.279 0.260
-#> 2 member1: .provided_support_cwp_actor 0.101 0.408 0.260 0.044
-#> 3 member2: (Intercept)                 0.279 0.260 0.919 0.101
-#> 4 member2: .provided_support_cwp_actor 0.260 0.044 0.101 0.408
+#> Standard deviations (diagonal) and correlations:
+#>                                         1     2     3     4    
+#> 1 member_1: (Intercept)                 0.919 0.101 0.279 0.260
+#> 2 member_1: .provided_support_cwp_actor 0.101 0.408 0.260 0.044
+#> 3 member_2: (Intercept)                 0.279 0.260 0.919 0.101
+#> 4 member_2: .provided_support_cwp_actor 0.260 0.044 0.101 0.408
 ```
 
 The same shared/difference back-transformation described above applies
@@ -1303,43 +1332,47 @@ dyadMLM::compare_nested_models(
 ```
 
 Without the member-contrast slope, the two members have identical actor
-random slopes at the stable dyad level. We tell the back-transformation
-which fitted blocks represent this constraint.
-
-Since we omitted terms, automatic matching is no longer possible and we
-need to tell
-[`dyadMLM::recover_exchangeable_covariance()`](https://pascal-kueng.github.io/dyadMLM/reference/recover_exchangeable_covariance.md)
-what blocks belong together.
+random slopes at the stable dyad level, so their correlation is 1. A
+warning says that the actor slope has no difference part, in case it was
+left out by accident. Here we left it out on purpose, so the warning is
+expected.
 
 ``` r
 
 no_contrast_slope_covariance <- dyadMLM::recover_exchangeable_covariance(
   ild_apim_no_contrast_slope,
-  block_pairings = list(
-    dyad = list(
-      shared_block =
-        "us(1 + .provided_support_cwp_actor | coupleID)",
-      difference_block =
-        "us(0 + .member_contrast_arbitrary | coupleID)",
-      difference_indicator =
-        ".member_contrast_arbitrary"
-    )
-  )
+  dyad = coupleID
 )
+#> Warning: `covariance_2`: The model includes a random effect for `.provided_support_cwp_actor` that both partners of a dyad share, but it has no matching random effect with the member contrast. This means that both partners always get the same value for this random effect, so their correlation is 1.
+#> 
+#> If this constraint was set on purpose, you can ignore this warning.
+#> 
+#> If the partners should be able to differ in this random effect, add a separate random effect on the same level that includes your member contrast, such as `(0 + .member_contrast_arbitrary | coupleID)` for the intercept, or `(0 + .member_contrast_arbitrary:predictor | coupleID)` for a slope. The interaction must be specified in the formula as shown (`contrast:predictor`). If you calculated `.provided_support_cwp_actor` in the data as a predictor times the member contrast, the recovered result is wrong.
 
 print(no_contrast_slope_covariance, representation = "sdcor")
-#> Recovered exchangeable member-level covariance
+#> Estimates for the members of exchangeable dyads (2 results)
 #> 
-#> Pair `dyad`
+#> ── Covariance 1: level coupleID:diaryday ───────────────────────────────────────
+#> Shared:     us(1 | coupleID:diaryday)
+#> Difference: us(0 + .member_contrast_arbitrary | coupleID:diaryday)
+#> 
+#> Standard deviations (diagonal) and correlations:
+#>                         1     2    
+#> 1 member_1: (Intercept) 0.948 0.206
+#> 2 member_2: (Intercept) 0.206 0.948
+#> 
+#> ── Covariance 2: level coupleID ────────────────────────────────────────────────
 #> Shared:     us(1 + .provided_support_cwp_actor | coupleID)
 #> Difference: us(0 + .member_contrast_arbitrary | coupleID)
+#> Only shared: `.provided_support_cwp_actor` (the same for both members, partner correlation of 1)
 #> 
-#> Standard deviations and correlations:
-#>                                        1     2     3     4    
-#> 1 member1: (Intercept)                 0.918 0.263 0.281 0.263
-#> 2 member1: .provided_support_cwp_actor 0.263 0.294 0.263 1.000
-#> 3 member2: (Intercept)                 0.281 0.263 0.918 0.263
-#> 4 member2: .provided_support_cwp_actor 0.263 1.000 0.263 0.294
+#> Standard deviations (diagonal) and correlations:
+#>                                         1     2      3     4     
+#> 1 member_1: (Intercept)                 0.918 0.263  0.281 0.263 
+#> 2 member_1: .provided_support_cwp_actor 0.263 0.294  0.263 1.000*
+#> 3 member_2: (Intercept)                 0.281 0.263  0.918 0.263 
+#> 4 member_2: .provided_support_cwp_actor 0.263 1.000* 0.263 0.294 
+#> * fixed by the model, not estimated
 ```
 
 We can impose the stronger constraint by omitting the full
@@ -1378,37 +1411,43 @@ dyadMLM::compare_nested_models(
 ```
 
 Here, both members have identical random intercepts and actor random
-slopes at the stable dyad level. Because the full member-contrast block
-is absent, we specify it as `NULL`:
+slopes at the stable dyad level. The warning now names both terms:
 
 ``` r
 
 no_contrast_block_covariance <- dyadMLM::recover_exchangeable_covariance(
   ild_apim_no_contrast_block,
-  block_pairings = list(
-    dyad = list(
-      shared_block =
-        "us(1 + .provided_support_cwp_actor | coupleID)",
-      difference_block = NULL,
-      difference_indicator =
-        ".member_contrast_arbitrary"
-    )
-  )
+  dyad = coupleID
 )
+#> Warning: `covariance_2`: The model includes random effects for `(Intercept)`, `.provided_support_cwp_actor` that both partners of a dyad share, but it has no matching random effect with the member contrast. This means that both partners always get the same value for these random effects, so their correlation is 1.
+#> 
+#> If this constraint was set on purpose, you can ignore this warning.
+#> 
+#> If the partners should be able to differ in these random effects, add a separate random effect on the same level that includes your member contrast, such as `(0 + .member_contrast_arbitrary | coupleID)` for the intercept, or `(0 + .member_contrast_arbitrary:predictor | coupleID)` for a slope. The interaction must be specified in the formula as shown (`contrast:predictor`). If you calculated `.provided_support_cwp_actor` in the data as a predictor times the member contrast, the recovered result is wrong.
 
 print(no_contrast_block_covariance, representation = "sdcor")
-#> Recovered exchangeable member-level covariance
+#> Estimates for the members of exchangeable dyads (2 results)
 #> 
-#> Pair `dyad`
+#> ── Covariance 1: level coupleID:diaryday ───────────────────────────────────────
+#> Shared:     us(1 | coupleID:diaryday)
+#> Difference: us(0 + .member_contrast_arbitrary | coupleID:diaryday)
+#> 
+#> Standard deviations (diagonal) and correlations:
+#>                         1      2     
+#> 1 member_1: (Intercept) 1.100  -0.102
+#> 2 member_2: (Intercept) -0.102 1.100 
+#> 
+#> ── Covariance 2: level coupleID ────────────────────────────────────────────────
 #> Shared:     us(1 + .provided_support_cwp_actor | coupleID)
-#> Difference: <omitted>
+#> Only shared: `(Intercept)`, `.provided_support_cwp_actor` (the same for both members, partner correlation of 1)
 #> 
-#> Standard deviations and correlations:
-#>                                        1     2     3     4    
-#> 1 member1: (Intercept)                 0.734 0.406 1.000 0.406
-#> 2 member1: .provided_support_cwp_actor 0.406 0.276 0.406 1.000
-#> 3 member2: (Intercept)                 1.000 0.406 0.734 0.406
-#> 4 member2: .provided_support_cwp_actor 0.406 1.000 0.406 0.276
+#> Standard deviations (diagonal) and correlations:
+#>                                         1      2      3      4     
+#> 1 member_1: (Intercept)                 0.734  0.406  1.000* 0.406 
+#> 2 member_1: .provided_support_cwp_actor 0.406  0.276  0.406  1.000*
+#> 3 member_2: (Intercept)                 1.000* 0.406  0.734  0.406 
+#> 4 member_2: .provided_support_cwp_actor 0.406  1.000* 0.406  0.276 
+#> * fixed by the model, not estimated
 ```
 
 These are constraints on the stable dyad-level random effects, not on

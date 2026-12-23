@@ -7,8 +7,8 @@
 - [`compare_nested_models()`](https://pascal-kueng.github.io/dyadMLM/reference/compare_nested_models.md)
   : Compare nested glmmTMB models fitted to equivalent data
 - [`recover_exchangeable_covariance()`](https://pascal-kueng.github.io/dyadMLM/reference/recover_exchangeable_covariance.md)
-  : Recover member-level residual covariance from exchangeable
-  random-effect blocks
+  : Recover member-level covariance from exchangeable random-effect
+  blocks
 
 ## Predictive diagnostics
 
