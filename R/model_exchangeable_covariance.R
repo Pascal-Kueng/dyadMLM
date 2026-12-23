@@ -347,9 +347,10 @@ recover_exchangeable_covariance <- function(
     covariances, c(extracted$blocks, other_blocks), extracted$group_ids, rows
   )
   warn_about_arbitrary_results(arbitrary)
-  # A yes/no or ordinal answer has no residual variance to estimate, but a fixed
-  # one on the link scale. Random effects that can take over its part have no
-  # fixed size. Each composition can do so on its own.
+  # A yes/no or ordinal answer has a fixed residual variance on the link scale
+  # instead of an estimated one. If the random effects describe every single
+  # answer, they can take over this variance, and their size is then arbitrary.
+  # This can also concern one composition only.
   unscaled <- list(results = character())
   answer_levels <- character()
   if (extracted$has_single_answers) {
@@ -371,15 +372,16 @@ recover_exchangeable_covariance <- function(
     answer_levels <- residual_levels
   }
   # The other warnings would contradict the advice for these results.
-  arbitrary_names <- c(arbitrary$results, unscaled$results)
+  is_arbitrary <- names(covariances) %in% c(arbitrary$results, unscaled$results)
   warn_about_one_sided_terms(
-    covariances[!names(covariances) %in% arbitrary_names],
+    covariances[!is_arbitrary],
     model_frame,
+    extracted$has_single_answers,
     answer_levels
   )
   if (length(extracted$residual_obstacles) > 0L) {
     warn_about_unknown_residual(
-      covariances[!names(covariances) %in% arbitrary_names],
+      covariances[!is_arbitrary],
       residual_levels,
       extracted$residual_obstacles
     )
@@ -404,9 +406,7 @@ recover_exchangeable_covariance <- function(
 
   # 8. Warn about singular fits.
   if (identical(extracted$backend, "glmmTMB")) {
-    warn_about_singular_fit(
-      model, results[!names(results) %in% arbitrary_names], model_frame
-    )
+    warn_about_singular_fit(model, results[!is_arbitrary], model_frame)
   }
 
   # 9. Keep what users need.
@@ -444,14 +444,25 @@ describe_one_sided_terms <- function(result) {
 
 # Terms or blocks can be left out on purpose or by accident, so say what is
 # missing, what this means, and how to add it. A slope without a difference part
-# can also be a product with the contrast. At the `answer_levels`, each person has
-# one yes/no or ordinal answer. Adding the missing intercept there would make the
-# result arbitrary.
+# can also be a product with the contrast. In models with single yes/no or ordinal
+# answers, each person has one answer per group of the `answer_levels`. Adding the
+# missing intercept there would make the result arbitrary.
 warn_about_one_sided_terms <- function(
   collected,
   model_frame,
-  answer_levels = character()
+  has_single_answers,
+  answer_levels
 ) {
+  not_enough_answers <- paste0(
+    "This is not enough to estimate both what the partners share and how they ",
+    "differ."
+  )
+  several_answers_needed <- if (has_single_answers) {
+    paste0(
+      " This only works if each person has several yes/no or ordinal answers for ",
+      "each of these random effects."
+    )
+  }
   for (name in names(collected)) {
     result <- collected[[name]]
     label <- paste0("`", name, "`")
@@ -460,8 +471,7 @@ warn_about_one_sided_terms <- function(
     }
     shared_only <- result$shared_only_terms
     difference_only <- result$difference_only_terms
-    is_answer_intercept <- result$level %in% answer_levels &&
-      "(Intercept)" %in% c(shared_only, difference_only)
+    is_answer_level <- result$level %in% answer_levels
     if (length(shared_only) > 0L) {
       possible_products <- intersect(shared_only, names(model_frame))
       is_single <- length(shared_only) == 1L
@@ -475,13 +485,14 @@ warn_about_one_sided_terms <- function(
         "get the same value for ", these_effects, ", so their correlation is 1.",
         "\n\nIf this constraint was set on purpose, you can ignore this warning.",
         "\n\n",
-        if (is_answer_intercept) {
+        if (is_answer_level && "(Intercept)" %in% shared_only) {
           paste0(
             "For the intercept, this is the usual choice here, because each ",
             "person has only one yes/no or ordinal answer per `", result$level,
-            "`. The data can't show both how similar and how different the ",
-            "partners are at this level. Its variance describes how strongly ",
-            "their answers are related."
+            "`. ", not_enough_answers, " The variance of this random intercept ",
+            "describes how strongly the partners' answers are related. If it is ",
+            "almost zero, try only the random intercept with the member ",
+            "contrast instead."
           )
         } else {
           paste0(
@@ -491,7 +502,7 @@ warn_about_one_sided_terms <- function(
             result$level, ")` for the intercept, or ",
             "`(0 + .member_contrast_arbitrary:predictor | ", result$level,
             ")` for a slope. The interaction must be specified in the formula as ",
-            "shown (`contrast:predictor`)."
+            "shown (`contrast:predictor`).", several_answers_needed
           )
         },
         if (length(possible_products) > 0L) {
@@ -529,20 +540,20 @@ warn_about_one_sided_terms <- function(
         },
         "\n\nIf this constraint was set on purpose, you can ignore this warning.",
         "\n\n",
-        if (is_answer_intercept) {
+        if (is_answer_level && "(Intercept)" %in% difference_only) {
           paste0(
-            "If the partners' answers tend to be similar, use a shared random ",
-            "effect for the intercept instead, such as `(1 | ", result$level,
-            ")`. Do not use both, because each person has only one yes/no or ",
-            "ordinal answer per `", result$level, "`. The data can't show both ",
-            "how similar and how different the partners are at this level."
+            "If the partners' answers are more similar at this level than the ",
+            "rest of the model explains, use a shared random intercept instead, ",
+            "such as `(1 | ", result$level, ")`. Do not use both, because each ",
+            "person has only one yes/no or ordinal answer per `", result$level,
+            "`. ", not_enough_answers
           )
         } else {
           paste0(
             "If the partners should be able to be similar in ", these_effects,
             ", add a shared random effect on the same level, such as `(1 | ",
             result$level, ")` for the intercept, or `(0 + predictor | ",
-            result$level, ")` for a slope."
+            result$level, ")` for a slope.", several_answers_needed
           )
         },
         # The two intercepts then describe the residual variance completely.
@@ -653,7 +664,8 @@ find_arbitrary_results <- function(
     decomposition$d, rep(0, length(parts) - length(decomposition$d))
   )
   exchanges <- decomposition$v[, strengths < 1e-7, drop = FALSE]
-  # Drop the exchanges without the required block, also as a part of others.
+  # Drop the exchanges without the required block. The product projects each part
+  # of this block onto the exchanges, so other exchanges don't get mixed in.
   if (!is.null(required_block)) {
     is_required <- logical(length(parts))
     for (k in seq_along(parts)) {
@@ -760,17 +772,19 @@ warn_about_unscaled_results <- function(unscaled) {
   }
   result_names <- paste0("`", names(unscaled), "`", collapse = " and ")
   warning(
-    result_names, ": Each row has only one yes/no or ordinal answer. The data ",
-    "can't show both how similar and how different the partners are at this ",
-    "level, but the model estimates both: ",
+    result_names, ": Each row has only one yes/no or ordinal answer. This is ",
+    "not enough to estimate both what the partners share and how they differ at ",
+    "this level, as the model does with ",
     paste0("`", terms, "`", collapse = ", "),
-    ". This means that very different values would fit the data almost equally ",
-    "well. Do not interpret the correlations in ", result_names, ", the size of ",
-    "any variance in the model, or the size of the fixed effects, even if the ",
-    "model converged.",
-    "\n\nTo change this, keep only the shared random effect if the partners' ",
-    "answers tend to be similar, or only the one with the member contrast if ",
-    "they tend to be opposite.",
+    ". This means that very different values can fit the data almost equally ",
+    "well. Do not interpret the variances and correlations in ", result_names,
+    ", even if the model converged. The size of all other variances and of the ",
+    "fixed effects can also be affected.",
+    "\n\nTo change this, use only the shared random effect if the partners' ",
+    "answers are more similar at this level than the rest of the model explains, ",
+    "or only the one with the member contrast if they are less similar. If you ",
+    "are not sure, start with the shared one. If its variance is almost zero, ",
+    "try the other one.",
     if (has_member_blocks) " Remove the random effect for each person.",
     call. = FALSE
   )
@@ -882,10 +896,10 @@ warn_about_singular_fit <- function(
   frame = stats::model.frame(model)
 ) {
   family <- stats::family(model)
-  is_identity_scale <- family$link == "identity" &&
+  is_outcome_scale <- family$link == "identity" &&
     family$family == "gaussian"
   reference_size <- NA_real_
-  if (is_identity_scale) {
+  if (is_outcome_scale) {
     reference_size <- stats::sd(stats::model.response(frame))
   } else if (family$link %in% c("log", "logit", "probit", "cloglog", "cauchit")) {
     reference_size <- 1
@@ -907,7 +921,7 @@ warn_about_singular_fit <- function(
       if (isTRUE(effect_size > 0 && effect_size < 0.01 * reference_size)) {
         notes <- c(notes, paste0(
           label, ": This random effect ",
-          if (is_identity_scale) {
+          if (is_outcome_scale) {
             paste0(
               "explains almost no variation in the outcome (below 1% of its ",
               "standard deviation)"
@@ -2260,7 +2274,7 @@ glmmTMB_extract_exchangeable_residual_blocks <- function(model) {
 
   # 5. A binomial row can also count several trials. `size` is their number.
   has_single_answers <- family$family == "ordinal" ||
-    (family$family == "binomial" && all(model$obj$env$data$size == 1))
+    (family$family == "binomial" && all(model$obj$env$data$size <= 1))
   return(list(
     backend = "glmmTMB",
     blocks = blocks,
@@ -2474,7 +2488,7 @@ brms_extract_exchangeable_residual_blocks <- function(model) {
   # 4. A binomial row can also count several trials.
   # Sequential and adjacent-category models carry more information per answer.
   has_single_answers <- family$family %in% c("bernoulli", "cumulative") ||
-    (family$family == "binomial" && all(brms::standata(model)$trials == 1))
+    (family$family == "binomial" && all(brms::standata(model)$trials <= 1))
   return(list(
     backend = "brms",
     blocks = blocks,

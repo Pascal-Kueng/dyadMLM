@@ -2055,7 +2055,7 @@ test_that("random effects for every yes/no answer give a warning", {
   first_day <- data[data$day == 1, ]
   couple <- "us(1 | coupleID) + us(0 + D | coupleID)"
   day <- "us(1 | couple_day) + us(0 + D | couple_day)"
-  unclear <- "The data can't show both how similar and how different the partners are at this level, but the model estimates both"
+  unclear <- "Each row has only one yes/no or ordinal answer. This is not enough"
 
   # The new warning also replaces the one about a singular fit.
   warnings <- find_answer_warnings(couple, first_day)
@@ -2063,11 +2063,13 @@ test_that("random effects for every yes/no answer give a warning", {
   expect_match(warnings, "`covariance_1`: Each row has only one yes/no", fixed = TRUE)
   expect_match(
     warnings,
-    "both: `us(1 | coupleID)`, `us(0 + .member_contrast_arbitrary | coupleID)`.",
+    "as the model does with `us(1 | coupleID)`, `us(0 + .member_contrast_arbitrary | coupleID)`.",
     fixed = TRUE
   )
-  expect_length(
-    find_answer_warnings(couple, first_day, "cbind(answer, 1 - answer)"), 1L
+  expect_match(
+    find_answer_warnings(couple, first_day, "cbind(answer, 1 - answer)"),
+    unclear,
+    fixed = TRUE
   )
   # Only the answers of a day have no size of their own. Some are missing.
   warnings <- find_answer_warnings(paste(couple, "+", day), data[-(1:9 * 7), ])
@@ -2077,7 +2079,7 @@ test_that("random effects for every yes/no answer give a warning", {
   # A random effect for each person also describes every answer.
   expect_match(
     find_answer_warnings("us(1 | coupleID) + us(1 | personID)", first_day),
-    "both: `us(1 | coupleID)`, `us(1 | personID)`.",
+    "as the model does with `us(1 | coupleID)`, `us(1 | personID)`.",
     fixed = TRUE
   )
 
@@ -2112,7 +2114,7 @@ test_that("only compositions with both blocks for an answer are named", {
   expect_identical(sum(is_unclear), 1L)
   expect_match(
     warnings[is_unclear],
-    "both: `us(0 + .is_a | coupleID)`, `us(0 + .member_contrast_a_arbitrary | coupleID)`.",
+    "as the model does with `us(0 + .is_a | coupleID)`, `us(0 + .member_contrast_a_arbitrary | coupleID)`.",
     fixed = TRUE
   )
 })
@@ -2127,10 +2129,20 @@ test_that("a single block for the answers gets no advice to add the other", {
   expect_false(any(grepl("add a separate random effect", shared, fixed = TRUE)))
   difference <- find_answer_warnings("us(0 + D | coupleID)", first_day)
   expect_match(difference, "Do not use both", fixed = TRUE, all = FALSE)
+  # Only the warning about the intercept says so, not the one about the slope.
+  mixed <- find_answer_warnings(
+    "diag(0 + x + day | coupleID) + diag(0 + D + D:x | coupleID)",
+    transform(first_day, day = stats::rnorm(nrow(first_day)))
+  )
+  expect_identical(sum(grepl("Do not use both", mixed, fixed = TRUE)), 1L)
+  expect_false(any(grepl("the usual choice here", mixed, fixed = TRUE)))
 
   # Several answers per person can show both.
   shared <- find_answer_warnings("us(1 | coupleID)", data)
   expect_match(shared, "add a separate random effect", fixed = TRUE)
+  expect_match(
+    shared, "if each person has several yes/no or ordinal answers", fixed = TRUE
+  )
 })
 
 test_that("random effects for every ordinal answer give a warning", {

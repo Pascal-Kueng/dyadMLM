@@ -17,8 +17,8 @@
   interpreted ([#229](https://github.com/Pascal-Kueng/dyadMLM/issues/229)):
   - random effects that are almost zero in count models and other non-Gaussian
     `glmmTMB` models
-  - binary and ordinal models with both a shared and a difference block, but
-    only one answer per person at this level. Keep only one of the two blocks.
+  - binary and ordinal models with both a shared and a difference block for the
+    same single answers. Use only one of the two.
 
 * `pool_compositions` in `prepare_dyad_data()` is superseded for APIMs. It
   still works. The fit is equivalent to a model adding up the compositions'
