@@ -340,9 +340,9 @@ test_that("the public function returns member-level glmmTMB matrices", {
     c(
       "composition",
       "level",
-      "shared_term",
-      "difference_term",
-      "member_term",
+      "shared_blocks",
+      "difference_blocks",
+      "member_blocks",
       "varcov",
       "sdcor",
       "is_fixed",
@@ -371,8 +371,8 @@ test_that("the public function returns member-level glmmTMB matrices", {
     member_covariance / member_variance
   )
   expect_named(result, "covariance_1")
-  expect_identical(result[[1L]]$shared_term, extracted$blocks[[1L]]$term)
-  expect_identical(result[[1L]]$difference_term, extracted$blocks[[2L]]$term)
+  expect_identical(result[[1L]]$shared_blocks, extracted$blocks[[1L]]$term)
+  expect_identical(result[[1L]]$difference_blocks, extracted$blocks[[2L]]$term)
 })
 
 test_that("the rules for a singular fit flag the right terms", {
@@ -694,8 +694,8 @@ test_that("exchangeable covariance results print structured pairings", {
     list(covariance_1 = list(
       composition = "",
       level = "coupleID",
-      shared_term = "us(1 | coupleID)",
-      difference_term = "us(0 + IDIFF | coupleID)",
+      shared_blocks = "us(1 | coupleID)",
+      difference_blocks = "us(0 + IDIFF | coupleID)",
       varcov = varcov,
       sdcor = sdcor,
       is_fixed = matrix(FALSE, 2L, 2L)
@@ -724,8 +724,8 @@ test_that("exchangeable covariance results print structured pairings", {
     fixed = TRUE
   )))
   expect_false(any(grepl("Coefficient key", printed, fixed = TRUE)))
-  expect_true(any(grepl("1 member1: (Intercept)", printed, fixed = TRUE)))
-  expect_true(any(grepl("2 member2: (Intercept)", printed, fixed = TRUE)))
+  expect_true(any(grepl("1 member_1: (Intercept)", printed, fixed = TRUE)))
+  expect_true(any(grepl("2 member_2: (Intercept)", printed, fixed = TRUE)))
   expect_true(any(grepl("1.225", printed, fixed = TRUE)))
 
   varcov_only <- capture.output(print(result, "varcov"))
@@ -751,8 +751,8 @@ test_that("exchangeable covariance results print structured pairings", {
   names(multiple) <- c("covariance_1", "covariance_2")
   multiple[[2L]]$composition <- "female_x_male"
   multiple[[2L]]$level <- "coupleID:day"
-  multiple[[2L]]$shared_term <- "us(1 | coupleID:day)"
-  multiple[[2L]]$difference_term <- "us(0 + IDIFF | coupleID:day)"
+  multiple[[2L]]$shared_blocks <- "us(1 | coupleID:day)"
+  multiple[[2L]]$difference_blocks <- "us(0 + IDIFF | coupleID:day)"
   multiple_printed <- capture.output(print(multiple, representation = "varcov"))
   expect_true(any(grepl(
     "Estimates for the members of exchangeable dyads (2 results)",
@@ -811,8 +811,8 @@ test_that("printing brms results does not dump posterior draw arrays", {
       covariance_1 = list(
         composition = "",
         level = "coupleID",
-        shared_term = "(1 | coupleID)",
-        difference_term = NULL,
+        shared_blocks = "(1 | coupleID)",
+        difference_blocks = NULL,
         varcov = draws,
         sdcor = draws
       )

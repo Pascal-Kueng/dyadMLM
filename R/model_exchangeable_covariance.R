@@ -17,14 +17,16 @@ back_transformation_url <- paste0(
 #'
 #' @param model A fitted `glmmTMB` or single-response `brmsfit` model. For
 #'   `glmmTMB`, only conditional-model random effects are processed.
-#' @param dyad Column that identifies the dyads, such as `coupleID`.
+#' @param dyad Column that identifies the dyads, such as `coupleID`, with or
+#'   without quotes.
 #' @param member Only needed if you use your own `member_contrast` and the data
 #'   have repeated measures. Column that identifies each person, such as
-#'   `personID`.
+#'   `personID`, with or without quotes.
 #' @param member_contrast Only needed if your member contrasts don't come from
-#'   [prepare_dyad_data()]. Names of your own member contrasts, as a character
-#'   vector. A member contrast is `1` in all rows of one member, `-1` in all rows
-#'   of the other, and `0` for dyads of other compositions.
+#'   [prepare_dyad_data()]. Your own member contrasts, with or without quotes. Use
+#'   `c()` for several, such as `c(diff_women, diff_men)`. A member contrast is
+#'   `1` in all rows of one member, `-1` in all rows of the other, and `0` for
+#'   dyads of other compositions.
 #' @param posterior For `brms` models, return posterior `"mean"` matrices
 #'   (default), `"median"` matrices, or full posterior `"draws"`. Ignored for
 #'   `glmmTMB` models.
@@ -47,7 +49,7 @@ back_transformation_url <- paste0(
 #'   model,
 #'   dyad = coupleID,
 #'   member = personID,
-#'   member_contrast = "my_diff",
+#'   member_contrast = my_diff,
 #'   data = my_data
 #' )
 #' ```
@@ -102,9 +104,9 @@ back_transformation_url <- paste0(
 #'     the fitting data in `data`, or name one contrast per composition in
 #'     `member_contrast`.
 #'   - `level`: the grouping factor of the level, such as `coupleID:day`.
-#'   - `shared_term`, `difference_term` and `member_term`: the blocks that were
-#'     added up, as text. `member_term` also names the residual variance if it
-#'     was added.
+#'   - `shared_blocks`, `difference_blocks` and `member_blocks`: the blocks that
+#'     were added up, as text. `member_blocks` also names the residual variance
+#'     if it was added.
 #'   - `varcov`: the member-level variance-covariance matrix. `member_1` and
 #'     `member_2` are arbitrary positions, not roles.
 #'   - `sdcor`: the same matrix as standard deviations (diagonal) and
@@ -202,7 +204,8 @@ recover_exchangeable_covariance <- function(
   posterior <- match.arg(posterior)
   # R cuts warnings and errors after 1,000 characters by default.
   withr::local_options(warning.length = 8170L)
-  if (missing(dyad)) {
+  # The quosure is also missing if a wrapper with `{{ id }}` got no `id`.
+  if (rlang::quo_is_missing(rlang::enquo(dyad))) {
     stop(
       "`dyad` is missing, so the function can't tell which rows belong to the ",
       "same dyad. Name the column that identifies the dyads, such as ",
@@ -236,6 +239,9 @@ recover_exchangeable_covariance <- function(
   )
 
   # 2. Find out which member and which composition each row belongs to.
+  member_contrast <- resolve_contrast_names(
+    rlang::enquo(member_contrast), model_frame, data
+  )
   contrasts <- find_member_contrasts(member_contrast, model_frame, data)
   rows <- describe_fitted_rows(dyad_ids, contrasts, model_frame)
   # Only the user's own contrasts can have mistakes. Those from
@@ -367,8 +373,8 @@ recover_exchangeable_covariance <- function(
       result$sdcor[is.nan(result$sdcor)] <- NA_real_
     }
     results[[i]] <- result[c(
-      "composition", "level", "shared_term", "difference_term",
-      "member_term", "varcov", "sdcor", "is_fixed", "shared_only_terms",
+      "composition", "level", "shared_blocks", "difference_blocks",
+      "member_blocks", "varcov", "sdcor", "is_fixed", "shared_only_terms",
       "difference_only_terms"
     )]
   }
@@ -455,7 +461,7 @@ warn_about_one_sided_terms <- function(collected, model_frame) {
         "but it has no matching random effect that both partners share. This ",
         "means that ",
         # Effects of each person, such as the residual variance, are unrelated.
-        if (length(result$member_term) > 0L) {
+        if (length(result$member_blocks) > 0L) {
           paste0(
             "the correlation between the partners can only be zero or negative ",
             "for ", these_effects, "."
@@ -473,7 +479,7 @@ warn_about_one_sided_terms <- function(collected, model_frame) {
         result$level, ")` for a slope.",
         # The two intercepts then describe the residual variance completely.
         if ("(Intercept)" %in% difference_only &&
-            "residual variance" %in% result$member_term &&
+            "residual variance" %in% result$member_blocks &&
             !nzchar(result$composition)) {
           paste0(
             " If all dyads then have both random effects, also set ",
@@ -872,9 +878,9 @@ print.exchangeable_covariance <- function(
     cat("\n", format_title_line(covariance_title), "\n", sep = "")
 
     block_terms <- list(
-      "Shared:     " = x[[i]]$shared_term,
-      "Difference: " = x[[i]]$difference_term,
-      "Per member: " = x[[i]]$member_term
+      "Shared:     " = x[[i]]$shared_blocks,
+      "Difference: " = x[[i]]$difference_blocks,
+      "Per member: " = x[[i]]$member_blocks
     )
     for (label in names(block_terms)) {
       if (any(nzchar(block_terms[[label]]))) {
@@ -897,10 +903,7 @@ print.exchangeable_covariance <- function(
         # rows and using the same numbers as column labels keeps wide symmetric
         # matrices readable.
         numbers <- seq_len(nrow(value))
-        coefficient_names <- sub(
-          "^member_([12]): ", "member\\1: ", rownames(value)
-        )
-        dimnames(value) <- list(paste(numbers, coefficient_names), numbers)
+        dimnames(value) <- list(paste(numbers, rownames(value)), numbers)
         formatted_value <- formatC(value, format = "f", digits = digits)
         # A random effect without variance has no correlation to fix.
         is_marked <- x[[i]]$is_fixed & !is.na(x[[i]]$sdcor)
@@ -1000,6 +1003,39 @@ extract_exchangeable_residual_blocks <- function(model) {
 # The names of the contrasts that prepare_dyad_data() adds.
 generated_contrast_pattern <- "\\.member_contrast_[[:alnum:]_.]*arbitrary"
 
+# Get the column names in `member_contrast`, with or without quotes. They can be
+# columns of the model or of `data`, or parts of a sum in the model, such as
+# I(contrast_a + contrast_b).
+resolve_contrast_names <- function(contrast_quo, model_frame, data) {
+  if (rlang::quo_is_null(contrast_quo) || rlang::quo_is_missing(contrast_quo)) {
+    return(NULL)
+  }
+  possible_names <- c(names(model_frame), names(data))
+  for (column in names(model_frame)) {
+    possible_names <- c(possible_names, split_indicator_sum(column))
+  }
+  possible_names <- unique(possible_names)
+  selected <- tryCatch(
+    tidyselect::eval_select(
+      contrast_quo,
+      data = stats::setNames(seq_along(possible_names), possible_names),
+      allow_rename = FALSE
+    ),
+    error = function(e) {
+      stop(
+        "The function can't find the columns in `member_contrast`. Name columns ",
+        "that are in the model or in `data`, such as ",
+        "`member_contrast = my_contrast`. Check the spelling. If the columns are ",
+        "not in the model, supply the data used to fit the model with ",
+        "`data = your_data`.\n\n",
+        "The error was: ", conditionMessage(e),
+        call. = FALSE
+      )
+    }
+  )
+  return(names(selected))
+}
+
 # Find the member contrasts: the generated columns, such as
 # .member_contrast_arbitrary, and the columns named in `member_contrast`.
 # Returns their values per fitted row. The columns can be in the model or, if
@@ -1021,8 +1057,8 @@ find_member_contrasts <- function(member_contrast, model_frame, data) {
       "of a dyad and -1 for the other, such as `.member_contrast_arbitrary`.",
       "\n\n- If your data come from `prepare_dyad_data()`, supply the data used ",
       "to fit the model with `data = your_data`.\n",
-      "- If you made the member contrast yourself, name it in quotes, such as ",
-      "`member_contrast = \"my_contrast\"`. With repeated observations, also ",
+      "- If you made the member contrast yourself, name it in the function, ",
+      "such as `member_contrast = my_contrast`. With repeated observations, also ",
       "supply `member = personID` and `data = your_data`.\n",
       "- If your model has only separate random effects for each role, such as ",
       "women and men, you don't need this function. `VarCorr(model)` shows their ",
@@ -1071,7 +1107,7 @@ find_member_contrasts <- function(member_contrast, model_frame, data) {
       "The member contrast is 0 in all rows that the model uses, so the ",
       "function finds no exchangeable dyads. Check that your data include ",
       "them. If you made the member contrast yourself, name it in the function, ",
-      "such as `member_contrast = \"my_contrast\"`.",
+      "such as `member_contrast = my_contrast`.",
       call. = FALSE
     )
   }
@@ -1662,8 +1698,8 @@ validate_no_unnamed_contrasts <- function(
         "`", coefficients$label[[k]], "` in `", coefficients$block_term[[k]],
         "`, or a part of it, tells the two members apart in the same way in every ",
         "dyad. If it ",
-        "contains your member contrast, name that column in quotes, such as ",
-        "`member_contrast = \"my_contrast\"`. It must be 1 for one member and -1 ",
+        "contains your member contrast, name that column in the function, such ",
+        "as `member_contrast = my_contrast`. It must be 1 for one member and -1 ",
         "for the other. If it contains a role, such as women and men, the ",
         "members are distinguishable. You don't need this function then. Use ",
         "`VarCorr(model)` to see the random effects.",
@@ -1684,8 +1720,8 @@ validate_no_unnamed_contrasts <- function(
           "data. Write it in the ",
           "formula as `contrast:predictor`, in a random effect of its own, such ",
           "as `(0 + contrast:predictor | coupleID)`. If you made the member ",
-          "contrast yourself, name it in quotes, such as ",
-          "`member_contrast = \"my_contrast\"`.",
+          "contrast yourself, name it in the function, such as ",
+          "`member_contrast = my_contrast`.",
           call. = FALSE
         )
       }
@@ -1814,9 +1850,9 @@ add_up_exchangeable_blocks <- function(blocks, coefficients) {
   is_fixed[member_2, member_1] <- is_fixed[member_1, member_2]
 
   return(list(
-    shared_term = unique(coefficients$block_term[is_shared]),
-    difference_term = unique(coefficients$block_term[is_difference]),
-    member_term = unique(coefficients$block_term[is_member_level]),
+    shared_blocks = unique(coefficients$block_term[is_shared]),
+    difference_blocks = unique(coefficients$block_term[is_difference]),
+    member_blocks = unique(coefficients$block_term[is_member_level]),
     varcov = varcov,
     is_fixed = is_fixed,
     shared_only_terms = shared_only,
@@ -1879,9 +1915,9 @@ message_about_left_out_blocks <- function(
         "message.\n\nIf the partners can also be similar at the same ",
         "measurement, for example because they share a good day, add this random ",
         "intercept and keep the residual variance (do not set ",
-        "`dispformula = ~ 0`). Do not add it if the model already has random ",
-        "effects of the dyad for every single measurement, such as ",
-        "`us(0 + factor(day) | coupleID)` or `diag(0 + factor(day) | coupleID)`. ",
+        "`dispformula = ~ 0`). Do not add it if the model already has ",
+        "`us(0 + factor(day) | coupleID)` or `diag(0 + factor(day) | coupleID)`, ",
+        "because these already include it. ",
         "If each person has only one row, check that every dyad has its own ID in ",
         "`dyad`."
       )
@@ -1897,7 +1933,7 @@ message_about_left_out_blocks <- function(
       "correlations, use `VarCorr(model)`.\n\nIf you wanted to model them as ",
       "exchangeable, supply the data used to fit the model in `data`. If you ",
       "made the member contrast yourself, also name it in the function, such as ",
-      "`member_contrast = \"my_contrast\"`."
+      "`member_contrast = my_contrast`."
     )
   }
   return(invisible(left_out))
@@ -1980,8 +2016,8 @@ glmmTMB_extract_exchangeable_residual_blocks <- function(model) {
       "model: ", paste(ignored_components, collapse = ", "), ". This means ",
       "that it only describes those in the main model formula. If you only need ",
       "these, you can ignore this warning.\n\nTo see the others, use ",
-      "`VarCorr(model)`. If they have separate random effects for the shared ",
-      "part and for the part with the member contrast, back-transform them ",
+      "`VarCorr(model)`. If their shared part and their part with the member ",
+      "contrast are separate, uncorrelated random effects, back-transform them ",
       "yourself with the formulas in ",
       back_transformation_url, ".",
       call. = FALSE
@@ -2121,8 +2157,8 @@ brms_extract_exchangeable_residual_blocks <- function(model) {
       "the mean of the outcome, such as `sigma`, or for nonlinear parameters. ",
       "This means that it only describes those for the mean. If you only need ",
       "these, you can ignore this warning.\n\nTo see the others, use ",
-      "`VarCorr(model)`. If they have separate random effects for the shared ",
-      "part and for the part with the member contrast, back-transform them ",
+      "`VarCorr(model)`. If their shared part and their part with the member ",
+      "contrast are separate, uncorrelated random effects, back-transform them ",
       "yourself with the formulas in ",
       back_transformation_url, ".",
       call. = FALSE
@@ -2279,12 +2315,14 @@ brms_extract_exchangeable_residual_blocks <- function(model) {
   }
   has_known_residual <- has_residual && length(residual_obstacles) == 0L
   # Predictors of `sigma` change the residual variance of each row in proportion
-  # to it, like `dispformula` in glmmTMB.
+  # to it, like `dispformula` in glmmTMB. One draw is enough, and the mean of
+  # several draws would not have the structure of the model.
   residual_changes <- NULL
   sigma_formula <- model_terms$dpars$sigma$fe
-  if (has_residual && family$family == "gaussian" && !is.null(sigma_formula)) {
-    variances <- colMeans(brms::posterior_epred(model, dpar = "sigma")^2)
-    residual_changes <- variances *
+  if (has_residual && family$family == "gaussian" &&
+      !is.null(sigma_formula) && is.null(model_terms$dpars$mu$ac)) {
+    sigma_draw <- brms::posterior_epred(model, dpar = "sigma", draw_ids = 1L)
+    residual_changes <- sigma_draw[1L, ]^2 *
       stats::model.matrix(sigma_formula, data = model_frame)
   }
   return(list(

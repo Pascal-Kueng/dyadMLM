@@ -249,9 +249,9 @@ print(covariance, representation = "sdcor")
 #> Difference: us(0 + .member_contrast_arbitrary | coupleID)
 #> 
 #> Standard deviations (diagonal) and correlations:
-#>                        1      2     
-#> 1 member1: (Intercept) 1.089  -0.039
-#> 2 member2: (Intercept) -0.039 1.089
+#>                         1      2     
+#> 1 member_1: (Intercept) 1.089  -0.039
+#> 2 member_2: (Intercept) -0.039 1.089
 ```
 
 Exchangeability gives both partners the same residual variance, while

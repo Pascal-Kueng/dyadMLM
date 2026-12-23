@@ -10,7 +10,7 @@
     `recover_exchangeable_covariance(model, dyad = coupleID)`.
   - `block_pairings` was removed. Name your own member contrasts in
     `member_contrast` instead, if not using the function on dyadMLM prepared
-    data. In diary data, also name the person column in `member`, so
+    data. It takes names with or without quotes. In diary data, also name the person column in `member`, so
     that the function can check that a contrast never changes within a person.
   - Write slopes with a member contrast as `my_diff:time`, not
     `I(my_diff * time)`.
@@ -18,6 +18,10 @@
     heading of each one shows its level, such as `coupleID:day`, and its
     composition if there are several. The level is also available as
     `result$covariance_1$level`.
+  - In each result, `shared_term` and `difference_term` are now called
+    `shared_blocks` and `difference_blocks`, and `member_blocks` is new. The
+    printed rows have the same names as those of the matrices, such as
+    `member_1: (Intercept)`.
   - The printed output marks correlations that the model fixes at 1, -1 or 0, and
     the matching covariances, with `*`.
   - A new warning tells you when the data can't determine a result, because other

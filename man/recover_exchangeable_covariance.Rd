@@ -17,16 +17,18 @@ recover_exchangeable_covariance(
 \item{model}{A fitted \code{glmmTMB} or single-response \code{brmsfit} model. For
 \code{glmmTMB}, only conditional-model random effects are processed.}
 
-\item{dyad}{Column that identifies the dyads, such as \code{coupleID}.}
+\item{dyad}{Column that identifies the dyads, such as \code{coupleID}, with or
+without quotes.}
 
 \item{member}{Only needed if you use your own \code{member_contrast} and the data
 have repeated measures. Column that identifies each person, such as
-\code{personID}.}
+\code{personID}, with or without quotes.}
 
 \item{member_contrast}{Only needed if your member contrasts don't come from
-\code{\link[=prepare_dyad_data]{prepare_dyad_data()}}. Names of your own member contrasts, as a character
-vector. A member contrast is \code{1} in all rows of one member, \code{-1} in all rows
-of the other, and \code{0} for dyads of other compositions.}
+\code{\link[=prepare_dyad_data]{prepare_dyad_data()}}. Your own member contrasts, with or without quotes. Use
+\code{c()} for several, such as \code{c(diff_women, diff_men)}. A member contrast is
+\code{1} in all rows of one member, \code{-1} in all rows of the other, and \code{0} for
+dyads of other compositions.}
 
 \item{posterior}{For \code{brms} models, return posterior \code{"mean"} matrices
 (default), \code{"median"} matrices, or full posterior \code{"draws"}. Ignored for
@@ -45,9 +47,9 @@ one. It is also \code{""} if the model doesn't identify it. In that case, supply
 the fitting data in \code{data}, or name one contrast per composition in
 \code{member_contrast}.
 \item \code{level}: the grouping factor of the level, such as \code{coupleID:day}.
-\item \code{shared_term}, \code{difference_term} and \code{member_term}: the blocks that were
-added up, as text. \code{member_term} also names the residual variance if it
-was added.
+\item \code{shared_blocks}, \code{difference_blocks} and \code{member_blocks}: the blocks that
+were added up, as text. \code{member_blocks} also names the residual variance
+if it was added.
 \item \code{varcov}: the member-level variance-covariance matrix. \code{member_1} and
 \code{member_2} are arbitrary positions, not roles.
 \item \code{sdcor}: the same matrix as standard deviations (diagonal) and
@@ -90,7 +92,7 @@ recover_exchangeable_covariance(
   model,
   dyad = coupleID,
   member = personID,
-  member_contrast = "my_diff",
+  member_contrast = my_diff,
   data = my_data
 )
 }\if{html}{\out{</div>}}

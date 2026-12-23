@@ -209,7 +209,7 @@ test_that("a split block and a person block give the same result as a pair", {
     fitted_covariance(person_model, data, 1L, 3L) +
       diag(stats::sigma(person_model)^2, 2L)
   )
-  expect_match(person_result$covariance_1$member_term, "personID", fixed = TRUE)
+  expect_match(person_result$covariance_1$member_blocks, "personID", fixed = TRUE)
   expect_identical(person_result$covariance_1$level, "coupleID")
   expect_identical(person_result$covariance_2$level, "couple_day")
 })
@@ -758,6 +758,67 @@ test_that("own contrasts and indicators are named or recognized by value", {
   )
 })
 
+test_that("own contrasts can be named with or without quotes", {
+  skip_if_not_installed("glmmTMB")
+  data <- block_sum_data()
+  data$my_diff_a <- data$.member_contrast_a_arbitrary
+  data$my_diff_b <- data$.member_contrast_b_arbitrary
+  data <- data[, !grepl("^\\.member_contrast", names(data))]
+  model <- fit_block_sums(
+    "us(1 | coupleID) + us(0 + I(my_diff_a + my_diff_b) | coupleID)",
+    data,
+    dispformula = ~1
+  )
+  recover <- function(contrast) {
+    return(suppressMessages(recover_exchangeable_covariance(
+      model, dyad = coupleID, member = personID,
+      member_contrast = {{ contrast }}, data = data
+    )))
+  }
+  expected <- recover(c("my_diff_a", "my_diff_b"))
+  expect_identical(recover(c(my_diff_a, my_diff_b)), expected)
+  my_names <- c("my_diff_a", "my_diff_b")
+  expect_identical(recover(tidyselect::all_of(my_names)), expected)
+
+  # The names in a sum don't need `data` if each dyad has one row per member.
+  first_day <- data[data$day == 1, ]
+  model <- fit_block_sums(
+    "us(1 | coupleID) + us(0 + I(my_diff_a + my_diff_b) | coupleID)", first_day
+  )
+  expect_length(
+    recover_exchangeable_covariance(
+      model, dyad = coupleID, member_contrast = c(my_diff_a, my_diff_b)
+    ),
+    1L
+  )
+
+  # A name that doesn't exist, and a vector instead of a name.
+  expect_error(
+    recover_exchangeable_covariance(
+      model, dyad = coupleID, member_contrast = my_dif
+    ),
+    "The function can't find the columns in `member_contrast`.",
+    fixed = TRUE
+  )
+  expect_error(
+    recover_exchangeable_covariance(
+      model, dyad = coupleID, member_contrast = first_day$my_diff_a
+    ),
+    "The function can't find the columns in `member_contrast`.",
+    fixed = TRUE
+  )
+})
+
+test_that("a wrapper without `dyad` stops with a clear error", {
+  skip_if_not_installed("glmmTMB")
+  model <- fit_block_sums("us(1 | coupleID) + us(0 + D | coupleID)", block_sum_data())
+  wrapper <- function(id) {
+    return(recover_exchangeable_covariance(model, dyad = {{ id }}))
+  }
+  expect_error(wrapper(), "`dyad` is missing", fixed = TRUE)
+  expect_length(suppressMessages(wrapper(coupleID)), 1L)
+})
+
 test_that("one own contrast can serve several compositions", {
   skip_if_not_installed("glmmTMB")
   data <- block_sum_data()
@@ -773,7 +834,7 @@ test_that("one own contrast can serve several compositions", {
   # The opposite sign of the generated contrasts in `data` doesn't matter.
   result <- suppressMessages(recover_exchangeable_covariance(
     model, dyad = coupleID, member = personID,
-    member_contrast = "my_diff", data = data
+    member_contrast = my_diff, data = data
   ))
   expect_identical(result$covariance_1$composition, "a")
   expect_identical(result$covariance_2$composition, "b")
@@ -1354,8 +1415,8 @@ test_that("a composition without the residual variance is named", {
     "The result does not include the residual variance (composition `a`)",
     fixed = TRUE
   )
-  expect_identical(result$covariance_1$member_term, character())
-  expect_identical(result$covariance_2$member_term, "residual variance")
+  expect_identical(result$covariance_1$member_blocks, character())
+  expect_identical(result$covariance_2$member_blocks, "residual variance")
 })
 
 test_that("blocks with other covariance structures are added up", {
@@ -1402,7 +1463,7 @@ test_that("a pooled result does not hide a residual variance that is left out", 
     fixed = TRUE
   )
   expect_identical(result$covariance_1$composition, "a + b")
-  expect_identical(result$covariance_2$member_term, "residual variance")
+  expect_identical(result$covariance_2$member_blocks, "residual variance")
 })
 
 test_that("ou() processes give one matrix per composition", {
@@ -1590,7 +1651,7 @@ test_that("a person ID that repeats in every dyad is left out", {
     "do not include `us(1 | member)`, because",
     fixed = TRUE
   )
-  expect_length(result$covariance_1$member_term, 0L)
+  expect_length(result$covariance_1$member_blocks, 0L)
 })
 
 test_that("a computed product that counts as a shared slope gives a hint", {
@@ -1616,7 +1677,8 @@ test_that("an own contrast must stay the same within persons", {
       paste0("us(1 | coupleID) + us(0 + ", contrast, " | coupleID)"), data
     )
     return(recover_exchangeable_covariance(
-      model, dyad = coupleID, member_contrast = contrast, data = data, ...
+      model, dyad = coupleID, member_contrast = tidyselect::all_of(contrast),
+      data = data, ...
     ))
   }
   expect_error(
@@ -1661,7 +1723,7 @@ test_that("two rows of the same member on one day stop", {
   )
   expect_error(
     recover_exchangeable_covariance(
-      model, dyad = coupleID, member = label, member_contrast = "my_diff",
+      model, dyad = coupleID, member = label, member_contrast = my_diff,
       data = data
     ),
     "Some groups of `couple_day` have two rows with the same member",
