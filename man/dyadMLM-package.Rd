@@ -36,7 +36,7 @@ See \link{dyads_cross} and \link{dyads_ild} for Gaussian examples, and
 
 \section{Getting started}{
 
-See \code{vignette("getting-started", package = "dyadMLM")} for an overview of
+See \code{vignette("preparing-dyadic-data", package = "dyadMLM")} for an overview of
 data preparation. The APIM, DIM, and DSM vignettes provide model-specific
 examples, and \code{vignette("multiple-compositions", package = "dyadMLM")}
 fits several dyad compositions in one APIM.

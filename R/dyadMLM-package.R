@@ -25,7 +25,7 @@
 #' [dyads_nbinom_cross] and [dyads_nbinom_ild] for negative-binomial examples.
 #'
 #' @section Getting started:
-#' See `vignette("getting-started", package = "dyadMLM")` for an overview of
+#' See `vignette("preparing-dyadic-data", package = "dyadMLM")` for an overview of
 #' data preparation. The APIM, DIM, and DSM vignettes provide model-specific
 #' examples, and `vignette("multiple-compositions", package = "dyadMLM")`
 #' fits several dyad compositions in one APIM.
