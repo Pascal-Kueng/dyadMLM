@@ -334,6 +334,8 @@ backtransformed <- dyadMLM::recover_exchangeable_covariance(
 print(backtransformed)
 ```
 
+### Back-transformation formulas {#back-transformation-formulas}
+
 The back-transformation follows directly from the shared and member-difference
 random effects. If $u_j$ is the shared effect for dyad $j$ and
 $\widetilde{u}_j$ its member-difference effect, the two member effects are
@@ -354,6 +356,18 @@ $$
 = \operatorname{Var}(u_j) - \operatorname{Var}(\widetilde{u}_j).
 $$
 
+With random slopes, the same holds for whole matrices. Write both blocks with
+the same terms in the same order. If $\mathbf{S}$ is the covariance matrix of
+the shared block and $\mathbf{D}$ that of the member-difference block, then
+$\mathbf{S} + \mathbf{D}$ is the covariance matrix within each member, and
+$\mathbf{S} - \mathbf{D}$ the one between the two members. Add and subtract
+variances and covariances, not standard deviations and correlations.
+
+The formulas also apply to shared and member-difference blocks that
+`recover_exchangeable_covariance()` leaves out, such as those of a
+zero-inflation part. The result then describes that part of the model.
+
+### Results of the fitted exchangeable APIM
 
 ```{r prepare-fitted-exchangeable-apim-diagram, include=FALSE, eval=has_glmmTMB}
 apim_exchangeable_diagram_values <- .extract_apim_diagram_values(

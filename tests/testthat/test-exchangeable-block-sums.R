@@ -236,7 +236,7 @@ test_that("blocks beyond the dyad are left out and named", {
         dyad = coupleID,
         data = data
       )),
-      "The result does not include `us(1 | school)`",
+      "do not include `us(1 | school)`, because it does not seem",
       fixed = TRUE
     )
     n_blocks <- length(gregexpr("coupleID", terms, fixed = TRUE)[[1L]])
@@ -265,7 +265,7 @@ test_that("blocks beyond the dyad are left out and named", {
   )
   expect_message(
     recover_exchangeable_covariance(model, dyad = coupleID),
-    "The result does not include `us(0 + x | personID)`",
+    "do not include `us(0 + x | personID)`, because it does not seem",
     fixed = TRUE
   )
 })
@@ -377,7 +377,7 @@ test_that("each composition gets its own sum of blocks", {
   )
   expect_message(
     result <- recover_exchangeable_covariance(model, dyad = coupleID),
-    "The result does not include 30 dyads",
+    "The back-transformed result does not include 30 dyads",
     fixed = TRUE
   )
   expect_length(result, 1L)
@@ -690,7 +690,7 @@ test_that("role blocks are left out together with shared blocks", {
     result <- expect_no_warning(
       recover_exchangeable_covariance(model, coupleID, data = data)
     ),
-    "include `us(0 + .is_a_first + .is_a_second | coupleID)` (composition `a`).",
+    "include `us(0 + .is_a_first + .is_a_second | coupleID)` (composition `a`),",
     fixed = TRUE
   )
   expect_identical(result$covariance_1$composition, "b")
@@ -699,15 +699,12 @@ test_that("role blocks are left out together with shared blocks", {
   model <- fit_block_sums(
     paste(b_blocks, "+", roles, "+ us(0 + .is_a | coupleID)"), data
   )
-  expect_message(
-    expect_warning(
-      result <- recover_exchangeable_covariance(model, coupleID, data = data),
-      "(composition `a`), because these random effects treat the members both",
-      fixed = TRUE
-    ),
-    "`us(0 + .is_a | coupleID)` (composition `a`).",
+  # The warning names the blocks, so there is no message about them.
+  expect_no_message(expect_warning(
+    result <- recover_exchangeable_covariance(model, coupleID, data = data),
+    "(composition `a`), because these random effects treat the members both",
     fixed = TRUE
-  )
+  ))
   expect_length(result, 1L)
   expect_equal(
     unname(result$covariance_1$varcov), fitted_covariance(model, data, 60L, 1:2)
@@ -1105,7 +1102,7 @@ test_that("different predictors with the same values stay different terms", {
       "a random effect for `holiday` that both partners of a dyad share",
       fixed = TRUE
     ),
-    "The result does not include `ar1(0 + day_f | personID)`",
+    "do not include `ar1(0 + day_f | personID)`, because it does not seem",
     fixed = TRUE
   )
   expect_length(result, 1L)
@@ -1233,12 +1230,26 @@ test_that("the residual variance is added once, or named", {
   )
   expect_message(
     result <- recover_exchangeable_covariance(dyad_model, dyad = coupleID),
-    "The result does not include the residual variance",
+    "because the model has no random intercept for each dyad and measurement",
     fixed = TRUE
   )
   expect_equal(
     result_covariance(result$covariance_1, 1),
     fitted_covariance(dyad_model, data, 1L, 1:2)
+  )
+
+  # A second grouping joins different days of the partners.
+  shifted_day <- (data$day + (data$member == 2)) %% 4
+  data$other_day <- paste(data$coupleID, shifted_day)
+  model <- suppressWarnings(fit_block_sums(
+    "us(1 | couple_day) + us(1 | other_day)", data, dispformula = ~1
+  ))
+  expect_message(
+    suppressWarnings(
+      recover_exchangeable_covariance(model, dyad = coupleID, data = data)
+    ),
+    "several grouping variables: `couple_day`, `other_day`",
+    fixed = TRUE
   )
 
   uneven_model <- fit_block_sums(
@@ -1249,7 +1260,7 @@ test_that("the residual variance is added once, or named", {
     testthat::capture_warnings(
       recover_exchangeable_covariance(shared_model, dyad = coupleID, data = data)
     ),
-    "does not include the residual variance of the model",
+    "the function can't add it when the model has `dispformula = ~.is_a`",
     fixed = TRUE,
     all = FALSE
   )
@@ -1441,19 +1452,25 @@ test_that("a brms residual with ar(), se() or mi(error) is not added", {
     },
     .package = "brms"
   )
+  measurement_error <- "known measurement errors, from `se()` or `mi()`"
   formulas <- list(
     outcome ~ 1 + (1 | couple_day) + ar(time = day, gr = personID),
     outcome | se(error, sigma = TRUE) ~ 1 + (1 | couple_day),
     outcome | mi(error) ~ 1 + (1 | couple_day)
   )
-  for (formula in formulas) {
-    model <- brms::brm(formula, data = data, empty = TRUE)
+  obstacles <- c(
+    "correlated residuals, such as `ar()` or `unstr()`",
+    measurement_error,
+    measurement_error
+  )
+  for (i in seq_along(formulas)) {
+    model <- brms::brm(formulas[[i]], data = data, empty = TRUE)
     expect_warning(
       expect_warning(
         result <- recover_exchangeable_covariance(
           model, dyad = coupleID, data = data
         ),
-        "does not include the residual variance of the model",
+        paste0("can't add it when the model has ", obstacles[[i]], ". "),
         fixed = TRUE
       ),
       "always get the same value for this random effect",
@@ -1562,7 +1579,7 @@ test_that("a person ID that repeats in every dyad is left out", {
       "a random effect for `(Intercept)` that both partners of a dyad share",
       fixed = TRUE
     ),
-    "The result does not include `us(1 | member)`.",
+    "do not include `us(1 | member)`, because",
     fixed = TRUE
   )
   expect_length(result$covariance_1$member_term, 0L)
@@ -1652,7 +1669,7 @@ test_that("a residual variance without a level says what to add", {
   )
   expect_message(
     recover_exchangeable_covariance(model, dyad = coupleID),
-    "a random intercept for each dyad and measurement, such as `(1 | coupleID:day)`",
+    "no random intercept for each dyad and measurement, such as `(1 | coupleID:day)`",
     fixed = TRUE
   )
 })
@@ -1777,7 +1794,81 @@ test_that("the message says which dyads a left-out block concerns", {
     )
   ))
   expect_match(
-    messages, "does not include `us(0 + x | personID)` (for 30 dyads).",
+    messages, "do not include `us(0 + x | personID)` (for 30 dyads), because",
     fixed = TRUE
   )
+})
+
+test_that("correlations that the model fixes are marked", {
+  skip_if_not_installed("glmmTMB")
+  data <- block_sum_data()
+
+  # The intercept has both parts, x is only shared, and the two are unrelated.
+  model <- fit_block_sums(
+    "us(1 | coupleID) + us(0 + x | coupleID) + us(0 + D | coupleID)", data
+  )
+  result <- suppressWarnings(recover_exchangeable_covariance(model, coupleID))
+  expect_length(result, 2L)
+  expect_false(any(result$covariance_1$is_fixed))
+  expect_identical(
+    unname(result$covariance_2$is_fixed), !diag(TRUE, 2L)
+  )
+
+  # diag() has no correlation between the terms, but between the partners.
+  model <- fit_block_sums(
+    "diag(1 + x | coupleID) + diag(0 + D + D:x | coupleID)", data
+  )
+  result <- suppressWarnings(recover_exchangeable_covariance(model, coupleID))
+  is_fixed <- unname(result$covariance_1$is_fixed)
+  expect_identical(is_fixed, outer(1:4, 1:4, function(i, j) (i + j) %% 2 == 1))
+  expect_true(all(result$covariance_1$sdcor[is_fixed] == 0))
+
+  # A slope of each person is related within a member, not between the partners.
+  model <- fit_block_sums(
+    "us(1 | coupleID) + us(1 + x | personID)", data, dispformula = ~1
+  )
+  result <- suppressWarnings(suppressMessages(
+    recover_exchangeable_covariance(model, coupleID, data = data)
+  ))
+  expected <- matrix(FALSE, 4L, 4L)
+  expected[1:2, 3:4] <- c(FALSE, TRUE, TRUE, TRUE)
+  expected[3:4, 1:2] <- c(FALSE, TRUE, TRUE, TRUE)
+  expect_identical(unname(result$covariance_1$is_fixed), expected)
+
+  printed <- capture.output(print(result))
+  table_start <- which(startsWith(printed, "Standard deviations"))
+  expect_false(any(grepl("*", printed[seq_len(table_start)], fixed = TRUE)))
+  expect_true(any(grepl("0.000*", printed, fixed = TRUE)))
+  expect_identical(
+    sum(printed == "* fixed by the model, not estimated"), 1L
+  )
+
+  # An estimated correlation of 1 is not marked.
+  model <- fit_block_sums("us(1 | coupleID) + us(0 + D | coupleID)", data)
+  result <- suppressWarnings(recover_exchangeable_covariance(model, coupleID))
+  result$covariance_1$sdcor[1:2, 2:1] <- 1
+  expect_false(any(grepl("1.000*", capture.output(print(result)), fixed = TRUE)))
+})
+
+test_that("factor() and as.factor() work in shared and difference blocks", {
+  skip_if_not_installed("glmmTMB")
+  data <- block_sum_data()
+  for (day in c("factor(day)", "as.factor(day)")) {
+    model <- fit_block_sums(
+      paste0("us(0 + ", day, " | coupleID) + us(0 + D:", day, " | coupleID)"),
+      data
+    )
+    result <- suppressWarnings(recover_exchangeable_covariance(model, coupleID))
+    expect_length(result, 1L)
+    fitted <- glmmTMB::VarCorr(model)$cond
+    first_member <- 1:4
+    expect_equal(
+      unname(result$covariance_1$varcov[first_member, first_member]),
+      unname(fitted[[1L]] + fitted[[2L]]), ignore_attr = TRUE
+    )
+    expect_equal(
+      unname(result$covariance_1$varcov[first_member, first_member + 4L]),
+      unname(fitted[[1L]] - fitted[[2L]]), ignore_attr = TRUE
+    )
+  }
 })

@@ -1,3 +1,9 @@
+# The formulas for random effects that the function doesn't back-transform.
+back_transformation_url <- paste0(
+  "https://pascal-kueng.github.io/dyadMLM/articles/apim.html",
+  "#back-transformation-formulas"
+)
+
 # Public interface ------------------------------------------------------------
 
 #' Recover member-level covariance from exchangeable random-effect blocks
@@ -103,6 +109,9 @@
 #'     `member_2` are arbitrary positions, not roles.
 #'   - `sdcor`: the same matrix as standard deviations (diagonal) and
 #'     correlations.
+#'   - `is_fixed`: a matrix that is `TRUE` for the correlations in `sdcor` that
+#'     the model fixes at 1, -1 or 0. They are marked with `*` in the printed
+#'     output.
 #'   - `shared_only_terms` and `difference_only_terms`: the terms without a
 #'     difference or without a shared part.
 #'
@@ -208,9 +217,9 @@ recover_exchangeable_covariance <- function(
       "unstr" %in% all.names(model$formula$formula)) {
     message(
       "The result does not include the residual correlations from `unstr()`, ",
-      "because the model estimates them directly. This means that the result ",
-      "describes the random effects only.\n\nTo see the residual correlations, ",
-      "use `summary(model)` and look for `cortime`."
+      "because the model estimates them directly on the member level. This ",
+      "means that the result describes the random effects only.\n\nTo see the ",
+      "residual correlations, use `summary(model)` and look for `cortime`."
     )
   }
   if (length(extracted$blocks) == 0L) {
@@ -304,15 +313,17 @@ recover_exchangeable_covariance <- function(
   if (length(covariances) == 0L) {
     stop(
       "The model has no random effects that the function can use for ",
-      "exchangeable dyads. If it has separate random effects for each role, ",
-      "such as women and men, you don't need this function. `VarCorr(model)` ",
-      "shows their variances and correlations. Otherwise, add a random effect ",
-      "for the exchangeable dyads, such as `(1 | coupleID)`.",
+      "exchangeable dyads. If it has only separate random effects for each ",
+      "role, such as women and men, you don't need this function. ",
+      "`VarCorr(model)` shows their variances and correlations. Otherwise, add ",
+      "a random effect for the exchangeable dyads, such as `(1 | coupleID)`.",
       call. = FALSE
     )
   }
   names(covariances) <- paste0("covariance_", seq_along(covariances))
-  message_about_left_out_blocks(all_blocks[!is_kept], collected$left_out, rows)
+  message_about_left_out_blocks(
+    all_blocks[!is_kept], collected$left_out, residual_levels, rows
+  )
   # A residual variance that is not in a result can still be a part of the others.
   is_residual <- groups$group == "residual variance" & is.na(groups$level)
   other_blocks <- if (any(is_residual)) all_blocks[length(all_blocks)]
@@ -333,9 +344,11 @@ recover_exchangeable_covariance <- function(
   warn_about_one_sided_terms(
     covariances[!names(covariances) %in% arbitrary], model_frame
   )
-  if (extracted$has_unknown_residual) {
+  if (length(extracted$residual_obstacles) > 0L) {
     warn_about_unknown_residual(
-      covariances[!names(covariances) %in% arbitrary], residual_levels
+      covariances[!names(covariances) %in% arbitrary],
+      residual_levels,
+      extracted$residual_obstacles
     )
   }
 
@@ -355,7 +368,7 @@ recover_exchangeable_covariance <- function(
     }
     results[[i]] <- result[c(
       "composition", "level", "shared_term", "difference_term",
-      "member_term", "varcov", "sdcor", "shared_only_terms",
+      "member_term", "varcov", "sdcor", "is_fixed", "shared_only_terms",
       "difference_only_terms"
     )]
   }
@@ -804,6 +817,16 @@ warn_about_singular_fit <- function(
   return(invisible(NULL))
 }
 
+# Put a title into a horizontal line, so that several results are easy to tell
+# apart. Not all consoles can show the line character.
+format_title_line <- function(title) {
+  line <- if (l10n_info()[["UTF-8"]]) "\u2500" else "-"
+  n_after <- min(getOption("width"), 80L) - nchar(title) - 4L
+  return(paste0(
+    strrep(line, 2L), " ", title, " ", strrep(line, max(n_after, 2L))
+  ))
+}
+
 #' Print recovered exchangeable member-level covariance
 #'
 #' @param x An object returned by [recover_exchangeable_covariance()].
@@ -841,12 +864,12 @@ print.exchangeable_covariance <- function(
 
   for (i in seq_along(x)) {
     # For example "Covariance 1: female_x_male, level coupleID:day".
-    cat(
-      "\n", sub("^covariance_", "Covariance ", names(x)[[i]]), ": ",
+    covariance_title <- paste0(
+      sub("^covariance_", "Covariance ", names(x)[[i]]), ": ",
       if (nzchar(x[[i]]$composition)) paste0(x[[i]]$composition, ", "),
-      "level ", x[[i]]$level, "\n",
-      sep = ""
+      "level ", x[[i]]$level
     )
+    cat("\n", format_title_line(covariance_title), "\n", sep = "")
 
     block_terms <- list(
       "Shared:     " = x[[i]]$shared_term,
@@ -879,7 +902,12 @@ print.exchangeable_covariance <- function(
         )
         dimnames(value) <- list(paste(numbers, coefficient_names), numbers)
         formatted_value <- formatC(value, format = "f", digits = digits)
+        is_marked <- component == "sdcor" & x[[i]]$is_fixed & !is.na(value)
+        formatted_value[is_marked] <- paste0(formatted_value[is_marked], "*")
         print(noquote(formatted_value), ...)
+        if (any(is_marked)) {
+          cat("* fixed by the model, not estimated\n")
+        }
       } else {
         # With posterior = "draws", brms results retain every posterior draw.
         # Avoid printing thousands of matrices.
@@ -936,7 +964,8 @@ print.exchangeable_covariance <- function(
 #   `structure`, such as "us" or "ar1"
 # - `group_ids`: the group of each fitted row, for each grouping factor
 # - `residual_variance`: the draws of a single Gaussian residual variance, or NULL
-# - `has_unknown_residual`: whether the model has another residual variance
+# - `residual_obstacles`: the parts of the model, as text, that make its residual
+#   variance different from that, such as "a Student-t family"
 # - `residual_changes`: for a Gaussian `glmmTMB` model with predictors in
 #   `dispformula`, how each of their parameters changes the residual variance of
 #   each row, or NULL
@@ -983,8 +1012,8 @@ find_member_contrasts <- function(member_contrast, model_frame, data) {
       "- If you made the member contrast yourself, name it in quotes, such as ",
       "`member_contrast = \"my_contrast\"`. With repeated observations, also ",
       "supply `member = personID` and `data = your_data`.\n",
-      "- If your model has separate random effects for each role, such as women ",
-      "and men, you don't need this function. `VarCorr(model)` shows their ",
+      "- If your model has only separate random effects for each role, such as ",
+      "women and men, you don't need this function. `VarCorr(model)` shows their ",
       "variances and correlations.",
       call. = FALSE
     )
@@ -1029,8 +1058,8 @@ find_member_contrasts <- function(member_contrast, model_frame, data) {
     stop(
       "The member contrast is 0 in all rows that the model uses, so the ",
       "function finds no exchangeable dyads. Check that your data include ",
-      "them. If you made the member contrast yourself, name it in ",
-      "`member_contrast`.",
+      "them. If you made the member contrast yourself, name it in the function, ",
+      "such as `member_contrast = \"my_contrast\"`.",
       call. = FALSE
     )
   }
@@ -1489,10 +1518,10 @@ collect_exchangeable_covariances <- function(
           call. = FALSE
         )
       }
-      if (any(selected$is_left_out)) {
+      is_listed <- selected$is_left_out & !selected$is_mixed
+      if (any(is_listed)) {
         left_out <- c(left_out, paste0(
-          "`", unique(selected$block_term[selected$is_left_out]), "`",
-          composition_text
+          "`", unique(selected$block_term[is_listed]), "`", composition_text
         ))
       }
       is_kept <- !selected$is_left_out
@@ -1713,6 +1742,11 @@ add_up_exchangeable_blocks <- function(blocks, coefficients) {
     dim = c(n_draws, length(member_terms), length(member_terms)),
     dimnames = list(NULL, member_terms, member_terms)
   )
+  # Correlations stay fixed at 0 unless a block estimates them.
+  is_fixed <- matrix(
+    TRUE, length(member_terms), length(member_terms),
+    dimnames = list(member_terms, member_terms)
+  )
   for (i in unique(coefficients$block)) {
     block <- blocks[[i]]
     in_block <- coefficients[coefficients$block == i, ]
@@ -1742,86 +1776,136 @@ add_up_exchangeable_blocks <- function(blocks, coefficients) {
         varcov[, index[[a]], own] <- varcov[, index[[a]], own] + covariance
         varcov[, index[[a]], partner] <- varcov[, index[[a]], partner] +
           in_block$between_sign[[a]] * covariance
+        if (a == b || !block$structure %in% c("diag", "homdiag")) {
+          is_fixed[index[[a]], own] <- FALSE
+          if (in_block$between_sign[[a]] != 0) {
+            is_fixed[index[[a]], partner] <- FALSE
+          }
+        }
       }
     }
   }
 
-  # 3. Member 2 has the same variances and covariances.
+  # 3. A term with only a shared or only a difference part has a partner
+  # correlation of 1 or -1.
   member_1 <- seq_along(terms)
   member_2 <- length(terms) + member_1
+  shared_only <- setdiff(terms, coefficients$term[!is_shared])
+  opposite_only <- setdiff(terms, coefficients$term[!is_difference])
+  has_one_part <- terms %in% c(shared_only, opposite_only)
+  is_fixed[cbind(member_1, member_2)[has_one_part, , drop = FALSE]] <- TRUE
+
+  # 4. Member 2 has the same variances and covariances.
   varcov[, member_2, member_2] <- varcov[, member_1, member_1]
   varcov[, member_2, member_1] <- varcov[, member_1, member_2]
+  is_fixed[member_2, member_2] <- is_fixed[member_1, member_1]
+  is_fixed[member_2, member_1] <- is_fixed[member_1, member_2]
 
   return(list(
     shared_term = unique(coefficients$block_term[is_shared]),
     difference_term = unique(coefficients$block_term[is_difference]),
     member_term = unique(coefficients$block_term[is_member_level]),
     varcov = varcov,
-    shared_only_terms = setdiff(terms, coefficients$term[!is_shared]),
+    is_fixed = is_fixed,
+    shared_only_terms = shared_only,
     difference_only_terms = setdiff(terms, coefficients$term[is_shared])
   ))
 }
 
 # Name the blocks that no result includes, and count the dyads without a
 # contrast.
-message_about_left_out_blocks <- function(other_blocks, left_out, rows) {
+message_about_left_out_blocks <- function(
+  other_blocks,
+  left_out,
+  residual_levels,
+  rows
+) {
   for (block in other_blocks) {
     left_out <- c(left_out, paste0("`", block$term, "`"))
   }
   is_residual <- startsWith(left_out, "`residual variance`")
   if (any(!is_residual)) {
+    is_single <- sum(!is_residual) == 1L
     message(
-      "The result does not include ",
-      paste(left_out[!is_residual], collapse = ", "), ". This means ",
-      "that the variances and correlations shown do not contain these random ",
-      "effects. This is fine for random effects that several dyads share (such ",
-      "as those of a school), for separate random effects of each role, and for ",
-      "random effects of each person without a matching one for the dyad. To see ",
-      "all random effects, use `VarCorr(model)`.\n\nIf you expected one of them ",
-      "in the result, check its grouping variable and the column in `dyad`."
+      "The back-transformed variances and correlations do not include ",
+      paste(left_out[!is_residual], collapse = ", "), ", because ",
+      if (is_single) {
+        "it does not seem to be a shared random effect of the dyad or one "
+      } else {
+        "they do not seem to be shared random effects of the dyad or ones "
+      },
+      "with the member contrast. This is intended and correct for random ",
+      "effects that several dyads share (such as those of a school), for ",
+      "separate random effects of each role, and for random effects of each ",
+      "person without a matching one for the dyad. To see all random effects, ",
+      "use `VarCorr(model)`.\n\nIf you expected ",
+      if (is_single) "this random effect" else "one of these random effects",
+      " to be included in the back-transformation, check if the grouping ",
+      "variable and the column in `dyad` are correct."
     )
   }
   for (residual in left_out[is_residual]) {
-    message(
-      "The result does not include the ",
-      sub("`residual variance`", "residual variance", residual, fixed = TRUE),
-      ", because the function can't tell which random intercept it belongs to. ",
-      "This means that the variances shown are those of the random effects ",
-      "only. If you only need these, you can ignore this message.\n\nTo include ",
-      "the residual variance in diary data, add a random intercept for each ",
-      "dyad and measurement, such as `(1 | coupleID:day)`, unless your model ",
-      "already has random effects for every single measurement. If each person ",
-      "has only one row, check that every dyad has its own ID in `dyad`."
-    )
+    residual <- sub("`residual variance`", "residual variance", residual)
+    if (length(residual_levels) > 1L) {
+      message(
+        "The result does not include the ", residual, ", because it could ",
+        "belong to the random effects of several grouping variables: ",
+        paste0("`", residual_levels, "`", collapse = ", "), ". In each of them, ",
+        "every partner has only one row per group. This means that the variances ",
+        "shown are those of the random effects only. If you only need these, you ",
+        "can ignore this message.\n\nTo include the residual variance, use only ",
+        "one of these grouping variables."
+      )
+    } else {
+      message(
+        "The result does not include the ", residual, ", because the model has ",
+        "no random intercept for each dyad and measurement, such as ",
+        "`(1 | coupleID:day)`. This means that the result describes the random ",
+        "effects only, and that the model assumes that the residuals of the two ",
+        "partners are uncorrelated. If this is intended, you can ignore this ",
+        "message.\n\nIf the partners can also be similar at the same ",
+        "measurement, for example because they share a good day, add this random ",
+        "intercept and keep the residual variance (do not set ",
+        "`dispformula = ~ 0`). Do not add it if the model already has an ",
+        "unstructured random effect for every single measurement, such as ",
+        "`us(0 + factor(day) | coupleID)`. If each person has only one row, check ",
+        "that every dyad has its own ID in `dyad`."
+      )
+    }
   }
   n_dyads <- length(unique(rows$dyad[rows$sign == 0]))
   if (n_dyads > 0L) {
     message(
-      "The result does not include ", n_dyads, " dyads, because the model has ",
-      "no member contrast for them. This is usually the case when they are ",
-      "modelled as distinguishable. To see their variances and correlations, ",
-      "use `VarCorr()`.\n\nIf you modelled them as exchangeable, supply the data ",
-      "used to fit the model in `data`. If you made the member contrast ",
-      "yourself, also name it in `member_contrast`."
+      "The back-transformed result does not include ", n_dyads, " dyads, ",
+      "because the model has no member contrast for them. This is usually the ",
+      "case when they are modelled as distinguishable. In this case, that's the ",
+      "correct and expected result, and to see their variances and ",
+      "correlations, use `VarCorr(model)`.\n\nIf you wanted to model them as ",
+      "exchangeable, supply the data used to fit the model in `data`. If you ",
+      "made the member contrast yourself, also name it in the function, such as ",
+      "`member_contrast = \"my_contrast\"`."
     )
   }
   return(invisible(left_out))
 }
 
 # Warn about a residual variance that can't be read, because the results at its
-# level miss it.
-warn_about_unknown_residual <- function(collected, residual_levels) {
+# level miss it. `residual_obstacles` names the parts of the model that cause it.
+warn_about_unknown_residual <- function(
+  collected,
+  residual_levels,
+  residual_obstacles
+) {
+  obstacles <- paste(residual_obstacles, collapse = " and ")
   for (i in seq_along(collected)) {
     if (collected[[i]]$level %in% residual_levels) {
       warning(
-        "`", names(collected)[[i]], "` does not include the residual variance ",
-        "of the model. The function can only add a residual variance that is ",
-        "the same in all rows of a Gaussian model. This means that the variances ",
-        "and correlations shown are those of the random effects only. If you ",
-        "only need these, you can ignore this warning.\n\nTo include the residual ",
-        "variance, fit the model without predictors of the residual variance, ",
-        "correlated residuals, known measurement errors, or a Student-t family, ",
-        "if your analysis allows it.",
+        "`", names(collected)[[i]], "` does not include the residual variance, ",
+        "because the function can't add it when the model has ", obstacles, ". ",
+        "This means that the variances and correlations shown are those of the ",
+        "random effects only. If you only need these, you can ignore this ",
+        "warning.\n\nTo include the residual variance, fit the model without ",
+        obstacles, ", if your analysis allows it.",
         call. = FALSE
       )
     }
@@ -1880,7 +1964,8 @@ glmmTMB_extract_exchangeable_residual_blocks <- function(model) {
       "model: ", paste(ignored_components, collapse = ", "), ". This means ",
       "that it only describes those in the main model formula. If you only need ",
       "these, you can ignore this warning.\n\nTo see the others, use ",
-      "`VarCorr(model)`.",
+      "`VarCorr(model)`, and back-transform them yourself with the formulas in ",
+      back_transformation_url, ".",
       call. = FALSE
     )
   }
@@ -1958,8 +2043,16 @@ glmmTMB_extract_exchangeable_residual_blocks <- function(model) {
   dispersion_formula <- deparse1(model$modelInfo$allForm$dispformula)
   has_residual <- family$family %in% c("gaussian", "t") &&
     family$link == "identity" && dispersion_formula != "~0"
-  has_known_residual <- has_residual && family$family == "gaussian" &&
-    dispersion_formula == "~1"
+  residual_obstacles <- character()
+  if (has_residual && family$family == "t") {
+    residual_obstacles <- c(residual_obstacles, "a Student-t family")
+  }
+  if (has_residual && dispersion_formula != "~1") {
+    residual_obstacles <- c(
+      residual_obstacles, paste0("`dispformula = ", dispersion_formula, "`")
+    )
+  }
+  has_known_residual <- has_residual && length(residual_obstacles) == 0L
   # `dispformula` describes the logarithm of the residual SD. So a change in one
   # of its parameters changes the residual variance of a row in proportion to this
   # variance and to the predictor.
@@ -1975,7 +2068,7 @@ glmmTMB_extract_exchangeable_residual_blocks <- function(model) {
     blocks = blocks,
     group_ids = group_ids,
     residual_variance = if (has_known_residual) stats::sigma(model)^2,
-    has_unknown_residual = has_residual && !has_known_residual,
+    residual_obstacles = residual_obstacles,
     residual_changes = residual_changes
   ))
 }
@@ -2010,7 +2103,8 @@ brms_extract_exchangeable_residual_blocks <- function(model) {
       "the mean of the outcome, such as `sigma`, or for nonlinear parameters. ",
       "This means that it only describes those for the mean. If you only need ",
       "these, you can ignore this warning.\n\nTo see the others, use ",
-      "`VarCorr(model)`.",
+      "`VarCorr(model)`, and back-transform them yourself with the formulas in ",
+      back_transformation_url, ".",
       call. = FALSE
     )
   }
@@ -2019,13 +2113,32 @@ brms_extract_exchangeable_residual_blocks <- function(model) {
     return(list(backend = "brms", blocks = list(), group_ids = list()))
   }
   model_frame <- stats::model.frame(model)
-  # The SDs that brms reports for Student-t random effects are only scales.
-  if (any(nzchar(c(re_terms$by, re_terms$cov), keepNA = TRUE), na.rm = TRUE) ||
-      any(re_terms$dist == "student")) {
+  # The formulas in the vignette hold in each group of `by`. With `cov`, the
+  # variance can differ between dyads. For Student-t random effects, brms reports
+  # scales instead of SDs.
+  gr_options <- character()
+  if (any(nzchar(re_terms$by, keepNA = TRUE), na.rm = TRUE)) {
+    gr_options <- c(gr_options, "`gr(..., by = ...)`")
+  }
+  if (any(nzchar(re_terms$cov, keepNA = TRUE), na.rm = TRUE)) {
+    gr_options <- c(gr_options, "`gr(..., cov = ...)`")
+  }
+  if (any(re_terms$dist == "student")) {
+    gr_options <- c(gr_options, "`gr(..., dist = \"student\")`")
+  }
+  if (length(gr_options) > 0L) {
     stop(
-      "The function can't use random effects with `gr(..., by = ...)`, ",
-      "`gr(..., cov = ...)` or `gr(..., dist = \"student\")`. If your ",
-      "analysis allows it, fit the model again without these options.",
+      "The function can't use random effects with ",
+      paste(gr_options, collapse = " and "),
+      ". If your analysis allows it, fit the model again without ",
+      if (length(gr_options) == 1L) "this option" else "these options",
+      if (identical(gr_options, "`gr(..., by = ...)`")) {
+        paste0(
+          ", or back-transform the random effects yourself, separately for ",
+          "each group of `by`, with the formulas in ", back_transformation_url
+        )
+      },
+      ".",
       call. = FALSE
     )
   }
@@ -2126,15 +2239,31 @@ brms_extract_exchangeable_residual_blocks <- function(model) {
   model_terms <- brms::brmsterms(model$formula)
   has_measurement_error <- !is.null(model_terms$adforms$se) ||
     length(model_terms$adforms$mi[[2L]]) > 1L
-  has_known_residual <- has_residual && family$family == "gaussian" &&
-    !is.null(residual_sd) && ncol(residual_sd) == 1L &&
-    is.null(model_terms$dpars$mu$ac) && !has_measurement_error
+  residual_obstacles <- character()
+  if (has_residual && family$family == "student") {
+    residual_obstacles <- c(residual_obstacles, "a Student-t family")
+  }
+  if (has_residual && !is.null(model_terms$dpars$mu$ac)) {
+    residual_obstacles <- c(
+      residual_obstacles, "correlated residuals, such as `ar()` or `unstr()`"
+    )
+  }
+  if (has_residual && has_measurement_error) {
+    residual_obstacles <- c(
+      residual_obstacles, "known measurement errors, from `se()` or `mi()`"
+    )
+  }
+  has_single_sd <- !is.null(residual_sd) && ncol(residual_sd) == 1L
+  if (has_residual && !has_single_sd && !has_measurement_error) {
+    residual_obstacles <- c(residual_obstacles, "a formula or value for `sigma`")
+  }
+  has_known_residual <- has_residual && length(residual_obstacles) == 0L
   return(list(
     backend = "brms",
     blocks = blocks,
     group_ids = group_ids,
     residual_variance = if (has_known_residual) residual_sd[, 1L]^2,
-    has_unknown_residual = has_residual && !has_known_residual,
+    residual_obstacles = residual_obstacles,
     residual_changes = NULL
   ))
 }

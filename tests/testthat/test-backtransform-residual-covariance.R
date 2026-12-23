@@ -75,7 +75,7 @@ test_that("backend adapters return aligned common block records", {
     glmm_blocks,
     c(
       "backend", "blocks", "group_ids", "residual_variance",
-      "has_unknown_residual", "residual_changes"
+      "residual_obstacles", "residual_changes"
     )
   )
   expect_named(brms_blocks, names(glmm_blocks))
@@ -199,14 +199,19 @@ test_that("unsupported brms random-effect structures fail clearly", {
     outcome ~ 1 + (1 | gr(couple, cov = relatedness)),
     outcome ~ 1 + (1 | gr(couple, dist = "student"))
   )
-  for (formula in formulas) {
+  options <- c("by = ...", "cov = ...", "dist = \"student\"")
+  for (i in seq_along(formulas)) {
     grouped <- brms::brm(
-      formula, data = data, data2 = list(relatedness = relatedness), empty = TRUE
+      formulas[[i]], data = data, data2 = list(relatedness = relatedness), empty = TRUE
     )
-    expect_error(
+    error <- expect_error(
       brms_extract_exchangeable_residual_blocks(grouped),
-      "can't use random effects with `gr(..., by = ...)`",
+      paste0("can't use random effects with `gr(..., ", options[[i]], ")`."),
       fixed = TRUE
+    )
+    # The formulas of the vignette hold only with `by`.
+    expect_identical(
+      grepl("back-transform", conditionMessage(error), fixed = TRUE), i == 1L
     )
   }
 })
@@ -339,6 +344,7 @@ test_that("the public function returns member-level glmmTMB matrices", {
       "member_term",
       "varcov",
       "sdcor",
+      "is_fixed",
       "shared_only_terms",
       "difference_only_terms"
     )
@@ -501,7 +507,7 @@ test_that("a time-structured term outside the pairs is flagged", {
     expect_no_warning(
       recover_exchangeable_covariance(ar1_model, dyad = coupleID)
     ),
-    "The result does not include `ar1(0 + factor(day) | personID)`",
+    "do not include `ar1(0 + factor(day) | personID)`",
     fixed = TRUE
   )
 })
@@ -690,7 +696,8 @@ test_that("exchangeable covariance results print structured pairings", {
       shared_term = "us(1 | coupleID)",
       difference_term = "us(0 + IDIFF | coupleID)",
       varcov = varcov,
-      sdcor = sdcor
+      sdcor = sdcor,
+      is_fixed = matrix(FALSE, 2L, 2L)
     )),
     class = c("exchangeable_covariance", "list")
   )
@@ -751,8 +758,11 @@ test_that("exchangeable covariance results print structured pairings", {
     multiple_printed,
     fixed = TRUE
   )))
-  first_heading <- "Covariance 1: level coupleID"
-  second_heading <- "Covariance 2: female_x_male, level coupleID:day"
+  first_heading <- format_title_line("Covariance 1: level coupleID")
+  second_heading <- format_title_line(
+    "Covariance 2: female_x_male, level coupleID:day"
+  )
+  expect_match(second_heading, " Covariance 2: female_x_male, level coupleID:day ")
   expect_equal(sum(multiple_printed == first_heading), 1L)
   expect_equal(sum(multiple_printed == second_heading), 1L)
   expect_false(any(grepl("Only shared", multiple_printed, fixed = TRUE)))
