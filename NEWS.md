@@ -18,8 +18,8 @@
     heading of each one shows its level, such as `coupleID:day`, and its
     composition if there are several. The level is also available as
     `result$covariance_1$level`.
-  - A new warning tells you when an unstructured random effect for a factor,
-    such as `us(0 + time | coupleID)`, already includes another one, such as
+  - A new warning tells you when two random effects describe the same
+    differences, such as `us(0 + time | coupleID)` for a factor `time` and
     `(1 | coupleID)`. The model then divides the variance between them
     arbitrarily.
 

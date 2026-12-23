@@ -616,7 +616,10 @@ test_that("a composition factor works in brms", {
     },
     .package = "brms"
   )
-  result <- recover_exchangeable_covariance(model, dyad = coupleID)
+  # Both compositions share the residual variance, which is a part of their sums.
+  expect_no_warning(
+    result <- recover_exchangeable_covariance(model, dyad = coupleID)
+  )
   expect_equal(unname(result$covariance_1$varcov), matrix(c(5, -2, -2, 5), 2L))
   expect_equal(unname(result$covariance_2$varcov), matrix(c(7, -2, -2, 7), 2L))
 })
@@ -791,7 +794,7 @@ test_that("wrong or unnamed contrasts stop", {
     model <- fit_block_sums(paste0("us(0 + ", term, " | coupleID)", same_day), data)
     expect_error(
       recover_exchangeable_covariance(model, dyad = coupleID),
-      "tells the two members apart in the same way in every dyad",
+      "tells the two members apart in the same way in every ",
       fixed = TRUE
     )
   }
@@ -801,7 +804,7 @@ test_that("wrong or unnamed contrasts stop", {
   )
   expect_error(
     recover_exchangeable_covariance(model, dyad = coupleID),
-    "`x_d` and `x` have the same values",
+    "`x_d` and `x` differ only by a multiplication with the member contrast",
     fixed = TRUE
   )
 
@@ -1481,7 +1484,7 @@ test_that("a contrast or role that hides in a slope stops", {
     model <- fit_block_sums(formula, data)
     expect_error(
       recover_exchangeable_covariance(model, dyad = coupleID, data = data),
-      "tells the two members apart in the same way in every dyad",
+      "tells the two members apart in the same way in every ",
       fixed = TRUE
     )
   }
@@ -1633,48 +1636,77 @@ test_that("a residual variance without a level says what to add", {
   )
 })
 
-test_that("an unstructured factor block that includes another block gives a warning", {
+test_that("random effects that describe the same differences give a warning", {
   skip_if_not_installed("glmmTMB")
   data <- block_sum_data()
   data$time <- factor(data$day)
-  data$contrast <- data$.member_contrast_arbitrary
-  overlap <- "already includes everything that"
-  difference <- "us(0 + contrast | coupleID)"
-  recover <- function(blocks) {
-    model <- fit_block_sums(blocks, data)
-    return(suppressMessages(recover_exchangeable_covariance(
-      model, dyad = coupleID, member = personID, member_contrast = "contrast",
-      data = data
-    )))
-  }
-  find_overlap_warnings <- function(blocks) {
-    warnings <- testthat::capture_warnings(recover(blocks))
-    return(warnings[grepl(overlap, warnings, fixed = TRUE)])
+  find_warnings <- function(blocks, dispformula = ~0) {
+    model <- fit_block_sums(blocks, data, dispformula = dispformula)
+    warnings <- testthat::capture_warnings(suppressMessages(
+      recover_exchangeable_covariance(model, dyad = coupleID, data = data)
+    ))
+    return(warnings[grepl("describe the same differences", warnings)])
   }
 
-  # A stable intercept, and an intercept for each day.
-  warnings <- find_overlap_warnings(
-    paste("us(0 + time | coupleID) + us(1 | coupleID) +", difference)
+  warnings <- find_warnings(
+    "us(0 + time | coupleID) + us(1 | coupleID) + us(0 + D | coupleID)"
   )
   expect_length(warnings, 1L)
-  expect_match(warnings, "`covariance_1` and `covariance_2`", fixed = TRUE)
   expect_match(
-    warnings,
-    paste0("`us(0 + time | coupleID)` ", overlap, " `us(1 | coupleID)` describes"),
-    fixed = TRUE
+    warnings, "Do not interpret `covariance_1` and `covariance_2`.", fixed = TRUE
   )
-  expect_length(find_overlap_warnings(paste(
-    "us(0 + time | coupleID) + us(1 | coupleID:day) +",
-    "us(0 + contrast | coupleID:day)"
-  )), 1L)
+  expect_match(
+    warnings, "`us(0 + time | coupleID)`, `us(1 | coupleID)`.", fixed = TRUE
+  )
+  # The advice to add a random effect for each day would not help here.
+  model <- fit_block_sums(
+    "us(0 + time | coupleID) + us(1 | coupleID) + us(0 + D | coupleID)", data
+  )
+  expect_length(testthat::capture_warnings(
+    recover_exchangeable_covariance(model, dyad = coupleID)
+  ), 1L)
 
-  # The structure or the different kind of block separates the two.
-  for (structure in c("ar1", "cs", "diag")) {
-    expect_length(find_overlap_warnings(paste0(
-      structure, "(0 + time | coupleID) + us(1 | coupleID) + ", difference
-    )), 0L)
+  # Other ways to describe the same differences twice.
+  data$half <- factor(data$day > 2)
+  data$couple_half <- paste(data$coupleID, data$half)
+  overlapping <- c(
+    # An intercept for each day.
+    "us(0 + time | coupleID) + us(1 | coupleID:day) + us(0 + D | coupleID:day)",
+    # A slope next to the intercept, and next to the days.
+    "us(0 + time | coupleID) + us(1 + x | coupleID) + us(0 + D + D:x | coupleID)",
+    "us(0 + time + x | coupleID) + us(1 | coupleID) + us(0 + D:time + D:x | coupleID)",
+    # Both are in the same result, because they share the slope.
+    "us(0 + time + x | coupleID) + us(1 | coupleID) + us(0 + D + D:x | coupleID)",
+    # An intercept for the days before and after the middle.
+    "us(0 + time | coupleID) + us(1 | couple_half) + us(0 + D | couple_half)",
+    # The variance of each day, next to an intercept for each day.
+    "diag(0 + time | coupleID) + us(1 | coupleID:day) + us(0 + D | coupleID:day)",
+    # Two time points have only one correlation.
+    "ar1(0 + half | coupleID) + us(1 | coupleID) + us(0 + D | coupleID)",
+    # The days of each person.
+    "us(1 | coupleID) + us(1 | personID) + us(0 + time | personID)",
+    "us(1 | coupleID) + us(0 + D | coupleID) + us(0 + time | personID)"
+  )
+  for (blocks in overlapping) {
+    expect_length(find_warnings(blocks, ~1), 1L)
   }
-  expect_length(find_overlap_warnings(paste(
-    "us(1 + x | coupleID) + us(1 | coupleID:day) +", difference
-  )), 0L)
+
+  # These models can separate their random effects.
+  separate <- c(
+    "ar1(0 + time | coupleID) + us(1 | coupleID) + us(0 + D | coupleID)",
+    "cs(0 + time | coupleID) + us(1 | coupleID) + us(0 + D | coupleID)",
+    "diag(0 + time | coupleID) + us(1 | coupleID) + us(0 + D | coupleID)",
+    "us(0 + time + x | coupleID) + us(0 + D:time + D:x | coupleID)",
+    "us(1 + x | coupleID) + us(0 + D + D:x | coupleID) + us(1 | coupleID:day)",
+    "us(1 | coupleID) + us(0 + time | personID)"
+  )
+  for (blocks in separate) {
+    expect_length(find_warnings(blocks), 0L)
+  }
+
+  # The residual variance is a part of the shared and the difference block of a
+  # day, but the result is their sum.
+  expect_length(find_warnings(
+    "us(1 | coupleID) + us(1 | coupleID:day) + us(0 + D | coupleID:day)", ~1
+  ), 0L)
 })

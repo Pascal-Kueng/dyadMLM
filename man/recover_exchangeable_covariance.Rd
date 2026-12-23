@@ -19,13 +19,14 @@ recover_exchangeable_covariance(
 
 \item{dyad}{Column that identifies the dyads, such as \code{coupleID}.}
 
-\item{member}{Column that identifies the persons, such as \code{personID}. Required
-for your own \code{member_contrast} when dyads have repeated observations.}
+\item{member}{Only needed if you use your own \code{member_contrast} and the data
+have repeated measures. Column that identifies each person, such as
+\code{personID}.}
 
-\item{member_contrast}{Names of your own member contrasts, as a character
+\item{member_contrast}{Only needed if your member contrasts don't come from
+\code{\link[=prepare_dyad_data]{prepare_dyad_data()}}. Names of your own member contrasts, as a character
 vector. A member contrast is \code{1} in all rows of one member, \code{-1} in all rows
-of the other, and \code{0} for dyads of other compositions. The contrasts that
-\code{\link[=prepare_dyad_data]{prepare_dyad_data()}} adds are found without this argument.}
+of the other, and \code{0} for dyads of other compositions.}
 
 \item{posterior}{For \code{brms} models, return posterior \code{"mean"} matrices
 (default), \code{"median"} matrices, or full posterior \code{"draws"}. Ignored for
@@ -56,12 +57,13 @@ difference or without a shared part.
 }
 
 \code{varcov} and \code{sdcor} are matrices, except when \code{posterior = "draws"} for a
-\code{brms} model, where they are draw by coefficient by coefficient arrays.
-\code{brms} quantities are transformed draw by draw before summarizing.
-For \code{brms} summaries (\code{posterior = "mean"} or \code{"median"}), \code{varcov} and
-\code{sdcor} are summarized separately, element by element, and therefore need
-not agree. The median is also taken element by element, so the resulting
-matrix need not be a valid covariance matrix.
+\code{brms} model, where they are \emph{draw by coefficient by coefficient} arrays. Any
+\code{brms} quantities are transformed draw by draw before summarizing. For \code{brms}
+summaries, you can choose \code{posterior = "mean"} (default) or \code{"median"}.
+\code{varcov} and \code{sdcor} are then summarized separately, element by element, and
+may not always agree. Because the median is taken element by element, the
+resulting matrix may not be a valid covariance matrix. Use \code{"mean"} if you
+need a valid matrix.
 }
 \description{
 Models for exchangeable dyads split random effects into a shared part and a
@@ -78,7 +80,7 @@ usually enough:
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{recover_exchangeable_covariance(model, dyad = coupleID)
 }\if{html}{\out{</div>}}
 
-With your own member contrast:
+When you have a custom member contrast:
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{# us(1 + time | coupleID) + us(0 + my_diff + my_diff:time | coupleID)
 recover_exchangeable_covariance(
@@ -94,30 +96,43 @@ Blocks with a member contrast are difference blocks, the other blocks of the
 dyad are shared blocks. Write a term the same way in every block, and slopes
 with a contrast as \code{my_diff:time}.
 
-You can leave out terms or whole blocks, split blocks, and use other covariance
-structures, such as \code{diag()} or \code{ar1()}. To treat a distinguishable composition
-as exchangeable, or to pool compositions, see the
+You can create model constraints by leaving out terms from either the shared or
+the difference block, or by omitting whole blocks. You can also split blocks,
+and use other covariance structures, such as \code{diag()} or \code{homcs()}. For
+instance, without a difference block, both partners have the same random
+effect, so their variances are equal and their correlation is \code{1}. This is then
+reflected in the member-level covariance.
+
+You can also recover the member-level covariance of \code{ar1()} or \code{ou()} terms. A
+shared and a difference \code{ar1()} block together represent a VAR(1) process of
+the random effects, with equal effects for both partners. \code{ou()} is the version
+for unequal time intervals.
+
+This also works for models with multiple compositions. To estimate such models,
+to treat a distinguishable composition as exchangeable, or to pool
+compositions, see the
 \href{https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.html}{vignette on multiple dyad compositions}.
 }
 \section{What the result includes}{
 
 The function adds up all blocks of the same level that share a term. A level is
-the dyad, for example, or the dyad on one day. Each level gets its own result,
-and so do blocks over time, such as \code{ar1(0 + day | coupleID)}.
+often the dyad, and in intensive longitudinal data also the dyad on one day.
+Each level gets its own result, just like blocks over time, such as
+\code{ar1(0 + day | coupleID)}.
 \itemize{
-\item A shared block gives both members the same random effect. Alone, it gives a
-correlation of \code{1}.
-\item A difference block gives the members opposite random effects. Alone, it gives
-a correlation of \code{-1}.
-\item A block per person, such as \code{(1 | personID)}, and the residual variance of a
-Gaussian model give the members unrelated effects. They add to the variances
-only.
+\item A shared block gives both members the same random effect. If it is included
+without a corresponding difference block, it implies a correlation of \code{1}
+between the partners' random effects.
+\item A difference block gives the members opposite random effects. If it is
+included without a corresponding shared block, it implies a correlation of
+\code{-1} between the partners' random effects.
+\item The residual variance of a Gaussian model, and a block per person such as
+\code{(1 | personID)}, only add to the variances.
 }
 
-A warning names terms without a shared or without a difference part, in case
-you left them out by accident. A message names blocks that are not included,
-such as \code{(1 | school)} or separate effects for the two roles.
-\code{glmmTMB::VarCorr()} shows role effects on the member scale already.
+A warning names all terms that do not have both a shared and a difference part,
+in case they were omitted by accident. A message lists all blocks that are not
+included, such as \code{(1 | school)}.
 }
 
 \examples{

@@ -410,7 +410,7 @@ test_that("the rules for a singular fit flag the right terms", {
   # 2. Partner correlation of +1 or -1
   expect_warning(
     warn(0.5, 0.5, partner_correlation = 1),
-    "The partner correlation is almost +1, because the two members hardly differ",
+    "The partner correlation is almost +1, because the two members hardly differ in it",
     fixed = TRUE
   )
   expect_warning(
