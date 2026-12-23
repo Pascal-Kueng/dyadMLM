@@ -646,12 +646,13 @@ warn_about_arbitrary_results <- function(collected, blocks, group_ids, rows) {
     )
     if ("single answers" %in% terms) {
       warning(
-        problem, "Each person has only one yes/no or ordinal answer at this ",
-        "level. This is not enough for both a shared random effect and one with ",
-        "the member contrast (or one for each person or role). Use only one, ",
-        "usually the shared one. If its variance is almost zero, try the one ",
-        "with the member contrast instead. Until then, all other variances and ",
-        "the fixed effects can also have the wrong size.",
+        problem, "The random effects describe every single yes/no or ordinal ",
+        "answer. One answer per person is not enough for both a shared random ",
+        "effect and the same one with the member contrast (or one for each ",
+        "person or role). Use only one of them, usually the shared one. If its ",
+        "variance is almost zero, try the one with the member contrast instead. ",
+        "Until then, all other variances and the fixed effects can also have the ",
+        "wrong size.",
         call. = FALSE
       )
       return(affected)
