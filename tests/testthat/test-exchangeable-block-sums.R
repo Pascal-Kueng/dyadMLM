@@ -121,8 +121,8 @@ test_that("a missing shared block gives a warning, whatever else is there", {
       paste0(
         "a random effect for `", missing_terms[[i]],
         "` that differs between the partners of a dyad, but it has no matching ",
-        "random effect that both partners share. This means that the partners ",
-        "can't be similar in this random effect"
+        "random effect that both partners share. This means that the ",
+        "correlation between the partners can only be zero or negative"
       ),
       fixed = TRUE
     )
@@ -1244,15 +1244,23 @@ test_that("the residual variance is added once, or named", {
   uneven_model <- fit_block_sums(
     "us(1 | couple_day) + us(0 + D | couple_day)", data, dispformula = ~.is_a
   )
-  # The two blocks can also take over a part of both residual variances.
-  expect_warning(
-    expect_warning(
-      recover_exchangeable_covariance(uneven_model, dyad = coupleID, data = data),
-      "does not include the residual variance of the model",
-      fixed = TRUE
+  shared_model <- fit_block_sums("us(1 | couple_day)", data, dispformula = ~.is_a)
+  expect_match(
+    testthat::capture_warnings(
+      recover_exchangeable_covariance(shared_model, dyad = coupleID, data = data)
     ),
-    "other values would fit the data equally well",
-    fixed = TRUE
+    "does not include the residual variance of the model",
+    fixed = TRUE,
+    all = FALSE
+  )
+  # The two blocks can also take over a part of both residual variances. The
+  # advice about the residual variance would contradict this warning.
+  warnings <- testthat::capture_warnings(
+    recover_exchangeable_covariance(uneven_model, dyad = coupleID, data = data)
+  )
+  expect_length(warnings, 1L)
+  expect_match(
+    warnings, "other values would fit the data equally well", fixed = TRUE
   )
 })
 
@@ -1715,6 +1723,7 @@ test_that("results that the data can't determine give a warning", {
   waves$post <- waves$day - 1
   change <- "us(1 + post | coupleID) + us(0 + D + D:post | coupleID)"
   expect_length(find_warnings(change, ~post, waves), 1L)
+  expect_length(find_warnings(change, ~ post + treatment, waves), 1L)
   expect_length(find_warnings(change, ~0, waves), 0L)
   data$post <- as.numeric(data$day > 2)
   expect_length(find_warnings(change, ~post), 0L)

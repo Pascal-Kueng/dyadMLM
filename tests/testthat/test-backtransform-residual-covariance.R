@@ -247,7 +247,7 @@ test_that("brms ignores non-mean random effects", {
       },
       .package = "brms"
     ),
-    "only includes random effects for the mean of the outcome",
+    "does not include the random effects for other parameters than",
     fixed = TRUE
   )
   expect_length(blocks$blocks, 1L)
