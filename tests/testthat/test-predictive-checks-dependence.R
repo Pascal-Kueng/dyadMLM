@@ -163,9 +163,9 @@ test_that("missing role columns explain how to supply the fitting data", {
     )
     expect_s3_class(error, "error")
     expect_match(conditionMessage(error), "gender", fixed = TRUE)
-    expect_match(conditionMessage(error), "not used in the model formula", fixed = TRUE)
+    expect_match(conditionMessage(error), "The fitted model has no column", fixed = TRUE)
     expect_match(conditionMessage(error), "data = your_data", fixed = TRUE)
-    expect_match(conditionMessage(error), "automatically", fixed = TRUE)
+    expect_match(conditionMessage(error), "that the model left out", fixed = TRUE)
   }
 
   actual <- check_partner_dependence(
@@ -174,7 +174,7 @@ test_that("missing role columns explain how to supply the fitting data", {
   expect_equal(actual, expected)
   expect_error(check_partner_dependence(
     simulations, "dyad", role = absent, data = prepared_data, plot = FALSE
-  ), "absent.*model frame.*data")
+  ), "absent.*not in the model and not in `data`")
   expect_error(check_partner_dependence(
     simulations, "dyad", role = prepared_data$gender, plot = FALSE
   ), "column name")
@@ -377,9 +377,9 @@ test_that("invalid simulation objects, identifiers, and pair structures fail cle
   simulations <- partner_check_test_simulations()
   expect_error(check_partner_dependence(list(), "dyad"), "must be created by")
   expect_error(check_partner_dependence(simulations), "must identify")
-  expect_error(check_partner_dependence(simulations, "unknown"), "unknown.*model frame")
+  expect_error(check_partner_dependence(simulations, "unknown"), "has no column `unknown`")
   expect_error(check_partner_dependence(simulations, "dyad", "unknown"),
-               "unknown.*model frame")
+               "has no column `unknown`")
   expect_error(check_partner_dependence(simulations, 1:3), "column name")
   expect_error(check_partner_dependence(simulations, .data$dyad), "column name")
   expect_error(check_partner_dependence(simulations, .env$dyad), "column name")

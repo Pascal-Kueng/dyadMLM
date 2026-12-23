@@ -239,19 +239,19 @@ printCoefmat(coef(summary(model))$cond)
 Recover the member-level SDs and partner correlation:
 
 ``` r
-covariance <- recover_exchangeable_covariance(model)
+covariance <- recover_exchangeable_covariance(model, dyad = coupleID)
 
 print(covariance, representation = "sdcor")
-#> Recovered exchangeable member-level covariance
+#> Estimates for the members of exchangeable dyads
 #> 
-#> Pair `pair_1`
+#> ── Covariance 1: level coupleID ───────────────────────────────────────────
 #> Shared:     us(1 | coupleID)
 #> Difference: us(0 + .member_contrast_arbitrary | coupleID)
 #> 
-#> Standard deviations and correlations:
-#>                        1      2     
-#> 1 member1: (Intercept) 1.089  -0.039
-#> 2 member2: (Intercept) -0.039 1.089
+#> Standard deviations (diagonal) and correlations:
+#>                         1      2     
+#> 1 member_1: (Intercept) 1.089  -0.039
+#> 2 member_2: (Intercept) -0.039 1.089
 ```
 
 Exchangeability gives both partners the same residual variance, while

@@ -104,7 +104,7 @@ test_that("predictors missing from the model frame come from the fitting data", 
   simulations$model_frame$stress <- NULL
   expect_identical(check_dyad_residuals(simulations, role = NULL, predictors = "stress",
                                         data = fitting_data, plot = FALSE), expected)
-  expect_error(check_dyad_residuals(simulations, predictors = "stress"), "stress.*not found.*data =")
+  expect_error(check_dyad_residuals(simulations, predictors = "stress"), "no column `stress`.*data = your_data")
 })
 
 

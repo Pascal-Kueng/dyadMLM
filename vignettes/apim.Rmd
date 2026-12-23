@@ -325,11 +325,16 @@ We use `dyadMLM::recover_exchangeable_covariance()` to recover the interpretable
 variance-covariance matrix:
 
 ```{r backtransform-cross-exchangeable, eval = has_glmmTMB}
-backtransformed <- dyadMLM::recover_exchangeable_covariance(apim_exchangeable_model)
+backtransformed <- dyadMLM::recover_exchangeable_covariance(
+  apim_exchangeable_model,
+  dyad = coupleID
+)
 
 # residual variance-covariance and SD-correlation representations
 print(backtransformed)
 ```
+
+### Back-transformation formulas {#back-transformation-formulas}
 
 The back-transformation follows directly from the shared and member-difference
 random effects. If $u_j$ is the shared effect for dyad $j$ and
@@ -351,6 +356,19 @@ $$
 = \operatorname{Var}(u_j) - \operatorname{Var}(\widetilde{u}_j).
 $$
 
+With random slopes, the same holds for whole matrices. Write both blocks with
+the same terms in the same order. If $\mathbf{S}$ is the covariance matrix of
+the shared block and $\mathbf{D}$ that of the member-difference block, then
+$\mathbf{S} + \mathbf{D}$ is the covariance matrix within each member, and
+$\mathbf{S} - \mathbf{D}$ the one between the two members. Add and subtract
+variances and covariances, not standard deviations and correlations.
+
+The formulas also apply to shared and member-difference blocks that
+`recover_exchangeable_covariance()` leaves out, such as those of a
+zero-inflation part. The result is then on the linear-predictor scale of that
+part.
+
+### Results of the fitted exchangeable APIM
 
 ```{r prepare-fitted-exchangeable-apim-diagram, include=FALSE, eval=has_glmmTMB}
 apim_exchangeable_diagram_values <- .extract_apim_diagram_values(
@@ -873,12 +891,16 @@ spaced occasions, see [`ou()`](#unequal-spacing-ou).
 
 For the fitted AR model, we can recover the member-level covariance matrices for
 both the stable dyad effects and the same-occasion residual dependence. The two
-matched block pairs are returned separately:
+levels are returned separately. The AR(1) term is left out, with a message,
+because it is estimated per person and needs no back-transformation.
+Couple-level AR(1) terms, with a shared and a difference process, are recovered
+(see the [vignette on multiple compositions](multiple-compositions.html#persistence-across-days)).
 
 ```{r backtransform-ild-exchangeable-apim, eval = has_glmmTMB, warning = FALSE}
 
 recovered_covariance <- dyadMLM::recover_exchangeable_covariance(
-  ild_exchangeable_ar_model
+  ild_exchangeable_ar_model,
+  dyad = coupleID
 )
 
 print(recovered_covariance)
@@ -894,7 +916,7 @@ residual covariance is decomposed into two parts:
   the AR(1) standard deviation represents how large it is.
 - The part of the residual that does **not** persist across days. This is the
   same-day residual variance that is back-transformed via
-  `recover_exchangeable_covariance()` (the second pair). Its partner
+  `recover_exchangeable_covariance()` (`covariance_2`). Its partner
   correlation describes only this day-specific part.
 
 For the whole same-day residual, add the AR(1) variance to each member's
@@ -907,12 +929,12 @@ ar1_block <- glmmTMB::VarCorr(
 )$cond[["coupleID.personID"]]
 ar1_variance <- ar1_block[1, 1]
 
-whole_same_day <- recovered_covariance$pair_2$varcov + diag(ar1_variance, 2)
+whole_same_day <- recovered_covariance$covariance_2$varcov + diag(ar1_variance, 2)
 sqrt(diag(whole_same_day)) # SDs
 stats::cov2cor(whole_same_day) # partner correlation
 ```
 
-Report this value as the same-day residual partner correlation. The second pair alone
+Report this value as the same-day residual partner correlation. `covariance_2` alone
 gives a correlation further from zero, because it leaves out the persistent
 part.
 
@@ -955,7 +977,8 @@ ild_apim_random_slope_model <- update(
 )
 
 random_slope_covariance <- dyadMLM::recover_exchangeable_covariance(
-  ild_apim_random_slope_model
+  ild_apim_random_slope_model,
+  dyad = coupleID
 )
 
 print(random_slope_covariance)
@@ -991,26 +1014,14 @@ dyadMLM::compare_nested_models(
 ```
 
 Without the member-contrast slope, the two members have identical actor random
-slopes at the stable dyad level. We tell the back-transformation which fitted
-blocks represent this constraint.
-
-Since we omitted terms, automatic matching is no longer possible and we
-need to tell `dyadMLM::recover_exchangeable_covariance()` what blocks
-belong together.
+slopes at the stable dyad level, so their correlation is 1. A warning says that
+the actor slope has no difference part, in case it was left out by accident.
+Here we left it out on purpose, so the warning is expected.
 
 ```{r backtransform-ild-no-contrast-slope, eval = has_glmmTMB}
 no_contrast_slope_covariance <- dyadMLM::recover_exchangeable_covariance(
   ild_apim_no_contrast_slope,
-  block_pairings = list(
-    dyad = list(
-      shared_block =
-        "us(1 + .provided_support_cwp_actor | coupleID)",
-      difference_block =
-        "us(0 + .member_contrast_arbitrary | coupleID)",
-      difference_indicator =
-        ".member_contrast_arbitrary"
-    )
-  )
+  dyad = coupleID
 )
 
 print(no_contrast_slope_covariance, representation = "sdcor")
@@ -1038,21 +1049,12 @@ dyadMLM::compare_nested_models(
 ```
 
 Here, both members have identical random intercepts and actor random slopes at
-the stable dyad level. Because the full member-contrast block is absent, we
-specify it as `NULL`:
+the stable dyad level. The warning now names both terms:
 
 ```{r backtransform-ild-no-contrast-block, eval = has_glmmTMB}
 no_contrast_block_covariance <- dyadMLM::recover_exchangeable_covariance(
   ild_apim_no_contrast_block,
-  block_pairings = list(
-    dyad = list(
-      shared_block =
-        "us(1 + .provided_support_cwp_actor | coupleID)",
-      difference_block = NULL,
-      difference_indicator =
-        ".member_contrast_arbitrary"
-    )
-  )
+  dyad = coupleID
 )
 
 print(no_contrast_block_covariance, representation = "sdcor")
