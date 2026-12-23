@@ -1,37 +1,17 @@
 # dyadMLM (development version)
 
-* `recover_exchangeable_covariance()` now works automatically when a model leaves
-  out a whole shared or difference block, or terms in either block. Splitting
-  the blocks into multiple parts to remove correlations between certain terms,
-  or using other structures like `homcs()` or `diag()`, is also supported. It
-  warns about what's missing
-  ([#176](https://github.com/Pascal-Kueng/dyadMLM/issues/176)).
-  - The new argument `dyad` is required:
+* `recover_exchangeable_covariance()` now adds up all random effects of a dyad.
+  You can leave out or split shared and difference blocks (a warning lists what
+  is missing) ([#176](https://github.com/Pascal-Kueng/dyadMLM/issues/176)).
+  - A new argument `dyad` is now required, e.g.,
     `recover_exchangeable_covariance(model, dyad = coupleID)`.
-  - `block_pairings` was removed. Name your own member contrasts in
-    `member_contrast` instead, with or without quotes, if not using the function
-    on dyadMLM prepared data. In diary data, also name the person column in
-    `member`, so that the function can check that a contrast never changes within
-    a person.
-  - Write slopes with a member contrast as `my_diff:time`, not
-    `I(my_diff * time)`.
-  - The results are named `covariance_1`, `covariance_2`, and so on. The printed
-    heading of each one shows its level, such as `coupleID:day`, and its
-    composition if there are several. The level is also available as
-    `result$covariance_1$level`.
-  - In each result, `shared_term` and `difference_term` are now called
-    `shared_blocks` and `difference_blocks`, and `member_blocks` is new. The
-    printed rows have the same names as those of the matrices, such as
-    `member_1: (Intercept)`.
-  - The printed output marks correlations that the model fixes at 1, -1 or 0, and
-    the matching covariances, with `*`.
-  - A new warning tells you when the data can't determine a result, because other
-    values would fit equally well. An example is `us(0 + time | coupleID)` for a
-    factor `time` together with `(1 | coupleID)`.
-
-* A subset of a `recover_exchangeable_covariance()` result, such as
-  `result[2]`, keeps its class and prints like the full result
-  ([#241](https://github.com/Pascal-Kueng/dyadMLM/issues/241)).
+  - `block_pairings` was removed. The function does not need it anymore. Only if
+    your member contrasts don't come from `prepare_dyad_data()`, name them in
+    `member_contrast`.
+  - Results now include the residual variance and random effects per person.
+    Thus, recovered numbers can differ from 0.3.1.
+  - Sums such as `I(a + b)` and factors such as `factor(day)` in the formula are
+    supported.
 
 * `pool_compositions` in `prepare_dyad_data()` is superseded for APIMs. It
   still works. The fit is equivalent to a model adding up the compositions'
@@ -55,22 +35,6 @@
   both models of the distinguishability test in `compare_nested_models()`
   without preparing the data again
   ([#235](https://github.com/Pascal-Kueng/dyadMLM/issues/235)).
-
-* `recover_exchangeable_covariance()` now recognizes a shared block that adds
-  up the role indicators of a distinguishable composition, such as
-  `I(.is_female_x_male_female + .is_female_x_male_male)`. The composition can
-  then be fitted as exchangeable on the same prepared data, and
-  `compare_nested_models()` can test whether it is distinguishable.
-  Compositions can be pooled in the same way. The difference block adds up
-  their member contrasts, such as
-  `I(.member_contrast_female_x_female_arbitrary + .member_contrast_male_x_male_arbitrary)`,
-  and the shared block adds up their indicators. The terms of a sum can come
-  in any order.
-
-* `recover_exchangeable_covariance()` now recognizes a factor written in
-  the formula, such as `ar1(0 + factor(day) | coupleID)` and
-  `ar1(0 + .member_contrast_arbitrary:factor(day) | coupleID)`. A factor
-  column, such as `day_f <- factor(day)`, already worked.
 
 # dyadMLM 0.3.1
 
