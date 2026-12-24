@@ -213,7 +213,12 @@ test_that("Data that would give a wrong model stop with an explanation", {
   )
   expect_error(
     suggest_dyad_model(text_data, group),
-    "The outcome `group` must be numeric.",
+    "The outcome `group` must be a numeric column of your original data.",
+    fixed = TRUE
+  )
+  expect_error(
+    suggest_dyad_model(diary_data, .is_male_x_male),
+    "The outcome `.is_male_x_male` must be a numeric column of your original data.",
     fixed = TRUE
   )
 
@@ -224,6 +229,11 @@ test_that("Data that would give a wrong model stop with an explanation", {
     "needs at least four occasions .* in each composition. One has 3."
   )
 
+  expect_error(
+    suggest_dyad_model(diary_data[0, ], closeness),
+    "Each composition needs at least one dyad",
+    fixed = TRUE
+  )
   one_partner <- diary_data[!duplicated(diary_data$coupleID), ]
   expect_error(
     suggest_dyad_model(one_partner, closeness),
