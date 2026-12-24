@@ -237,23 +237,36 @@ test_that("binary outcomes run all three checks", {
       model, newdata = NULL, type = "response", re.form = NA
     )))
     expect_true(attr(simulations, "dyadMLM")$free_conditional_intercept)
-
-    dependence <- check_partner_dependence(
-      simulations, dyad = "dyad", role = "role", plot = FALSE
-    )
-    expect_identical(dependence$n_pairs, 60L)
-    expect_true(all(is.finite(as.matrix(dependence$compositions$statistics[[1]][, -1]))))
-
-    residuals <- check_dyad_residuals(simulations, dyad = "dyad", role = "role", plot = FALSE)
-    expect_identical(dim(residuals$pit), c(120L, 201L))
-    expect_true(all(residuals$pit > 0 & residuals$pit < 1))
-
-    outcomes <- check_dyad_outcomes(simulations, dyad = "dyad", role = "role", plot = FALSE)
-    expect_length(outcomes$compositions[[1]]$distribution$labels, 2L)
-    for (statistics in outcomes$compositions[[1]]$statistics) {
-      expect_identical(rownames(statistics), c("Response SD", "Largest absolute deviation"))
-    }
   }
+
+  # All three response types give the same draws, so run the checks once.
+  dependence <- check_partner_dependence(
+    simulations, dyad = "dyad", role = "role", plot = FALSE
+  )
+  expect_identical(dependence$n_pairs, 60L)
+  expect_true(all(is.finite(as.matrix(dependence$compositions$statistics[[1]][, -1]))))
+
+  residuals <- check_dyad_residuals(simulations, dyad = "dyad", role = "role", plot = FALSE)
+  expect_identical(dim(residuals$pit), c(120L, 201L))
+  expect_true(all(residuals$pit > 0 & residuals$pit < 1))
+
+  outcomes <- check_dyad_outcomes(simulations, dyad = "dyad", role = "role", plot = FALSE)
+  expect_identical(outcomes$compositions[[1]]$distribution$labels, c("no", "yes"))
+  for (statistics in outcomes$compositions[[1]]$statistics) {
+    expect_identical(rownames(statistics), c("Response SD", "Largest absolute deviation"))
+  }
+})
+
+
+test_that("binomial factor outcomes need exactly two levels", {
+  skip_if_not_installed("glmmTMB")
+  data <- data.frame(outcome = factor(rep(c("no", "maybe", "yes"), 10)))
+  model <- glmmTMB::glmmTMB(outcome ~ 1, data = data, family = stats::binomial())
+  expect_error(
+    simulate_dyad_responses(model, nsim = 2),
+    "A factor outcome in a binomial model must have exactly two levels.",
+    fixed = TRUE
+  )
 })
 
 

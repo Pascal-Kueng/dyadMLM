@@ -59,8 +59,9 @@
 #' component separately. Good agreement does not establish that the zero and
 #' response components each fit well.
 #'
-#' Binary outcomes can be numeric 0/1, logical, or a factor. As in glmmTMB,
-#' `FALSE` and the first factor level are scored 0, and the other values 1.
+#' Binary outcomes can be numeric 0/1, logical, or a two-level factor. As in
+#' glmmTMB, `FALSE` and the first factor level are scored 0, and the other
+#' value 1.
 #' Grouped binomial responses, such as `cbind(successes, failures)`, and
 #' proportions are not supported.
 #'
@@ -171,8 +172,14 @@ simulate_dyad_responses <- function(model, nsim = 1000, seed = NULL) {
     ), .frequency = "once", .frequency_id = "dyadMLM_ordinal_scores")
   }
   if (family$family == "binomial") {
-    # Score responses as glmmTMB does: the first factor level is 0.
-    if (is.factor(observed)) observed <- observed != levels(observed)[1L]
+    if (is.factor(observed)) {
+      # glmmTMB would score every level after the first as 1.
+      if (nlevels(observed) != 2L) {
+        stop("A factor outcome in a binomial model must have exactly two levels.",
+             call. = FALSE)
+      }
+      observed <- observed != levels(observed)[1L]
+    }
     if (!is.null(dim(observed)) || !all(observed %in% c(0, 1))) {
       stop("Binomial models are supported only for one 0/1 outcome per row. ",
            "Grouped responses and proportions are not supported.", call. = FALSE)

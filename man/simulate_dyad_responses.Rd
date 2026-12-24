@@ -74,8 +74,9 @@ describe the combined response, including zeros, rather than each model
 component separately. Good agreement does not establish that the zero and
 response components each fit well.
 
-Binary outcomes can be numeric 0/1, logical, or a factor. As in glmmTMB,
-\code{FALSE} and the first factor level are scored 0, and the other values 1.
+Binary outcomes can be numeric 0/1, logical, or a two-level factor. As in
+glmmTMB, \code{FALSE} and the first factor level are scored 0, and the other
+value 1.
 Grouped binomial responses, such as \code{cbind(successes, failures)}, and
 proportions are not supported.
 
