@@ -194,6 +194,18 @@ test_that("comment field label styling is limited to the label", {
   )
 })
 
+test_that("The hint to suggest_dyad_model() is highlighted if colors are supported", {
+  result <- prepare_dyad_data(dyads_cross, dyad = coupleID, member = personID, seed = 1)
+  hint <- "# Get the code of a starting model with suggest_dyad_model()."
+
+  withr::local_options(cli.num_colors = 1)
+  expect_true(hint %in% capture.output(print(result)))
+
+  withr::local_options(cli.num_colors = 256)
+  highlighted <- as.character(cli::style_bold(cli::col_cyan(hint)))
+  expect_true(highlighted %in% capture.output(print(result)))
+})
+
 test_that("dyadMLM data print describes generated predictor columns", {
   data <- tibble::tibble(
     dyad_id = c(1, 1, 2, 2),
