@@ -94,6 +94,7 @@ test_that("Lagged outcomes are raw, and the outcome is never a predictor", {
   expect_code(code, ":.closeness_partner_lag1 +")
   expect_no_match(code, ".closeness_cwp", fixed = TRUE)
   expect_no_match(code, ".closeness_actor +", fixed = TRUE)
+  expect_code(code, "closeness at the previous occasion: actor and partner effects")
 })
 
 test_that("A predictor that both partners share has no partner effect", {
@@ -116,7 +117,11 @@ test_that("A predictor that both partners share has no partner effect", {
 test_that("Partners who report a predictor on different days keep the partner effect", {
   diary_data <- dyads_ild |>
     dplyr::mutate(
-      age = dplyr::if_else(diaryday == (gender == "male"), 30 + personID %% 20, NA)
+      age = dplyr::case_when(
+        # One couple reports the same age on the same day.
+        coupleID == 1 & diaryday == 2 ~ 40,
+        coupleID != 1 & diaryday == (gender == "male") ~ 30 + personID %% 20
+      )
     ) |>
     prepare_dyad_data(
       dyad = coupleID, member = personID, role = gender, time = diaryday,

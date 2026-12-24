@@ -170,18 +170,27 @@ suggest_dyad_model <- function(
         call. = FALSE
       )
     }
-    # Some centered columns are always 0, such as within-person changes in age.
     # Centering can leave tiny rounding errors.
-    if (predictor$component %in% c("cwp", "cbp") && !all(is.na(raw_actor))) {
-      centered <- data[[predictor$actor_column]]
-      largest_raw_value <- max(abs(raw_actor), na.rm = TRUE)
-      always_zero[[i]] <- all(abs(centered) <= 1e-12 * largest_raw_value, na.rm = TRUE)
+    tolerance <- 1e-12 * max(abs(raw_actor), 0, na.rm = TRUE)
+    is_zero <- function(x) {
+      any(!is.na(x)) && all(abs(x) <= tolerance, na.rm = TRUE)
     }
+
+    # Some centered columns are always 0, such as within-person changes in age.
+    actor <- data[[predictor$actor_column]]
+    partner <- data[[predictor$partner_column]]
+    if (predictor$component %in% c("cwp", "cbp")) {
+      always_zero[[i]] <- is_zero(actor)
+    }
+
     # A predictor that both partners share, such as weekend, has no separate
-    # partner effect. Its centered values can still differ, if one partner missed
-    # an occasion.
-    is_same_value <- raw_actor == raw_partner
-    if (any(is_same_value, na.rm = TRUE) && all(is_same_value, na.rm = TRUE)) {
+    # partner effect. Compare the raw values, because the centered ones can differ
+    # if one partner missed an occasion. Stable predictors, such as age, are
+    # compared by person, because partners may have answered on different days.
+    is_stable <- predictor$component == "cbp" &&
+      any(always_zero[predictors$predictor == predictor$predictor])
+    difference <- if (is_stable) actor - partner else raw_actor - raw_partner
+    if (is_zero(difference)) {
       predictors$partner_column[[i]] <- NA
     }
   }
@@ -294,7 +303,7 @@ suggest_dyad_model <- function(
       ),
       paste0(
         data_name, "$", occasion, " <- glmmTMB::numFactor(as.numeric(",
-        data_name, "$", time_code, ") / ", average_gap, ")"
+        data_name, "$", time_code, ") / ", format(average_gap, decimal.mark = "."), ")"
       ),
       ""
     )
@@ -401,31 +410,30 @@ suggest_dyad_model <- function(
     # Predictors, covariates and time
     for (i in seq_len(nrow(predictors))) {
       predictor <- predictors[i, ]
+      previous <- ""
+      if (predictor$lag == 1L) {
+        previous <- " at the previous occasion"
+      }
+      level <- switch(
+        predictor$component,
+        cwp = "within-person",
+        cbp = "between-person"
+      )
+      effects <- "actor and partner effects"
+      if (is.na(predictor$partner_column)) {
+        effects <- paste(
+          "effect (both partners have the same raw value whenever both are observed,",
+          "so there is no separate partner effect)"
+        )
+      }
+      comment <- c(paste0(predictor$predictor, previous, ":"), level, effects)
       if (predictor$predictor == outcome) {
         comment <- c(
-          paste0(outcome, ":"), "values of the actor and the partner at",
-          paste0("`", meta$time, "`"), "- 1, not centered. Stable differences between",
-          "people can bias these effects, mostly with few occasions. Rows without these",
-          "values are dropped, so compare models only if they use the same rows."
+          comment, "of the values at", paste0("`", meta$time, "`"),
+          "- 1, not centered. Stable differences between people can bias these",
+          "effects, mostly with few occasions. Rows without these values are dropped,",
+          "so compare models only if they use the same rows."
         )
-      } else {
-        previous <- ""
-        if (predictor$lag == 1L) {
-          previous <- " at the previous occasion"
-        }
-        level <- switch(
-          predictor$component,
-          cwp = "within-person",
-          cbp = "between-person"
-        )
-        effects <- "actor and partner effects"
-        if (is.na(predictor$partner_column)) {
-          effects <- paste(
-            "effect (both partners have the same raw value whenever both are observed,",
-            "so there is no separate partner effect)"
-          )
-        }
-        comment <- c(paste0(predictor$predictor, previous, ":"), level, effects)
       }
       columns <- c(predictor$actor_column, predictor$partner_column)
       terms <- c(
