@@ -333,12 +333,22 @@ recover_exchangeable_covariance <- function(
   # A residual variance that is not in a result can still be a part of the others.
   is_residual <- groups$group == "residual variance" & is.na(groups$level)
   other_blocks <- if (any(is_residual)) all_blocks[length(all_blocks)]
+  residual_term <- "residual variance"
+  if (extracted$has_single_answers) {
+    # A yes/no or ordinal answer has a fixed residual variance on the link scale.
+    # If the random effects describe every single answer of a composition, they
+    # can take it over, and their size is then arbitrary.
+    extracted$residual_changes <- outer(
+      rows$composition_id, unique(rows$composition_id), "=="
+    )
+    residual_term <- "single answers"
+  }
   if (!is.null(extracted$residual_changes)) {
     values <- cbind(1, extracted$residual_changes)
     other_blocks <- list(list(
       group = "residual variance",
       values = values,
-      term = "residual variance",
+      term = residual_term,
       covariance = array(0, c(1L, ncol(values), ncol(values))),
       structure = "dispformula"
     ))
@@ -348,7 +358,8 @@ recover_exchangeable_covariance <- function(
   )
   # The other warnings would contradict the advice for these results.
   warn_about_one_sided_terms(
-    covariances[!names(covariances) %in% arbitrary], model_frame
+    covariances[!names(covariances) %in% arbitrary], model_frame,
+    extracted$has_single_answers
   )
   if (length(extracted$residual_obstacles) > 0L) {
     warn_about_unknown_residual(
@@ -381,7 +392,10 @@ recover_exchangeable_covariance <- function(
 
   # 8. Warn about singular fits.
   if (identical(extracted$backend, "glmmTMB")) {
-    warn_about_singular_fit(model, results, model_frame)
+    warn_about_singular_fit(
+      results[!names(results) %in% arbitrary], covariances,
+      stats::family(model), stats::model.response(model_frame)
+    )
   }
   class(results) <- c("exchangeable_covariance", "list")
   return(results)
@@ -411,7 +425,18 @@ describe_one_sided_terms <- function(result) {
 # Terms or blocks can be left out on purpose or by accident, so say what is
 # missing, what this means, and how to add it. A slope without a difference part
 # can also be a product with the contrast.
-warn_about_one_sided_terms <- function(collected, model_frame) {
+warn_about_one_sided_terms <- function(
+  collected,
+  model_frame,
+  has_single_answers
+) {
+  single_answer_note <- if (has_single_answers) {
+    paste0(
+      " With yes/no or ordinal answers, the data often can't determine both ",
+      "random effects, for example if each person answered only once. If this ",
+      "function says so after you add it, go back to only one of them."
+    )
+  }
   for (name in names(collected)) {
     result <- collected[[name]]
     label <- paste0("`", name, "`")
@@ -437,7 +462,7 @@ warn_about_one_sided_terms <- function(collected, model_frame) {
         result$level, ")` for the intercept, or ",
         "`(0 + .member_contrast_arbitrary:predictor | ", result$level,
         ")` for a slope. The interaction must be specified in the formula as ",
-        "shown (`contrast:predictor`).",
+        "shown (`contrast:predictor`).", single_answer_note,
         if (length(possible_products) > 0L) {
           paste0(
             " If you calculated ",
@@ -476,7 +501,7 @@ warn_about_one_sided_terms <- function(collected, model_frame) {
         "\n\nIf the partners should be able to be similar in ", these_effects,
         ", add a shared random effect on the same level, such as `(1 | ",
         result$level, ")` for the intercept, or `(0 + predictor | ",
-        result$level, ")` for a slope.",
+        result$level, ")` for a slope.", single_answer_note,
         # The two intercepts then describe the residual variance completely.
         if ("(Intercept)" %in% difference_only &&
             "residual variance" %in% result$member_blocks &&
@@ -612,14 +637,30 @@ warn_about_arbitrary_results <- function(collected, blocks, group_ids, rows) {
 
   # 5. Say which random effects are concerned, and what helps.
   if (length(affected) > 0L) {
-    is_residual <- terms == "residual variance"
-    warning(
+    is_residual <- terms %in% c("residual variance", "single answers")
+    problem <- paste0(
       paste0("`", affected, "`", collapse = " and "),
       ": The data can't determine all of these random effects: ",
       paste0("`", terms[!is_residual], "`", collapse = ", "),
       ". This means that other values would fit the data equally well, so do ",
-      "not interpret these results, even if the model converged.",
-      "\n\nCheck which of these reasons applies, and change the model:\n\n",
+      "not interpret these results, even if the model converged.\n\n"
+    )
+    if ("single answers" %in% terms) {
+      warning(
+        problem, "The random effects describe every single yes/no or ordinal ",
+        "answer. This is not enough information for both a shared random ",
+        "effect and the same one with the member contrast (or one for each ",
+        "person or role). If the random effects listed above include slopes, ",
+        "remove the slopes first. If this warning stays, use only one of the two, ",
+        "usually the shared one. If its variance is almost zero, try the one with ",
+        "the member contrast instead. Until then, all other variances and the ",
+        "fixed effects can also have the wrong size.",
+        call. = FALSE
+      )
+      return(affected)
+    }
+    warning(
+      problem, "Check which of these reasons applies, and change the model:\n\n",
       if (any(is_residual)) {
         paste0(
           "- The model can't separate the residual variance from the random ",
@@ -737,51 +778,41 @@ split_block_covariance <- function(block, block_number) {
 # Warn about singular fits in a glmmTMB model. Every term of every result
 # is checked for two cases:
 # 1. Its SD is practically zero: the SD times the typical size of the term's
-#    predictor is below 1% of the outcome SD. This needs the outcome's scale,
-#    so it covers Gaussian identity-link models only.
+#    predictor is below 1% of the outcome SD, or below 0.001 on a log, logit or
+#    similar scale. With a log link, that is 0.1% of the expected outcome. Other
+#    links, such as the inverse, have no fixed scale and are not checked.
 # 2. Its partner correlation is +1 or -1, because the variance of the shared
 #    part or of everything else is practically zero.
 # Both cases follow lme4::isSingular(), which also flags variances near zero
-# and correlations near +1 or -1. The cutoffs (1% and 0.999) are somewhat
+# and correlations near +1 or -1. The cutoffs (1%, 0.001 and 0.999) are somewhat
 # arbitrary. They are looser than lme4's tolerance of 1e-4, because glmmTMB
 # estimates log-SDs and stops at small values instead of zero. There is no
 # consensus on a tolerance yet, so adapt the cutoffs once there is one.
-warn_about_singular_fit <- function(
-  model,
-  results,
-  frame = stats::model.frame(model)
-) {
-  family <- stats::family(model)
-  outcome_sd <- NA_real_
-  if (identical(family$family, "gaussian") &&
-      identical(family$link, "identity")) {
-    outcome_sd <- stats::sd(stats::model.response(frame))
+warn_about_singular_fit <- function(results, covariances, family, outcome) {
+  smallest_size <- NA_real_
+  if (family$family == "gaussian" && family$link == "identity") {
+    smallest_size <- 0.01 * stats::sd(outcome)
+  } else if (family$link %in% c("log", "logit", "probit", "cloglog", "cauchit")) {
+    smallest_size <- 0.001
   }
 
   notes <- character()
   for (i in seq_along(results)) {
     sdcor <- results[[i]]$sdcor
-    member_1 <- seq_len(nrow(sdcor) / 2)
-    terms <- sub("^member_1: ", "", rownames(sdcor)[member_1])
+    coefficients <- covariances[[names(results)[[i]]]]$coefficients
+    terms <- unique(coefficients$term)
     for (k in seq_along(terms)) {
       term <- terms[[k]]
       label <- paste0("`", term, "` in `", names(results)[[i]], "`")
 
-      # 1. Practically zero SD. Both members have the same SD. The predictor's
-      # size is unknown for some terms, for example for interactions.
-      predictor_size <- NA_real_
-      if (identical(term, "(Intercept)")) {
-        predictor_size <- 1
-      } else if (term %in% names(frame) && is.numeric(frame[[term]])) {
-        predictor_size <- sqrt(mean(frame[[term]]^2))
-      }
+      # 1. Practically zero SD. Both members have the same SD.
+      predictor_size <- coefficients$scale[[match(term, coefficients$term)]]
       effect_size <- sdcor[k, k] * predictor_size
-      if (isTRUE(effect_size > 0 && effect_size < 0.01 * outcome_sd)) {
+      if (isTRUE(effect_size > 0 && effect_size < smallest_size)) {
         notes <- c(notes, paste0(
           label, ": This random effect explains almost no variation in the ",
-          "outcome (below 1% of its standard deviation). This means that its ",
-          "correlations can't be interpreted. Consider removing the random ",
-          "effects for it."
+          "outcome. This usually means that its correlations can't be ",
+          "interpreted. Consider removing the random effects for it."
         ))
         next
       }
@@ -984,6 +1015,7 @@ print.exchangeable_covariance <- function(
 # - `residual_changes`: for a Gaussian model with predictors in `dispformula` or
 #   of `sigma`, how each of their parameters changes the residual variance of
 #   each row, or NULL
+# - `has_single_answers`: whether each row is one yes/no or ordinal answer
 extract_exchangeable_residual_blocks <- function(model) {
   if (inherits(model, "glmmTMB")) {
     return(glmmTMB_extract_exchangeable_residual_blocks(model))
@@ -1589,9 +1621,12 @@ collect_exchangeable_covariances <- function(
         result <- add_up_exchangeable_blocks(blocks, in_result)
         result$composition <- composition
         result$level <- level
-        in_result$scale <- sqrt(colMeans(
-          values[, selected$result_id == result_id, drop = FALSE]^2
-        ))
+        # The typical size of the values. Zeros don't count, so that the days of
+        # a factor have size 1.
+        result_values <- values[, selected$result_id == result_id, drop = FALSE]
+        in_result$scale <- sqrt(
+          colSums(result_values^2) / colSums(result_values != 0)
+        )
         result$coefficients <- in_result
         collected[[length(collected) + 1L]] <- result
         block_ranges <- rbind(block_ranges, range(in_result$block))
@@ -2118,13 +2153,18 @@ glmmTMB_extract_exchangeable_residual_blocks <- function(model) {
     residual_changes <- variances *
       stats::model.matrix(model, component = "disp")
   }
+
+  # 5. A binomial row can also count several trials. `size` is their number.
+  has_single_answers <- family$family == "ordinal" ||
+    (family$family == "binomial" && all(model$obj$env$data$size <= 1))
   return(list(
     backend = "glmmTMB",
     blocks = blocks,
     group_ids = group_ids,
     residual_variance = if (has_known_residual) stats::sigma(model)^2,
     residual_obstacles = residual_obstacles,
-    residual_changes = residual_changes
+    residual_changes = residual_changes,
+    has_single_answers = has_single_answers
   ))
 }
 
@@ -2326,12 +2366,18 @@ brms_extract_exchangeable_residual_blocks <- function(model) {
     residual_changes <- sigma_draw[1L, ]^2 *
       stats::model.matrix(sigma_formula, data = model_frame)
   }
+
+  # 4. A binomial row can also count several trials. Sequential and
+  # adjacent-category models carry more information per answer.
+  has_single_answers <- family$family %in% c("bernoulli", "cumulative") ||
+    (family$family == "binomial" && all(brms::standata(model)$trials <= 1))
   return(list(
     backend = "brms",
     blocks = blocks,
     group_ids = group_ids,
     residual_variance = if (has_known_residual) residual_sd[, 1L]^2,
     residual_obstacles = residual_obstacles,
-    residual_changes = residual_changes
+    residual_changes = residual_changes,
+    has_single_answers = has_single_answers
   ))
 }

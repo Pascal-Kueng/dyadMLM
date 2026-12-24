@@ -75,7 +75,7 @@ test_that("backend adapters return aligned common block records", {
     glmm_blocks,
     c(
       "backend", "blocks", "group_ids", "residual_variance",
-      "residual_obstacles", "residual_changes"
+      "residual_obstacles", "residual_changes", "has_single_answers"
     )
   )
   expect_named(brms_blocks, names(glmm_blocks))
@@ -383,7 +383,7 @@ test_that("the rules for a singular fit flag the right terms", {
     outcome = stats::rnorm(200),
     slope = 100 * stats::rnorm(200)
   )
-  model <- glmmTMB::glmmTMB(outcome ~ slope, data = frame)
+  sizes <- tibble::tibble(term = c("(Intercept)", "slope"), scale = c(1, 100))
   tiny <- 0.001 * stats::sd(frame$outcome)
   # Rows and columns: both terms of member 1, then both terms of member 2.
   terms <- c("(Intercept)", "slope")
@@ -398,7 +398,10 @@ test_that("the rules for a singular fit flag the right terms", {
       shared_only_terms = shared_only_terms,
       difference_only_terms = character()
     )
-    warn_about_singular_fit(model, list(covariance_1 = pair))
+    covariances <- list(covariance_1 = list(coefficients = sizes))
+    warn_about_singular_fit(
+      list(covariance_1 = pair), covariances, stats::gaussian(), frame$outcome
+    )
   }
 
   expect_no_warning(warn(0.5, 0.5))
@@ -432,6 +435,86 @@ test_that("the rules for a singular fit flag the right terms", {
   expect_no_warning(warn(
     0.5, 0.5, partner_correlation = 1, shared_only_terms = "(Intercept)"
   ))
+})
+
+test_that("a random effect near zero is flagged on the link scale", {
+  terms <- c("(Intercept)", "slope")
+  sizes <- tibble::tibble(term = terms, scale = c(1, 100))
+  find_warnings <- function(family, intercept_sd, slope_sd) {
+    sdcor <- matrix(0.5, nrow = 4, ncol = 4)
+    diag(sdcor) <- c(intercept_sd, slope_sd, intercept_sd, slope_sd)
+    return(testthat::capture_warnings(warn_about_singular_fit(
+      list(covariance_1 = list(sdcor = sdcor)),
+      list(covariance_1 = list(coefficients = sizes)),
+      family,
+      outcome = NULL
+    )))
+  }
+
+  # A slope counts with the size of its predictor.
+  expect_length(find_warnings(stats::poisson(), 0.005, 0.0005), 0L)
+  expect_match(
+    find_warnings(stats::poisson(), 0.0005, 0.02), "`(Intercept)` in", fixed = TRUE
+  )
+  expect_match(
+    find_warnings(stats::poisson(), 0.02, 0.000005), "`slope` in", fixed = TRUE
+  )
+  # The inverse of the outcome has no fixed scale.
+  expect_length(find_warnings(stats::Gamma("inverse"), 0.0005, 0.02), 0L)
+})
+
+test_that("a count model without dependence between partners gives a warning", {
+  skip_if_not_installed("glmmTMB")
+  data <- suppressMessages(prepare_dyad_data(
+    dyads_nbinom_cross,
+    dyad = coupleID,
+    member = personID,
+    role = gender,
+    predictors = stress,
+    add_apim_gmc_predictors = TRUE,
+    keep_compositions = "male-male",
+    seed = 123
+  ))
+  model <- glmmTMB::glmmTMB(
+    conflict_count ~ 1 + .stress_gmc_actor + .stress_gmc_partner +
+      us(1 | coupleID) + us(0 + .member_contrast_arbitrary | coupleID),
+    family = glmmTMB::nbinom2(),
+    data = data
+  )
+  # Both variances are zero, so any partner correlation can come out.
+  expect_warning(
+    recover_exchangeable_covariance(model, dyad = coupleID),
+    "`(Intercept)` in `covariance_1`: This random effect explains almost no variation",
+    fixed = TRUE
+  )
+})
+
+test_that("a random effect near zero is flagged for a level of a factor", {
+  skip_if_not_installed("glmmTMB")
+  data <- expand.grid(member = c(-1, 1), day = 1:6, coupleID = seq_len(80))
+  data$phase <- factor(ifelse(data$day <= 3, "A", "B"))
+  data$.member_contrast_arbitrary <- data$member
+  set.seed(1)
+  couple_effect <- stats::rnorm(80, sd = 0.6)[data$coupleID]
+  member_effect <- data$member * stats::rnorm(80, sd = 0.4)[data$coupleID]
+  data$count <- stats::rpois(nrow(data), exp(1 + couple_effect + member_effect))
+  # Nobody differs in phase B.
+  data$count[data$phase == "B"] <- 3
+  model <- suppressWarnings(glmmTMB::glmmTMB(
+    count ~ phase + diag(0 + phase | coupleID) +
+      diag(0 + .member_contrast_arbitrary:phase | coupleID),
+    family = stats::poisson(), data = data
+  ))
+  warnings <- testthat::capture_warnings(
+    recover_exchangeable_covariance(model, dyad = coupleID)
+  )
+  expect_length(warnings, 1L)
+  expect_match(
+    warnings,
+    "`phaseB` in `covariance_1`: This random effect explains almost no variation",
+    fixed = TRUE
+  )
+  expect_no_match(warnings, "phaseA", fixed = TRUE)
 })
 
 test_that("singular fits of diary models are flagged", {
