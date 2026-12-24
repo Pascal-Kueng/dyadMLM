@@ -56,6 +56,11 @@
 <li>Results now include the residual variance and random effects per person. Thus, recovered numbers can differ from 0.3.1.</li>
 <li>Sums such as <code>I(a + b)</code> and factors such as <code>factor(day)</code> in the formula are supported.</li>
 </ul></li>
+<li>
+<p><code><a href="../reference/recover_exchangeable_covariance.html">recover_exchangeable_covariance()</a></code> now warns about more results that can’t be interpreted (<a href="https://github.com/Pascal-Kueng/dyadMLM/issues/229" class="external-link">#229</a>):</p>
+<ul><li>random effects that are almost zero in count models and other non-Gaussian <code>glmmTMB</code> models</li>
+<li>binary and ordinal models with both a shared and a difference block for the same single answers. Use only one of the two.</li>
+</ul></li>
 <li><p><code>pool_compositions</code> in <code><a href="../reference/prepare_dyad_data.html">prepare_dyad_data()</a></code> is superseded for APIMs. It still works. The fit is equivalent to a model adding up the compositions’ indicators and member contrasts with <code><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I()</a></code> in the formula. <code><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I()</a></code> is recommended, because one prepared dataset can then fit and compare the pooled and unpooled models. The <a href="https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.html">vignette on multiple dyad compositions</a> shows this step by step. <code>pool_compositions</code> is still needed to prepare DIM columns for several compositions while <code>role</code> is supplied.</p></li>
 <li><p>The Getting Started vignette is now an overview of data preparation and is called “Preparing Dyadic Data”. Open it with <code><a href="../articles/preparing-dyadic-data.html">vignette("preparing-dyadic-data")</a></code> instead of <code>vignette("getting-started")</code>. The detailed pooling workflow is in the vignette on multiple dyad compositions.</p></li>
 <li><p>New vignette <code><a href="../articles/multiple-compositions.html">vignette("multiple-compositions")</a></code> shows how to fit distinguishable and exchangeable dyad compositions in one APIM, compare their effects, and pool them step by step, in cross-sectional and diary data.</p></li>
