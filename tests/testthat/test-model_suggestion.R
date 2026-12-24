@@ -81,6 +81,14 @@ test_that("ou() divides time by the average gap between occasions", {
   expect_code(code, "glmmTMB::numFactor(as.numeric(prompt_data$sent_at) / 80000)")
   grouped_data <- dplyr::group_by(prompt_data, coupleID)
   expect_no_error(suggest_dyad_model(grouped_data, closeness, "ou"))
+  expect_error(
+    withr::with_options(
+      list(OutDec = ","),
+      suggest_dyad_model(prompt_data, closeness, "ou")
+    ),
+    "doesn't work with decimal commas",
+    fixed = TRUE
+  )
 })
 
 test_that("Lagged outcomes are raw, and the outcome is never a predictor", {

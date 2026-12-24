@@ -126,6 +126,14 @@ suggest_dyad_model <- function(
       call. = FALSE
     )
   }
+  if (autocorrelation == "ou" && getOption("OutDec") != ".") {
+    # glmmTMB reads a time such as 1,5 as two numbers.
+    stop(
+      "`autocorrelation = \"ou\"` doesn't work with decimal commas. Run ",
+      "`options(OutDec = \".\")` first.",
+      call. = FALSE
+    )
+  }
 
   # 2. Choose the predictors. A predictor can be raw, grand-mean centered (gmc), or
   # split into cwp and cbp. The raw one is only used if there are no centered ones,
@@ -187,6 +195,7 @@ suggest_dyad_model <- function(
     # partner effect. Compare the raw values, because the centered ones can differ
     # if one partner missed an occasion. Stable predictors, such as age, are
     # compared by person, because partners may have answered on different days.
+    # Their within-person row comes first and is always 0.
     is_stable <- predictor$component == "cbp" &&
       any(always_zero[predictors$predictor == predictor$predictor])
     difference <- if (is_stable) actor - partner else raw_actor - raw_partner
@@ -303,7 +312,7 @@ suggest_dyad_model <- function(
       ),
       paste0(
         data_name, "$", occasion, " <- glmmTMB::numFactor(as.numeric(",
-        data_name, "$", time_code, ") / ", format(average_gap, decimal.mark = "."), ")"
+        data_name, "$", time_code, ") / ", average_gap, ")"
       ),
       ""
     )
@@ -601,9 +610,9 @@ suggest_dyad_model <- function(
         if (has_processes) {
           paste0(
             "Each pair of ", autocorrelation, "() terms gives a large matrix with one ",
-            "row per partner and occasion. The result for ", residual_group,
-            " doesn't include them, so it is only one part of the residuals of an ",
-            "occasion."
+            "row per partner and occasion. The terms for ", residual_group,
+            " don't include them, so they describe only a part of the residuals of ",
+            "an occasion."
           )
         }
       ),
