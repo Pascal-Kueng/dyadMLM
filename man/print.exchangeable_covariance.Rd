@@ -9,8 +9,8 @@
 \arguments{
 \item{x}{An object returned by \code{\link[=recover_exchangeable_covariance]{recover_exchangeable_covariance()}}.}
 
-\item{representation}{Which representation to print: \code{"both"} (default), \code{"varcov"},
-or \code{"sdcor"}.}
+\item{representation}{Which representation to print: \code{"both"} (default),
+\code{"varcov"}, or \code{"sdcor"}.}
 
 \item{digits}{Number of decimal places to print.}
 

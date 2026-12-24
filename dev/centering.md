@@ -268,8 +268,8 @@ GMC columns remain APIM-specific.
   `temporal_decomposition`, `dyadic_decomposition`, and `column_centering`.
   Source metadata can still record implementation details such as whether a DIM
   or DSM component was computed within dyad or dyad-time.
-- Keep `getting-started.Rmd` focused on data preparation and move fitted-model
-  examples into model-specific vignettes.
+- Keep `preparing-dyadic-data.Rmd` focused on data preparation and move
+  fitted-model examples into model-specific vignettes.
 - Keep APIM and temporal predictor decomposition model examples in APIM-focused
   vignettes; avoid duplicating APIM-DIM equivalence material there.
 - Keep the DIM vignette focused on DIM construction and APIM-DIM equivalence.

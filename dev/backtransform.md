@@ -8,6 +8,11 @@ v0.1.0 and the intended path to later model engines and more complex covariance
 structures. The current code, generated documentation, and tests are
 authoritative for exact API behavior.
 
+After version 0.3.1, the function no longer matches pairs of blocks. It sorts the
+blocks by the rows they group, and adds up all blocks of the same level. The
+sections on matching, supplied pairs and returned pairs below describe the
+earlier versions. The model and the mathematics are the same.
+
 Public function name:
 
 ```r

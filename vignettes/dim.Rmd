@@ -76,8 +76,8 @@ Here, we retain the female-female dyads with `keep_compositions`. Because both
 members have the same role, this gives us one genuinely exchangeable dyad
 composition. Omitting `role` is another option when all dyads should be treated
 as one exchangeable composition. Refer to the
-[Getting Started vignette](getting-started.html) for how to retain, pool, and
-constrain dyad compositions.
+[vignette on preparing dyadic data](preparing-dyadic-data.html) for how to
+retain, pool, and constrain dyad compositions.
 
 ```{r prepare-cross-exchangeable}
 cross_exchangeable_data <- dyadMLM::prepare_dyad_data(

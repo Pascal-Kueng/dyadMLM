@@ -240,7 +240,7 @@ the same way.
 
 ```{r full-recover, eval = has_glmmTMB}
 print(
-  dyadMLM::recover_exchangeable_covariance(full_model),
+  dyadMLM::recover_exchangeable_covariance(full_model, dyad = coupleID),
   representation = "sdcor"
 )
 ```
@@ -357,7 +357,7 @@ fm_exchangeable_model <- glmmTMB::glmmTMB(
 )
 
 print(
-  dyadMLM::recover_exchangeable_covariance(fm_exchangeable_model),
+  dyadMLM::recover_exchangeable_covariance(fm_exchangeable_model, dyad = coupleID),
   representation = "sdcor"
 )
 ```
@@ -454,7 +454,7 @@ same_gender_model <- glmmTMB::glmmTMB(
 )
 
 print(
-  dyadMLM::recover_exchangeable_covariance(same_gender_model),
+  dyadMLM::recover_exchangeable_covariance(same_gender_model, dyad = coupleID),
   representation = "sdcor"
 )
 ```
@@ -496,7 +496,7 @@ all_pooled_model <- glmmTMB::glmmTMB(
 )
 
 print(
-  dyadMLM::recover_exchangeable_covariance(all_pooled_model),
+  dyadMLM::recover_exchangeable_covariance(all_pooled_model, dyad = coupleID),
   representation = "sdcor"
 )
 ```
@@ -609,17 +609,16 @@ ild_same_day_model <- glmmTMB::glmmTMB(
 )
 
 print(
-  dyadMLM::recover_exchangeable_covariance(ild_same_day_model),
+  dyadMLM::recover_exchangeable_covariance(ild_same_day_model, dyad = coupleID),
   representation = "sdcor"
 )
 ```
 
-`recover_exchangeable_covariance()` returns the exchangeable pairs. The
+`recover_exchangeable_covariance()` returns the exchangeable covariances. The
 female-male blocks are already on the member scale, so obtain them directly
 from `summary(ild_same_day_model)`.
 
-To add random slopes, include the slope in every stable block of a
-composition. For example, to include an actor slope in this example, replace
+To add random slopes, include the slope in the stable blocks of a composition. For example, to include an actor slope in this example, replace
 the stable blocks with:
 
 ```{r ild-random-slopes, eval = FALSE}

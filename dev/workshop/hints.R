@@ -163,7 +163,7 @@
       "parameters::model_parameters(retained_model, effects = \"random\")",
       "",
       "For an exchangeable model, also use:",
-      "dyadMLM::recover_exchangeable_covariance(retained_model)",
+      "dyadMLM::recover_exchangeable_covariance(retained_model, dyad = couple_id)",
       sep = "\n"
     ),
     plot = paste(

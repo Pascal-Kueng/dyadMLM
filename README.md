@@ -90,8 +90,8 @@ lagged.
 
 Prepared data can be used with **glmmTMB**, **brms**, and other
 multilevel modeling packages that support the required model structure.
-See the [Getting Started
-vignette](https://pascal-kueng.github.io/dyadMLM/articles/getting-started.html)
+See the [vignette on preparing dyadic
+data](https://pascal-kueng.github.io/dyadMLM/articles/preparing-dyadic-data.html)
 for data requirements and examples of data preparation workflows.
 
 ## Post-estimation tools
@@ -239,19 +239,19 @@ printCoefmat(coef(summary(model))$cond)
 Recover the member-level SDs and partner correlation:
 
 ``` r
-covariance <- recover_exchangeable_covariance(model)
+covariance <- recover_exchangeable_covariance(model, dyad = coupleID)
 
 print(covariance, representation = "sdcor")
-#> Recovered exchangeable member-level covariance
+#> Estimates for the members of exchangeable dyads
 #> 
-#> Pair `pair_1`
+#> ── Covariance 1: level coupleID ───────────────────────────────────────────
 #> Shared:     us(1 | coupleID)
 #> Difference: us(0 + .member_contrast_arbitrary | coupleID)
 #> 
-#> Standard deviations and correlations:
-#>                        1      2     
-#> 1 member1: (Intercept) 1.089  -0.039
-#> 2 member2: (Intercept) -0.039 1.089
+#> Standard deviations (diagonal) and correlations:
+#>                         1      2     
+#> 1 member_1: (Intercept) 1.089  -0.039
+#> 2 member_2: (Intercept) -0.039 1.089
 ```
 
 Exchangeability gives both partners the same residual variance, while
@@ -407,7 +407,7 @@ reference](https://pascal-kueng.github.io/dyadMLM/reference/index.html).
 
 | Vignette | Focus |
 |----|----|
-| [Getting Started](https://pascal-kueng.github.io/dyadMLM/articles/getting-started.html) | Data format, what `prepare_dyad_data()` does, the columns it adds, longitudinal options, and dyad compositions |
+| [Preparing Dyadic Data](https://pascal-kueng.github.io/dyadMLM/articles/preparing-dyadic-data.html) | Data format, what `prepare_dyad_data()` does, the columns it adds, longitudinal options, and dyad compositions |
 | [Actor-Partner Interdependence Model](https://pascal-kueng.github.io/dyadMLM/articles/apim.html) | Cross-sectional and longitudinal APIMs, distinguishability checks, covariance recovery, random slopes, and AR(1) |
 | [Multiple Dyad Compositions](https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.html) | Distinguishable and exchangeable compositions in one APIM, comparing their effects, and pooling them with `I()` |
 | [Dyad-Individual Model](https://pascal-kueng.github.io/dyadMLM/articles/dim.html) | DIM predictor construction, longitudinal models, and an interactive demonstration of equivalence to the exchangeable APIM |
