@@ -8,7 +8,7 @@ print.dyadMLM_data <- function(x, ...) {
   cat("#\n")
   if ("apim" %in% meta$model_types) {
     hint <- "# Get the code of a starting model with suggest_dyad_model()."
-    cat(cli::style_bold(cli::col_cyan(hint)), "\n#\n", sep = "")
+    cat(cli::style_bold(cli::col_magenta(hint)), "\n#\n", sep = "")
   }
 
   modified <- x

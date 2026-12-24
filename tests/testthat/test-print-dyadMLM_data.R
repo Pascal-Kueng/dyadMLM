@@ -194,7 +194,7 @@ test_that("comment field label styling is limited to the label", {
   )
 })
 
-test_that("The hint to suggest_dyad_model() is highlighted if colors are supported", {
+test_that("hint to suggest_dyad_model() is highlighted if colors are supported", {
   result <- prepare_dyad_data(dyads_cross, dyad = coupleID, member = personID, seed = 1)
   hint <- "# Get the code of a starting model with suggest_dyad_model()."
 
@@ -202,7 +202,7 @@ test_that("The hint to suggest_dyad_model() is highlighted if colors are support
   expect_true(hint %in% capture.output(print(result)))
 
   withr::local_options(cli.num_colors = 256)
-  highlighted <- as.character(cli::style_bold(cli::col_cyan(hint)))
+  highlighted <- as.character(cli::style_bold(cli::col_magenta(hint)))
   expect_true(highlighted %in% capture.output(print(result)))
 })
 
