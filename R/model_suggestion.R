@@ -473,9 +473,9 @@ suggest_dyad_model <- function(
         terms,
         "",
         write_comment(
-          "Below, exchangeable partners have two blocks: a shared one for what they have",
-          "in common, and a deviation one with the member contrast (-1 and 1) for how",
-          "they differ."
+          "Below, exchangeable partners have two blocks: a shared block for what they",
+          "have in common, and a deviation block with the member contrast (-1 and 1) for",
+          "how each partner deviates from it."
         )
       )
     }
