@@ -606,14 +606,16 @@ row shows the same information using dyad averages and half the differences
 between partners. Histograms show simulated values and red lines mark observed
 values. A red line far from most simulations suggests a mismatch.
 
-Here, both SDs lie within the dashed limits, but the exchangeable model produces
-a lower partner correlation than observed. It also overstates how much the
-partner differences vary across dyads. The reason is that women report more
-closeness than men. The model has only one intercept, so this gender difference
-ends up in the residuals and makes the partners look less similar.
-With gender-specific intercepts (`0 + .is_female + .is_male` instead of `1`), the
-estimated residual correlation rises from 0.13 to 0.37, and no line lies outside
-its limits anymore (not shown).
+Here, both observed SDs lie within the dashed lines, which enclose the central
+95% of simulated values for that role. However, the exchangeable model produces
+a lower partner correlation than observed in the data. It also overstates how
+much the partner differences vary across dyads. The reason in this example is
+that women systematically report more closeness than men. Since the model has
+only one pooled intercept, this gender difference ends up being absorbed by the
+residuals and makes the partners look less similar. With gender-specific
+intercepts (`0 + .is_female + .is_male` instead of `1`), the estimated residual
+correlation rises from 0.13 to 0.37, and no red line lies outside the central 95%
+anymore (not shown).
 
 For intensive longitudinal data, also supply `member` and `time`. See the
 [function help](https://pascal-kueng.github.io/dyadMLM/reference/check_partner_dependence.html)
@@ -623,17 +625,42 @@ for details and interpretation.
 
 Gaussian multilevel models assume normally distributed residuals. Small
 deviations from this often matter little for the fixed effects, especially with
-many dyads. It is more
-important that the residuals show no pattern: if they are higher for one role, or
-change along a predictor, the model misses something, and its estimates can be
-wrong.
+many dyads. It is more important that the residuals show no pattern: if they are
+higher for one role, or change along a predictor, the model misses something, and
+its estimates can be wrong.
 
 [`dyadMLM::check_dyad_residuals()`](https://pascal-kueng.github.io/dyadMLM/reference/check_dyad_residuals.html)
-looks for such patterns. For each observed outcome, it calculates the share of
-simulated values that are lower (the PIT residual). Values near 1 mean that the
-outcome is higher than the model expects, values near 0 that it is lower. If the
-model fits, all values between 0 and 1 are equally likely. This also works for
-models whose residuals are not expected to be normal, such as count models.
+looks for exactly such patterns. For each observed outcome, it computes the share
+of simulated values that are lower than it (called the PIT residual). A PIT
+residual near 1 means that the outcome is higher than the model expects, and a
+PIT residual near 0 means that it is lower. If the model fits, all values between
+0 and 1 are equally likely, so all PIT residuals together should follow a uniform
+(flat) distribution. This also works for models whose residuals are not expected
+to be normal, such as generalized models (e.g., count models). It is the same
+approach as in the DHARMa package [@hartigDHARMaResidualDiagnostics2026].
+
+<details>
+<summary>Why not use DHARMa directly?</summary>
+
+The uniform QQ plots and the PIT quartiles across predicted outcomes below are
+read the same way as the residual plots of
+[DHARMa](https://CRAN.R-project.org/package=DHARMa). Two things differ:
+
+1. Our simulations redraw all random effects. DHARMa's default (since version
+   0.5.0) holds them at their fitted values and redraws only the residual
+   variation. In APIMs fitted with `dispformula = ~ 0`, as here, the random
+   effects absorb all residual variation, so these simulations would reproduce
+   the data almost exactly. Redrawing all random effects also keeps partner
+   dependence in the reference.
+2. The blue envelopes are global envelopes [@myllymakiGlobalEnvelopeTests2017]
+   built from whole simulated datasets, which keep the fitted partner and time
+   dependence. They are an alternative to DHARMa's tests, which assume
+   independent residuals.
+
+See the [article on distribution checks](https://pascal-kueng.github.io/dyadMLM/articles/distribution-checks.html#why-not-use-dharma-directly)
+for more details.
+
+</details>
 
 With `predictors`, we add a page of PIT quartiles across the partner's provided
 support. If the model captures the partner effect, the quartiles stay near their
@@ -692,35 +719,12 @@ in mean closeness.
 
 Adding gender-specific intercepts also makes the actor estimate smaller and the
 partner estimate larger. Women provide slightly more support than men here, so
-the omitted gender difference in mean closeness had shifted both estimates. Rechecking this model (not shown) flags only
-men's PIT quartiles across predicted outcomes. The distinguishable APIM, which
-also lets actor and partner effects and residual variances differ by gender,
-shows no flags. The
+the omitted gender difference in mean closeness had shifted both estimates.
+Rechecking this model (not shown) flags only men's PIT quartiles across predicted
+outcomes. The distinguishable APIM, which also lets actor and partner effects and
+residual variances differ by gender, shows no flags. The
 [simulation study](https://pascal-kueng.github.io/dyadMLM/articles/distribution-checks.html)
 shows how often these panels flag correct and mismatched models.
-
-<details>
-<summary>If you know DHARMa: what is the same and what differs</summary>
-
-The uniform QQ plot and the PIT quartiles across predicted outcomes use the same
-principle as the residual plots of
-[DHARMa](https://CRAN.R-project.org/package=DHARMa) and are read the same way.
-Two things differ:
-
-1. Our simulations redraw all random effects. DHARMa's default (since version
-   0.5.0) holds them at their fitted values and redraws only the residual
-   variation. In APIMs fitted with `dispformula = ~ 0`, as here, the random
-   effects absorb all residual variation, so these simulations would reproduce
-   the data almost exactly. Redrawing all random effects also keeps partner
-   dependence in the reference.
-2. The blue envelopes are global envelopes [@myllymakiGlobalEnvelopeTests2017]
-   built from whole simulated datasets, which keep the fitted partner and time
-   dependence. They are an alternative to DHARMa's tests, which assume
-   independent residuals.
-
-See [why we do not use DHARMa directly](https://pascal-kueng.github.io/dyadMLM/articles/distribution-checks.html#why-not-use-dharma-directly).
-
-</details>
 
 
 ## Intensive longitudinal APIMs
