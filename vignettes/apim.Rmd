@@ -520,19 +520,20 @@ draw_apim_diagram(
 
 ## Testing distinguishability {#testing-distinguishability}
 
-Distinguishability can be evaluated by comparing the distinguishable APIM 
-with the exchangeable model. This can be done with a likelihood-ratio test, 
-because the exchangeable model is nested in the distinguishable (all changes 
-are simple constraints), if specified correctly. 
+Distinguishability can be evaluated by comparing the distinguishable APIM
+with the exchangeable model. This can be done with a likelihood-ratio test,
+because the exchangeable model is nested in the distinguishable model (all
+changes are simple constraints) if both are specified correctly.
 
-A model comparison tests all of the imposed equality constraints jointly. It 
-thus tells us, whether the full distinguishable model better captures the data 
-than the exchangeable constraint model. If the goal is instead to only test, 
-for instance, whether the actor effects are equal for both roles, direct contrast 
-in the distinguishable model are often more practical (see [@claude, insert link 
-to where we show that]). 
+A model comparison tests all of the imposed equality constraints jointly. It
+thus tells us whether the full distinguishable model better captures the data
+than the constrained exchangeable model. If the goal is instead to only test,
+for instance, whether the actor effects are equal for both roles, direct contrasts
+in the distinguishable model are often more practical (see
+[Compare effects across compositions](multiple-compositions.html#compare-effects-across-compositions)
+for how to test contrasts).
 
-To compare the two models, we use `dyadMLM::compare_nested_models()`. This 
+To compare the two models, we use `dyadMLM::compare_nested_models()`. This
 function verifies that both models use equivalent original observations before
 performing the likelihood-ratio test:
 
@@ -544,36 +545,35 @@ dyadMLM::compare_nested_models(
 ```
 
 In this instance, the test supports that the distinguishable model fits better
-than the exchangeable model. 
+than the exchangeable model.
 
 ## Checking partner dependence {#checking-partner-dependence}
 
-While model comparison tests all restrictions jointly, `dyadMLM` can also 
-help check visually, which features of the data the model reproduces well, and 
-which it does not. 
+While the model comparison tests all restrictions jointly, `dyadMLM` can also
+help check visually which features of the data the model reproduces well and
+which it does not.
 
-First, let's take the exchangeable model that pools the variances of the partners, 
-and test, whether simulations from it reproduce the variances of both roles' in 
-the data well. 
+First, let's take the exchangeable model that pools the variances of the partners,
+and check whether simulations from it reproduce the variances of both roles and
+the partner correlation in the data well.
 
 ::: {.no-invert-dark-mode}
 
 ```{r check-cross-apim, dev.args = list(bg = "white"), eval = has_glmmTMB, fig.width = 10, fig.height = 6.5, out.width = "100%", fig.alt = "Six predictive-check histograms. Member SDs and partner correlation are in the top row; dyad-average and half-difference summaries are in the bottom row. Red lines mark observed values."}
-
-# Take the exchangeable model, and simulate 1000 response datasets, 
+# Take the exchangeable model and simulate 1000 response datasets,
 # drawing new dyads.
 apim_simulations <- dyadMLM::simulate_dyad_responses(
-  apim_exchangeable_model, 
-  seed = 123, 
+  apim_exchangeable_model,
+  seed = 123,
   nsim = 1000 # default
 )
 
-# Plot SDs and correlations of the simulated datasets 
-# and the observed SD and correlation in the original data (red line). 
+# Plot the SDs and correlations of the simulated datasets
+# and the observed SDs and correlations in the original data (red lines).
 dyadMLM::check_partner_dependence(
   apim_simulations,
   dyad = coupleID,
-  # provide the role, so variances can be checked separately.
+  # Provide the role, so variances can be checked separately.
   role = gender,
   # Supply the fitting data because gender is not in the model formula.
   data = apim_distinguishable_data
@@ -588,21 +588,22 @@ between partners. Histograms show simulated values and red lines mark observed
 values. A red line far from most simulations suggests a mismatch.
 
 Here, the restricted model produces a lower partner correlation than observed.
-It also overstates how much the partner differences vary across dyads. 
+It also overstates how much the partner differences vary across dyads.
 
-See the [function help](https://pascal-kueng.github.io/dyadMLM/reference/check_partner_dependence.html) for details and interpretation. 
+See the [function help](https://pascal-kueng.github.io/dyadMLM/reference/check_partner_dependence.html)
+for details and interpretation.
 
 ## Checking residuals and outcomes {#checking-residuals-and-outcomes}
 
-Contrary to the standard assumption of linear models of normally distributed 
-residuals, in multilevel models, the residuals do noe necessary need to be 
+Contrary to the standard assumption of linear models of normally distributed
+residuals, in multilevel models, the residuals do not necessarily need to be
 normally distributed. However, ... [@claude what's a good short reason for 
 these checks?]
 
 We can reuse `apim_simulations` that we just prepared, and pass it into 
 [`dyadMLM::check_dyad_residuals()`](https://pascal-kueng.github.io/dyadMLM/reference/check_dyad_residuals.html) to see whether... [@brief "what does this do"]
 
-We then also pass it it into 
+We then also pass it into
 [`dyadMLM::check_dyad_outcomes()`](https://pascal-kueng.github.io/dyadMLM/reference/check_dyad_outcomes.html) for .... [brief what does this do]
 
 The residual check uses PIT residuals, which rank each outcome from 0 (low)
@@ -612,10 +613,11 @@ distributions and summaries. [@claude, remove these details here?]
 We check by gender (`role = gender`), even though the restricted model treats
 partners as exchangeable. We do this because role differences the model misses
 can cancel out when all observations are pooled: if one role's outcomes are
-higher than simulated and the other's lower, a pooled check can look fine. 
+higher than simulated and the other's lower, a pooled check can look fine.
 
-Any other column that gives each member a fixed role, such as older and younger partner, can be checked the same way, and it may sometimes make sense, to test
-this for different plausible roles. 
+Any other column that gives each member a fixed role, such as older and younger
+partner, can be checked the same way, and it may sometimes make sense to check
+this for different plausible roles.
 
 With `predictors`, we add a page of PIT quartiles across the partner's provided
 support. If the model captures the partner effect, the quartiles stay near their
