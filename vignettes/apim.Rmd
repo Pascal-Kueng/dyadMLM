@@ -59,6 +59,9 @@ overview of the available model-specific vignettes, including the
 distinguishable and exchangeable compositions in one APIM and pool them, see
 the [vignette on multiple dyad compositions](multiple-compositions.html).
 
+`dyadMLM::suggest_dyad_model()` writes the code of a starting model like the ones
+below for your own prepared data.
+
 A vignette with non-Gaussian APIM examples is planned.
 
 

@@ -6,6 +6,10 @@ print.dyadMLM_data <- function(x, ...) {
   cat("# Added columns:\n")
   print_added_columns(added_columns_for_print(x, meta))
   cat("#\n")
+  if ("apim" %in% meta$model_types) {
+    hint <- "# Get the code of a starting model with suggest_dyad_model()."
+    cat(cli::style_bold(cli::col_magenta(hint)), "\n#\n", sep = "")
+  }
 
   modified <- x
   class(modified) <- class(modified)[class(modified) != "dyadMLM_data"]

@@ -78,6 +78,7 @@ reference:
 - title: Main functions
   contents:
   - prepare_dyad_data
+  - suggest_dyad_model
   - compare_nested_models
   - recover_exchangeable_covariance
 

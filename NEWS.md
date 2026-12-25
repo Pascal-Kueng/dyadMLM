@@ -1,5 +1,10 @@
 # dyadMLM (development version)
 
+* New function `suggest_dyad_model()` writes the `glmmTMB` code of a starting
+  APIM for your prepared data, for example
+  `suggest_dyad_model(diary_data, outcome = closeness)`. Copy the code, revise it
+  and run it ([#84](https://github.com/Pascal-Kueng/dyadMLM/issues/84)).
+
 * `recover_exchangeable_covariance()` now adds up all random effects of a dyad.
   You can leave out or split shared and difference blocks (a warning lists what
   is missing) ([#176](https://github.com/Pascal-Kueng/dyadMLM/issues/176)).
