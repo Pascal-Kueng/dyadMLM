@@ -1,5 +1,11 @@
 # dyadMLM (development version)
 
+* `simulate_dyad_responses()` and the predictive checks now support
+  `binomial()` models with one 0/1 outcome per row (numeric, logical, or a
+  two-level factor). The outcome check shows bars for 0 and 1. Grouped binomial
+  responses and proportions remain unsupported
+  ([#78](https://github.com/Pascal-Kueng/dyadMLM/issues/78)).
+
 * `recover_exchangeable_covariance()` now adds up all random effects of a dyad.
   You can leave out or split shared and difference blocks (a warning lists what
   is missing) ([#176](https://github.com/Pascal-Kueng/dyadMLM/issues/176)).

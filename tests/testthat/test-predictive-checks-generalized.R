@@ -210,15 +210,82 @@ test_that("sparse Poisson references retain each statistic's defined draws", {
 })
 
 
-test_that("grouped binomial responses are not supported", {
+test_that("binary outcomes run all three checks", {
+  skip_if_not_installed("glmmTMB")
+  data <- generalized_check_test_data(stats::gaussian())
+  withr::local_seed(8130)
+  eta <- 0.25 * data$predictor + 0.3 * (data$role == "male") +
+    stats::rnorm(60L, sd = 1)[as.integer(data$dyad)]
+  outcome <- stats::rbinom(nrow(data), 1, stats::plogis(eta))
+  responses <- list(outcome, outcome == 1, factor(c("no", "yes")[outcome + 1]))
+
+  for (response in responses) {
+    data$outcome <- response
+    model <- glmmTMB::glmmTMB(
+      outcome ~ predictor + role + (1 | dyad), data = data, family = stats::binomial()
+    )
+    expect_identical(model$fit$convergence, 0L)
+    simulations <- simulate_dyad_responses(model, nsim = 200, seed = 8131)
+    expect_identical(simulations$observed_response, as.numeric(outcome))
+    expect_identical(dim(simulations$simulated_responses), c(200L, 120L))
+    expect_true(all(simulations$simulated_responses %in% c(0, 1)))
+    # glmmTMB returns successes and failures; the successes are the 0/1 draws.
+    native <- stats::simulate(model, nsim = 200, seed = 8131)
+    native[] <- lapply(native, function(draw) draw[, 1])
+    expect_identical(simulations$simulated_responses, t(as.matrix(native)))
+    expect_identical(simulations$predicted_response, as.numeric(stats::predict(
+      model, newdata = NULL, type = "response", re.form = NA
+    )))
+    expect_true(attr(simulations, "dyadMLM")$free_conditional_intercept)
+  }
+
+  # All three response types give the same draws, so run the checks once.
+  dependence <- check_partner_dependence(
+    simulations, dyad = "dyad", role = "role", plot = FALSE
+  )
+  expect_identical(dependence$n_pairs, 60L)
+  expect_true(all(is.finite(as.matrix(dependence$compositions$statistics[[1]][, -1]))))
+
+  residuals <- check_dyad_residuals(simulations, dyad = "dyad", role = "role", plot = FALSE)
+  expect_identical(dim(residuals$pit), c(120L, 201L))
+  expect_true(all(residuals$pit > 0 & residuals$pit < 1))
+
+  outcomes <- check_dyad_outcomes(simulations, dyad = "dyad", role = "role", plot = FALSE)
+  expect_identical(outcomes$compositions[[1]]$distribution$labels, c("no", "yes"))
+  for (statistics in outcomes$compositions[[1]]$statistics) {
+    expect_identical(rownames(statistics), c("Response SD", "Largest absolute deviation"))
+  }
+})
+
+
+test_that("binomial factor outcomes need exactly two levels", {
+  skip_if_not_installed("glmmTMB")
+  data <- data.frame(outcome = factor(rep(c("no", "maybe", "yes"), 10)))
+  model <- glmmTMB::glmmTMB(outcome ~ 1, data = data, family = stats::binomial())
+  expect_error(
+    simulate_dyad_responses(model, nsim = 2),
+    "A factor outcome in a binomial model must have exactly two levels.",
+    fixed = TRUE
+  )
+})
+
+
+test_that("grouped binomial responses and proportions are not supported", {
   skip_if_not_installed("glmmTMB")
   data <- data.frame(successes = c(1, 3, 2, 5, 4, 7), trials = rep(10, 6))
+  message <- "Binomial models are supported only for one 0/1 outcome per row."
   model <- glmmTMB::glmmTMB(
     cbind(successes, trials - successes) ~ 1, data = data, family = stats::binomial()
   )
-  expect_error(
-    simulate_dyad_responses(model, nsim = 2),
-    "Unsupported family. See the supported models in ?simulate_dyad_responses.",
-    fixed = TRUE
+  expect_error(simulate_dyad_responses(model, nsim = 2), message, fixed = TRUE)
+
+  # glmmTMB warns about non-integer successes for unweighted proportions.
+  model <- suppressWarnings(glmmTMB::glmmTMB(
+    successes / trials ~ 1, data = data, family = stats::binomial()
+  ))
+  expect_error(simulate_dyad_responses(model, nsim = 2), message, fixed = TRUE)
+  model <- glmmTMB::glmmTMB(
+    successes / trials ~ 1, weights = trials, data = data, family = stats::binomial()
   )
+  expect_error(simulate_dyad_responses(model, nsim = 2), message, fixed = TRUE)
 })

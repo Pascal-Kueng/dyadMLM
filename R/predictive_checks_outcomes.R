@@ -73,12 +73,16 @@ check_dyad_outcomes <- function(simulations, dyad = NULL, role = NULL, member = 
   # Other families only count zeros their simulations produce; otherwise an
   # observed 0 on a rating scale would always look like excess zeros.
   zero_columns <- if (grepl("pois|nbinom|bell|tweedie", family)) TRUE else -1
-  # Ordinal scores are category positions 1, ..., K.
-  category_labels <- if (identical(family, "ordinal"))
-    if (is.factor(frame[[1]])) levels(frame[[1]]) else seq_len(max(responses))
+  # Ordinal scores are category positions 1, ..., K; binary outcomes are 0 and 1.
+  category_labels <- switch(family,
+    ordinal = if (is.factor(frame[[1]])) levels(frame[[1]]) else seq_len(max(responses)),
+    binomial = if (is.factor(frame[[1]])) levels(frame[[1]]) else 0:1
+  )
   compositions <- lapply(compositions, function(composition) {
     composition_rows <- unlist(composition$rows, use.names = FALSE)
-    include_zeros <- any(responses[composition_rows, zero_columns] == 0)
+    # For binary outcomes, the bar for 0 already shows the zeros.
+    include_zeros <- !identical(family, "binomial") &&
+      any(responses[composition_rows, zero_columns] == 0)
     composition$statistics <- lapply(composition$rows, function(rows) {
       if (!length(rows)) return(NULL)
       statistics <- rbind(
@@ -99,6 +103,8 @@ check_dyad_outcomes <- function(simulations, dyad = NULL, role = NULL, member = 
         if (!length(rows)) return(NULL)
         values <- responses[rows, , drop = FALSE]
         if (!is.null(category_labels)) {
+          # tabulate() counts from 1, so move binary outcomes from 0/1 to 1/2.
+          if (identical(family, "binomial")) values <- values + 1
           frequencies <- apply(values, 2, tabulate, nbins = length(category_labels)) / nrow(values)
           bounds <- apply(frequencies[, -1, drop = FALSE], 1, simulated_rank_limits)
           bounds[] <- pmax(0, pmin(1, bounds))
@@ -137,15 +143,18 @@ print.dyadMLM_outcome_check <- function(x, ...) print_check_overview(x, "outcome
 #' @section Outcome check pages:
 #' The first row compares outcome distributions. Ordinal responses use bars for
 #' all defined categories, with separate 95% ranges per category, so one red
-#' point outside can occur by chance. Other outcomes show the proportion at or
-#' below each value (ECDF) for the observations and up to 30 simulated datasets.
+#' point outside can occur by chance. Binary responses use bars for 0 and 1.
+#' Their proportions add up to 1, so both points fall outside together. Other
+#' outcomes show the proportion at or below each value (ECDF) for the
+#' observations and up to 30 simulated datasets.
 #' These simulated curves are not an envelope, so short stretches of the
 #' observed curve outside them are common, even for a correct model.
 #'
 #' The remaining rows compare the response SD (standard deviation of outcome
 #' minus prediction), the largest absolute deviation from prediction, and, when
 #' the composition has simulated zeros (or observed zeros, for count and Tweedie
-#' families), the number of zeros. The SD includes random effects, so it does
+#' families), the number of zeros. Binary outcomes show zeros in the first row
+#' instead. The SD includes random effects, so it does
 #' not isolate the model's residual variance or dispersion parameter. For
 #' complete cross-sectional dyads with distinct roles, these SDs match the role
 #' SDs of [check_partner_dependence()] with its default
