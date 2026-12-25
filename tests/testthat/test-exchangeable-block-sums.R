@@ -2019,3 +2019,128 @@ test_that("predictors of `sigma` in brms can make a result arbitrary", {
     warnings, "a formula or value for `sigma`", fixed = TRUE, all = FALSE
   )
 })
+
+test_that("random effects for every single answer give a warning", {
+  skip_if_not_installed("glmmTMB")
+  data <- block_sum_data()
+  set.seed(229)
+  latent <- as.vector(scale(data$outcome)) + stats::rlogis(nrow(data))
+  data$answer <- as.numeric(latent > 0)
+  data$rating <- cut(latent, c(-Inf, -1, 1, Inf), ordered_result = TRUE)
+  data$n_yes <- stats::rbinom(nrow(data), 5, stats::plogis(data$outcome))
+  first_day <- data[data$day == 1, ]
+  find_warnings <- function(
+    blocks,
+    data_used,
+    outcome = "answer",
+    family = stats::binomial()
+  ) {
+    blocks <- gsub("\\bD\\b", ".member_contrast_arbitrary", blocks)
+    model <- suppressWarnings(glmmTMB::glmmTMB(
+      stats::as.formula(paste(outcome, "~ x +", blocks)),
+      data = data_used, family = family
+    ))
+    return(testthat::capture_warnings(suppressMessages(
+      recover_exchangeable_covariance(model, dyad = coupleID, data = data_used)
+    )))
+  }
+  single_answer <- "This is not enough information for both"
+  couple <- "us(1 | coupleID) + us(0 + D | coupleID)"
+  day <- "us(1 | couple_day) + us(0 + D | couple_day)"
+
+  # The warning replaces the one about a singular fit.
+  warnings <- find_warnings(couple, first_day)
+  expect_length(warnings, 1L)
+  expect_match(warnings, single_answer, fixed = TRUE)
+  expect_match(
+    find_warnings(couple, first_day, "cbind(answer, 1 - answer)"),
+    single_answer,
+    fixed = TRUE
+  )
+  expect_match(
+    find_warnings("us(1 | coupleID) + us(1 | personID)", first_day),
+    single_answer,
+    fixed = TRUE
+  )
+  # Only the random effects of a day are concerned. Some answers are missing.
+  warnings <- find_warnings(paste(couple, "+", day), data[-(1:9 * 7), ])
+  expect_match(
+    warnings, "`covariance_2`: The data can't determine", fixed = TRUE, all = FALSE
+  )
+  # Only one of two compositions has both blocks.
+  warnings <- find_warnings(
+    paste(
+      "us(0 + .is_a | coupleID) + us(0 + .is_b | coupleID) +",
+      "us(0 + .member_contrast_a_arbitrary | coupleID)"
+    ),
+    first_day
+  )
+  expect_match(
+    warnings, "`covariance_1`: The data can't determine", fixed = TRUE, all = FALSE
+  )
+  if ("ordinal" %in% getNamespaceExports("glmmTMB")) {
+    expect_match(
+      find_warnings(couple, first_day, "rating", glmmTMB::ordinal()),
+      single_answer,
+      fixed = TRUE
+    )
+  }
+
+  # Several answers per person, or several trials per row, are enough.
+  determined <- list(
+    find_warnings(couple, data),
+    find_warnings(paste(couple, "+ us(1 | couple_day)"), data),
+    find_warnings("us(1 + x | coupleID) + us(0 + D + D:x | coupleID)", data),
+    find_warnings(couple, first_day, "cbind(n_yes, 5 - n_yes)")
+  )
+  for (warnings in determined) {
+    expect_false(any(grepl(single_answer, warnings, fixed = TRUE)))
+  }
+
+  # The advice to add a missing block says what to do if this happens.
+  expect_match(
+    find_warnings("us(1 | coupleID)", first_day),
+    "go back to only one of them",
+    fixed = TRUE, all = FALSE
+  )
+})
+
+test_that("brms models with one answer per row give the same warning", {
+  skip_if_not_installed("brms")
+  data <- block_sum_data()
+  data <- data[data$day == 1, ]
+  data$answer <- as.numeric(data$outcome > 0)
+  data$rating <- cut(data$outcome, c(-Inf, -1, 1, Inf), ordered_result = TRUE)
+  model <- NULL
+  testthat::local_mocked_bindings(
+    VarCorr = function(...) {
+      return(list(coupleID = list(
+        sd = matrix(
+          1, 1L, nrow(model$ranef), dimnames = list(NULL, model$ranef$coef)
+        )
+      )))
+    },
+    .package = "brms"
+  )
+  find_warnings <- function(outcome, family) {
+    model <<- brms::brm(
+      stats::as.formula(paste(
+        outcome,
+        "~ 1 + (1 | coupleID) + (0 + .member_contrast_arbitrary | coupleID)"
+      )),
+      data = data, family = family, empty = TRUE
+    )
+    return(testthat::capture_warnings(
+      recover_exchangeable_covariance(model, dyad = coupleID)
+    ))
+  }
+
+  single_answer <- "This is not enough information for both"
+  expect_match(
+    find_warnings("answer", brms::bernoulli()), single_answer, fixed = TRUE
+  )
+  expect_match(
+    find_warnings("rating", brms::cumulative()), single_answer, fixed = TRUE
+  )
+  expect_length(find_warnings("answer | trials(5)", stats::binomial()), 0L)
+})

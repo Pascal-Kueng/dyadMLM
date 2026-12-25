@@ -16,6 +16,13 @@
   - Sums such as `I(a + b)` and factors such as `factor(day)` in the formula are
     supported.
 
+* `recover_exchangeable_covariance()` now warns about more results that can't be
+  interpreted ([#229](https://github.com/Pascal-Kueng/dyadMLM/issues/229)):
+  - random effects that are almost zero in count models and other non-Gaussian
+    `glmmTMB` models
+  - binary and ordinal models with both a shared and a difference block for the
+    same single answers. Use only one of the two.
+
 * `pool_compositions` in `prepare_dyad_data()` is superseded for APIMs. It
   still works. The fit is equivalent to a model adding up the compositions'
   indicators and member contrasts with `I()` in the formula. `I()` is
