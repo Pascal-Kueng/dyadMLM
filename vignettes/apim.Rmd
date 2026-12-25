@@ -355,7 +355,7 @@ information.
 One member always lies exactly as far above the dyad mean as the other lies
 below it. One deviation per couple is therefore enough: it is added for one
 member and subtracted for the other. For this,
-`dyadMLM::prepare_dyad_data()` generates an arbitrary member-difference column,
+`dyadMLM::prepare_dyad_data()` generates an arbitrary member-contrast column,
 named `.member_contrast_*`, which is `+1` for one member and `-1` for the other.
 
 In exchangeable dyads, the mean and the deviation from that mean are unrelated,
@@ -368,18 +368,21 @@ uncorrelated random-effects blocks:
 
 - **Shared block**, `us(1 | coupleID)`: the dyad mean, one value per couple that
   is the same for both members.
-- **Difference block**, `us(0 + .member_contrast_arbitrary | coupleID)`: the
+- **Deviation block**, `us(0 + .member_contrast_arbitrary | coupleID)`: the
   deviation, one value per couple that moves the two members in opposite
   directions.
 
 In @delrosarioPracticalGuideSpecifying2025, this is called the sum-and-difference
 approach. With the `+1` and `-1` coding used here, the two blocks represent the
 dyad mean and each member's deviation from it, which are half the sum and half
-the difference of the two members' values.
+the difference of the two members' values. We therefore speak of a shared and a
+deviation block.
 
-The partners' values can still be correlated. The correlation is positive when
-the means vary more across couples than the deviations do, and negative when
-they vary less.
+The two members' residuals can still be correlated, though. If the means vary
+more across couples than the deviations do, the correlation is positive: when
+one member's residual is high, their partner's tends to be high too. If the
+means vary less, the correlation is negative: when one member's residual is
+high, their partner's tends to be low.
 
 To learn how to include random slopes in repeated measures designs, refer to the
 section on
@@ -410,7 +413,7 @@ apim_exchangeable_model <- glmmTMB::glmmTMB(
     .provided_support_gmc_actor +
     .provided_support_gmc_partner +
     
-    # Residual variance covariance matrix via the shared/difference
+    # Residual variance covariance matrix via the shared/deviation
     # specification in two uncorrelated blocks
     us(1 | coupleID) +
     us(0 + .member_contrast_arbitrary | coupleID),
@@ -443,8 +446,8 @@ formulas below show how it works, or how to do it by hand.
 <summary>Show the formulas</summary>
 
 Each member's value is the couple's shared value plus or minus the couple's
-difference value. If $u_i$ is the shared effect for dyad $i$ and
-$\widetilde{u}_i$ its member-difference effect, the two member effects are
+deviation. If $u_i$ is the shared effect for dyad $i$ and
+$\widetilde{u}_i$ its deviation, the two member effects are
 
 $$
 u_{1i} = u_i + \widetilde{u}_i,
@@ -463,29 +466,15 @@ $$
 = \operatorname{Var}(u_i) - \operatorname{Var}(\widetilde{u}_i).
 $$
 
-```{r back-transform-by-hand, include = FALSE, eval = has_glmmTMB}
-shared_variance <- glmmTMB::VarCorr(apim_exchangeable_model)$cond[[1]][1, 1]
-difference_variance <- glmmTMB::VarCorr(apim_exchangeable_model)$cond[[2]][1, 1]
-```
-
-```{r back-transform-example, echo = FALSE, results = "asis", eval = has_glmmTMB}
-cat(sprintf(
-  paste(
-    "In the model above, the shared variance is %.3f and the difference",
-    "variance is %.3f. Each member's residual variance is therefore",
-    "%.3f + %.3f = %.3f, and the covariance between partners is",
-    "%.3f - %.3f = %.3f, as in the output above."
-  ),
-  shared_variance, difference_variance,
-  shared_variance, difference_variance, shared_variance + difference_variance,
-  shared_variance, difference_variance, shared_variance - difference_variance
-))
-```
+In the model above, the shared variance is 0.789 and the deviation variance is
+0.611. Each member's residual variance is therefore 0.789 + 0.611 = 1.400, and
+the covariance between partners is 0.789 - 0.611 = 0.178, as in the output
+above.
 
 With random slopes, add and subtract the whole covariance matrices of the two
 blocks in the same way. Both blocks need the same terms in the same order. If
 $\mathbf{S}$ is the covariance matrix of the shared block and $\mathbf{D}$ that of
-the difference block, then $\mathbf{S} + \mathbf{D}$ is the covariance matrix
+the deviation block, then $\mathbf{S} + \mathbf{D}$ is the covariance matrix
 within each member, and $\mathbf{S} - \mathbf{D}$ the one between the two members.
 Always use variances and covariances, not standard deviations and correlations.
 
@@ -525,7 +514,7 @@ With grand-mean centering, the shared intercept is the expected closeness of
 either member when both partners' provided support equals the pooled sample
 mean. The output can now be mapped as follows:
 
-```{r fitted-exchangeable-apim-diagram, echo=FALSE, eval=has_glmmTMB, fig.width=9, fig.height=4.8, out.width="100%", fig.cap="Fitted cross-sectional exchangeable APIM for the example data. The common member residual standard deviation and residual correlation are back-transformed from the fitted mean and difference components.", fig.alt=apim_exchangeable_fitted_alt}
+```{r fitted-exchangeable-apim-diagram, echo=FALSE, eval=has_glmmTMB, fig.width=9, fig.height=4.8, out.width="100%", fig.cap="Fitted cross-sectional exchangeable APIM for the example data. The common member residual standard deviation and residual correlation are back-transformed from the fitted shared and deviation components.", fig.alt=apim_exchangeable_fitted_alt}
 draw_apim_diagram(
   "exchangeable",
   model = apim_exchangeable_model,
@@ -814,7 +803,7 @@ intercepts and actor slopes.
 ### Concurrent ILD Gaussian APIM for exchangeable dyads
 
 In longitudinal Gaussian exchangeable APIMs, the sum-and-difference approach
-[@delrosarioPracticalGuideSpecifying2025] with a shared and a difference block,
+[@delrosarioPracticalGuideSpecifying2025] with a shared and a deviation block,
 which we [explained above](#exchangeable-residual-structure), can be extended to
 the dyad-occasion level to represent same-occasion residual dependence.
 
@@ -841,7 +830,7 @@ print(ild_apim_data, n = 4)
 The example below estimates same-day associations between support and closeness
 and includes `diaryday` to adjust for a linear time trend. Its stable and
 same-occasion covariance blocks impose exchangeability through paired shared
-and member-contrast terms.
+and deviation terms.
 
 ```{r fit-ild-exchangeable-apim, eval = has_glmmTMB}
 ild_apim_model <- glmmTMB::glmmTMB(
@@ -890,7 +879,7 @@ Stable differences between persons or dyads therefore cannot produce them.
 #### Extension to exchangeable random slopes {#exchangeable-random-slope-back-transformation}
 
 For a focused random-slope demonstration, we branch from the concurrent base
-model and replace its stable intercept blocks with shared and member-contrast
+model and replace its stable intercept blocks with shared and deviation
 intercept-and-slope blocks. This advanced fit does not include
 [autocorrelation](#residual-autocorrelation), so its covariance estimates
 illustrate the parameterization rather than complete recovery of the simulation.
@@ -924,15 +913,15 @@ random_slope_covariance <- dyadMLM::recover_exchangeable_covariance(
 print(random_slope_covariance)
 ```
 
-The same shared/difference back-transformation described above applies
+The same shared/deviation back-transformation described above applies
 separately to every random slope. It also applies to covariances among the
 random intercept, actor slope, and partner slope.
 
 #### Testing random-effect constraints {#fitted-constraints-and-omitted-blocks}
 
-The random-slope model above estimates both a shared and a member-contrast actor
+The random-slope model above estimates both a shared and a deviation actor
 random slope. We can first test a smaller model that omits only the actor random
-slope from the member-contrast block. The member-contrast random intercept and
+slope from the deviation block. The deviation random intercept and
 both same-occasion blocks remain in the model:
 
 ```{r fit-ild-no-contrast-slope, eval = has_glmmTMB}
@@ -953,9 +942,9 @@ dyadMLM::compare_nested_models(
 )
 ```
 
-Without the member-contrast slope, the two members have identical actor random
+Without the slope in the deviation block, the two members have identical actor random
 slopes at the stable dyad level, so their correlation is 1. A warning says that
-the actor slope has no difference part, in case it was left out by accident.
+the actor slope has no deviation part, in case it was left out by accident.
 Here we left it out on purpose, so the warning is expected.
 
 ```{r backtransform-ild-no-contrast-slope, eval = has_glmmTMB}
@@ -967,8 +956,8 @@ no_contrast_slope_covariance <- dyadMLM::recover_exchangeable_covariance(
 print(no_contrast_slope_covariance, representation = "sdcor")
 ```
 
-We can impose the stronger constraint by omitting the full member-contrast
-block at the stable dyad level. The same-occasion member-contrast block again
+We can impose the stronger constraint by omitting the full deviation
+block at the stable dyad level. The same-occasion deviation block again
 remains in the model:
 
 ```{r fit-ild-no-contrast-block, eval = has_glmmTMB}
@@ -1018,7 +1007,7 @@ autoregression (VAR(1)) for them.
 #### Exchangeable dyads {#exchangeable-residual-ar1}
 
 We add two AR(1) processes per couple: one for what both partners share, and one
-for how they differ:
+for how they deviate from it in opposite directions:
 
 ```{r fit-ild-exchangeable-ar1, eval = has_glmmTMB}
 ild_exchangeable_ar_model <- update(
@@ -1026,7 +1015,7 @@ ild_exchangeable_ar_model <- update(
   . ~ . +
     # Shared process
     ar1(0 + factor(diaryday) | coupleID) +
-    # Difference process
+    # Deviation process
     ar1(0 + .member_contrast_arbitrary:factor(diaryday) | coupleID)
 )
 
@@ -1089,7 +1078,7 @@ ild_distinguishable_ar_model <- update(
   . ~ . +
     # Shared process
     ar1(0 + factor(diaryday) | coupleID) +
-    # Difference process
+    # Deviation process
     ar1(0 + .member_contrast_arbitrary:factor(diaryday) | coupleID)
 )
 
@@ -1114,12 +1103,12 @@ ar1(0 + .is_male:factor(diaryday) | coupleID) +
 # and either a shared process
 ar1(0 + factor(diaryday) | coupleID)
 
-# or a difference process
+# or a deviation process
 ar1(0 + .member_contrast_arbitrary:factor(diaryday) | coupleID)
 ```
 
 The shared process allows the partners' persistent parts to be positively
-related on the same day, and the difference process allows them to be negatively
+related on the same day, and the deviation process allows them to be negatively
 related. If you don't know which one you need, fit both models and keep the one
 with the lower AIC. AIC can also compare them with the model above. They have
 two more parameters and can be harder to fit, so check that they converge. The

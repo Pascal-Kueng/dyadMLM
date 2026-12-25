@@ -693,8 +693,9 @@ print(ild_dsm_data, n = 4)
 
 The specification below estimates same-day associations between support and
 closeness and allows separate linear trends for the outcome level and the
-female-minus-male outcome difference. It also includes the shared and
-difference AR(1) processes from the APIM vignette.
+female-minus-male outcome difference. It also includes the two AR(1)
+processes from the APIM vignette. The second one uses the DSM role contrast, so
+it describes the full female-minus-male difference instead of the deviation.
 
 ```{r fit-ild-dsm, eval = has_glmmTMB}
 
