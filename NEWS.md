@@ -20,7 +20,7 @@
   interpreted ([#229](https://github.com/Pascal-Kueng/dyadMLM/issues/229)):
   - random effects that are almost zero in count models and other non-Gaussian
     `glmmTMB` models
-  - binary and ordinal models with both a shared and a difference block for the
+  - binary and ordinal models with both a shared and a deviation block for the
     same single answers. Use only one of the two.
 
 * `pool_compositions` in `prepare_dyad_data()` is superseded for APIMs. It

@@ -245,7 +245,7 @@ be uncorrelated (see the diagrams here and compare them with the
 ### Model interpretation
 
 Therefore, each coefficient has both an individual-member interpretation and an
-equivalent dyad mean/difference interpretation.
+equivalent dyad mean/deviation interpretation.
 
 In this Gaussian model, fixed coefficients are
 interpreted in units of the outcome, here closeness:
