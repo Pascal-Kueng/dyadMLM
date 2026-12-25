@@ -324,7 +324,7 @@ suggest_dyad_model <- function(
   contrast_columns <- generated$column[generated$column_role == "member_contrast"]
   all_indicators <- character()
   random_blocks <- list()
-  shared_and_difference <- character()
+  shared_and_deviation <- character()
   for (i in seq_len(nrow(compositions))) {
     # The columns of a composition are 0 in all other compositions.
     composition <- as.character(compositions$composition[[i]])
@@ -349,14 +349,14 @@ suggest_dyad_model <- function(
     }
 
     # Distinguishable dyads have one block with both roles. Exchangeable dyads
-    # have a shared and a difference block.
+    # have a shared and a deviation block.
     if (compositions$dyad_type[[i]] == "distinguishable") {
       random_blocks[[composition]] <- list(indicators)
     } else {
       random_blocks[[composition]] <- list(shared, contrast)
     }
     all_indicators <- c(all_indicators, indicators)
-    shared_and_difference <- c(shared_and_difference, shared, contrast)
+    shared_and_deviation <- c(shared_and_deviation, shared, contrast)
   }
 
   # 6. Decide which models to show.
@@ -381,7 +381,7 @@ suggest_dyad_model <- function(
     models$exchangeable <- list(
       title = "# Exchangeable model: both partners have the same effects and variances",
       intercepts = "1",
-      random_blocks = list(as.list(shared_and_difference))
+      random_blocks = list(as.list(shared_and_deviation))
     )
   }
   has_exchangeable_blocks <-
@@ -473,8 +473,9 @@ suggest_dyad_model <- function(
         terms,
         "",
         write_comment(
-          "Below, exchangeable partners have two blocks: one for what they share, and",
-          "one with the member contrast (-1 and 1) for how they differ."
+          "Below, exchangeable partners have two blocks: a shared one for what they have",
+          "in common, and a deviation one with the member contrast (-1 and 1) for how",
+          "they differ."
         )
       )
     }
@@ -522,11 +523,11 @@ suggest_dyad_model <- function(
         "",
         write_comment(
           "Autocorrelation: what carries over from one occasion to the next, as a shared",
-          "and a difference process (explained below)"
+          "and a deviation process (explained below)"
         ),
         paste0(
           autocorrelation, "(0 + ",
-          multiply_columns(shared_and_difference, occasion), " | ", dyad_code, ") +"
+          multiply_columns(shared_and_deviation, occasion), " | ", dyad_code, ") +"
         )
       )
     }
@@ -571,7 +572,7 @@ suggest_dyad_model <- function(
     code <- c(
       code,
       write_comment(
-        "Autocorrelation: a shared process moves both partners together, a difference",
+        "Autocorrelation: a shared process moves both partners together, a deviation",
         "process moves them in opposite directions."
       ),
       "#",
@@ -590,7 +591,7 @@ suggest_dyad_model <- function(
         write_comment(
           "The two processes are the same for both roles of a dyad. To let their size",
           "and correlation differ by role, use one process per role plus a shared or a",
-          "difference one. See the APIM vignette:"
+          "deviation one. See the APIM vignette:"
         ),
         paste0(
           "# https://pascal-kueng.github.io/dyadMLM/articles/apim.html",
@@ -606,7 +607,7 @@ suggest_dyad_model <- function(
       code,
       write_comment(
         "Variances and correlations of the two partners, calculated from each pair of",
-        "a shared and a difference term.",
+        "a shared and a deviation term.",
         if (has_processes) {
           paste0(
             "Each pair of ", autocorrelation, "() terms gives a large matrix with one ",
