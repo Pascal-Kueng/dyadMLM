@@ -421,9 +421,9 @@ rm(
   )
 }
 
-.exchangeable_member_residuals <- function(mean_sd, difference_sd) {
-  member_variance <- mean_sd^2 + difference_sd^2
-  member_covariance <- mean_sd^2 - difference_sd^2
+.exchangeable_member_residuals <- function(mean_sd, deviation_sd) {
+  member_variance <- mean_sd^2 + deviation_sd^2
+  member_covariance <- mean_sd^2 - deviation_sd^2
   c(
     sd = sqrt(member_variance),
     correlation = member_covariance / member_variance
@@ -504,7 +504,7 @@ rm(
   }
 
   allowed <- c(
-    "intercept", "actor", "partner", "random_mean", "random_difference"
+    "intercept", "actor", "partner", "random_mean", "random_deviation"
   )
   terms <- .diagram_term_map(terms, allowed, "exchangeable APIM")
   resolve_fixed <- function(parameter, predicate) {
@@ -528,14 +528,14 @@ rm(
     function(term) term == "(Intercept)" || grepl("^\\.is_", term),
     "random_mean", "random-effect"
   )
-  random_difference <- .diagram_resolve_term(
-    components$random_terms, terms$random_difference,
+  random_deviation <- .diagram_resolve_term(
+    components$random_terms, terms$random_deviation,
     function(term) grepl("^\\.member_contrast_", term),
-    "random_difference", "random-effect"
+    "random_deviation", "random-effect"
   )
   mean_sd <- .extract_diagram_random_sd(components$random, random_mean)
-  difference_sd <- .extract_diagram_random_sd(
-    components$random, random_difference
+  deviation_sd <- .extract_diagram_random_sd(
+    components$random, random_deviation
   )
 
   list(
@@ -549,10 +549,10 @@ rm(
       actor = unname(components$fixed_p_values[[actor]]),
       partner = unname(components$fixed_p_values[[partner]])
     ),
-    residuals = .exchangeable_member_residuals(mean_sd, difference_sd),
+    residuals = .exchangeable_member_residuals(mean_sd, deviation_sd),
     terms = c(
       intercept = intercept, actor = actor, partner = partner,
-      random_mean = random_mean, random_difference = random_difference
+      random_mean = random_mean, random_deviation = random_deviation
     )
   )
 }
@@ -560,7 +560,7 @@ rm(
 .extract_dim_diagram_values <- function(model, terms = NULL) {
   components <- .diagram_glmmtmb_components(model, "DIM")
   fixed_names <- names(components$fixed)
-  allowed <- c("b0", "b_mean", "b_dev", "random_mean", "random_difference")
+  allowed <- c("b0", "b_mean", "b_dev", "random_mean", "random_deviation")
   terms <- .diagram_term_map(terms, allowed, "DIM")
   resolve_fixed <- function(parameter, predicate) {
     .diagram_resolve_term(
@@ -582,10 +582,10 @@ rm(
     function(term) term == "(Intercept)" || grepl("^\\.is_", term),
     "random_mean", "random-effect"
   )
-  random_difference <- .diagram_resolve_term(
-    components$random_terms, terms$random_difference,
+  random_deviation <- .diagram_resolve_term(
+    components$random_terms, terms$random_deviation,
     function(term) grepl("^\\.member_contrast_", term),
-    "random_difference", "random-effect"
+    "random_deviation", "random-effect"
   )
 
   list(
@@ -601,13 +601,13 @@ rm(
     ),
     residuals = c(
       sd_mean = .extract_diagram_random_sd(components$random, random_mean),
-      sd_difference = .extract_diagram_random_sd(
-        components$random, random_difference
+      sd_deviation = .extract_diagram_random_sd(
+        components$random, random_deviation
       )
     ),
     terms = c(
       b0 = b0, b_mean = b_mean, b_dev = b_dev,
-      random_mean = random_mean, random_difference = random_difference
+      random_mean = random_mean, random_deviation = random_deviation
     )
   )
 }
@@ -1748,7 +1748,7 @@ draw_dim_diagram <- function(
   }
 
   if (!is.null(residuals)) {
-    required_residuals <- c("sd_mean", "sd_difference")
+    required_residuals <- c("sd_mean", "sd_deviation")
     missing_residuals <- setdiff(required_residuals, names(residuals))
     if (length(missing_residuals) > 0L) {
       stop(
@@ -1766,16 +1766,16 @@ draw_dim_diagram <- function(
   residual_sd_labels <- if (is.null(residuals)) {
     list(
       mean = expression(sigma[r[plain(m)]]),
-      difference = expression(sigma[r[plain(d) * "," * i]])
+      deviation = expression(sigma[r[plain(d) * "," * i]])
     )
   } else {
     list(
       mean = .diagram_estimate_label(
         expression(sigma[r[plain(m)]]), residuals[["sd_mean"]]
       ),
-      difference = .diagram_estimate_label(
+      deviation = .diagram_estimate_label(
         expression(sigma[r[plain(d) * "," * i]]),
-        residuals[["sd_difference"]]
+        residuals[["sd_deviation"]]
       )
     )
   }
@@ -1959,7 +1959,7 @@ draw_dim_diagram <- function(
       residual_sd_labels$mean, 0.91, 0.84, fontsize = 13
     )
     .draw_residual_annotation(
-      residual_sd_labels$difference, 0.91, 0.16, fontsize = 13
+      residual_sd_labels$deviation, 0.91, 0.16, fontsize = 13
     )
     .draw_residual_annotation(
       expression(rho[r[plain(m)] * r[plain(d) * "," * i]] == 0),

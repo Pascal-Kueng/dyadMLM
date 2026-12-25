@@ -47,7 +47,7 @@ one. It is also \code{""} if the model doesn't identify it. In that case, supply
 the fitting data in \code{data}, or name one contrast per composition in
 \code{member_contrast}.
 \item \code{level}: the grouping factor of the level, such as \code{coupleID:day}.
-\item \code{shared_blocks}, \code{difference_blocks} and \code{member_blocks}: the blocks that
+\item \code{shared_blocks}, \code{deviation_blocks} and \code{member_blocks}: the blocks that
 were added up, as text. \code{member_blocks} also names the residual variance
 if it was added.
 \item \code{varcov}: the member-level variance-covariance matrix. \code{member_1} and
@@ -57,8 +57,8 @@ correlations.
 \item \code{is_fixed}: a matrix that is \code{TRUE} for the correlations in \code{sdcor} that
 the model fixes at 1, -1 or 0. In the printed output, they and the
 matching covariances are marked with \code{*}.
-\item \code{shared_only_terms} and \code{difference_only_terms}: the terms without a
-difference or without a shared part.
+\item \code{shared_only_terms} and \code{deviation_only_terms}: the terms without a
+deviation or without a shared part.
 }
 
 \code{varcov} and \code{sdcor} are matrices, except when \code{posterior = "draws"} for a
@@ -72,7 +72,7 @@ need a valid matrix.
 }
 \description{
 Models for exchangeable dyads split random effects into a shared part and a
-member-difference part, which are hard to interpret. This function turns them
+deviation part, which are hard to interpret. This function turns them
 back into the variances of the two members and the covariance between them.
 The result is on the fitted random effects' linear-predictor scale.
 In non-Gaussian models, it therefore describes a Gaussian latent covariance,
@@ -97,19 +97,19 @@ recover_exchangeable_covariance(
 )
 }\if{html}{\out{</div>}}
 
-Blocks with a member contrast are difference blocks, the other blocks of the
+Blocks with a member contrast are deviation blocks, the other blocks of the
 dyad are shared blocks. Write a term the same way in every block, and slopes
 with a contrast as \code{my_diff:time}.
 
 You can create model constraints by leaving out terms from either the shared or
-the difference block, or by omitting whole blocks. You can also split blocks,
+the deviation block, or by omitting whole blocks. You can also split blocks,
 and use other covariance structures, such as \code{diag()} or \code{homcs()}. For
-instance, without a difference block, both partners have the same random
+instance, without a deviation block, both partners have the same random
 effect, so their variances are equal and their correlation is \code{1}. This is then
 reflected in the member-level covariance.
 
 You can also recover the member-level covariance of \code{ar1()} or \code{ou()} terms. A
-shared and a difference \code{ar1()} block together represent a VAR(1) process of
+shared and a deviation \code{ar1()} block together represent a VAR(1) process of
 the random effects, with equal effects for both partners. \code{ou()} is the version
 for unequal time intervals.
 
@@ -126,9 +126,9 @@ Each level gets its own result, just like blocks over time, such as
 \code{ar1(0 + day | coupleID)}.
 \itemize{
 \item A shared block gives both members the same random effect. If it is included
-without a corresponding difference block, it implies a correlation of \code{1}
+without a corresponding deviation block, it implies a correlation of \code{1}
 between the partners' random effects.
-\item A difference block gives the members opposite random effects. If it is
+\item A deviation block gives the members opposite random effects. If it is
 included without a corresponding shared block, it implies a correlation of
 \code{-1} between the partners' random effects.
 \item The residual variance of a Gaussian model, and a block per person such as
@@ -136,7 +136,7 @@ included without a corresponding shared block, it implies a correlation of
 partners.
 }
 
-A warning names terms that do not have both a shared and a difference part, in
+A warning names terms that do not have both a shared and a deviation part, in
 case they were omitted by accident. A message lists blocks that are not included,
 such as \code{(1 | school)}.
 }

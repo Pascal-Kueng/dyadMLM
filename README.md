@@ -213,7 +213,7 @@ model <- glmmTMB::glmmTMB(
     .provided_support_gmc_actor +
     .provided_support_gmc_partner +
 
-    # Mean/half-difference parametrization:
+    # Shared/deviation parametrization:
     # common member variance and positive or negative partner correlation
     us(1 | coupleID) +
     us(0 + .member_contrast_arbitrary | coupleID),
@@ -246,7 +246,7 @@ print(covariance, representation = "sdcor")
 #> 
 #> ── Covariance 1: level coupleID ───────────────────────────────────────────
 #> Shared:     us(1 | coupleID)
-#> Difference: us(0 + .member_contrast_arbitrary | coupleID)
+#> Deviation:  us(0 + .member_contrast_arbitrary | coupleID)
 #> 
 #> Standard deviations (diagonal) and correlations:
 #>                         1     2    

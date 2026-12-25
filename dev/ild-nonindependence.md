@@ -53,7 +53,7 @@ The following components should be considered separately.
 Partners may have correlated stable outcome levels. For distinguishable dyads,
 this can be represented by correlated role-specific random intercepts. For
 exchangeable dyads, the equivalent sum-difference representation uses a shared
-dyad intercept and an arbitrary member-difference effect, with the constraints
+dyad intercept and an arbitrary member-deviation effect, with the constraints
 required for label invariance.
 
 This covariance represents stable non-independence. It does not represent
@@ -349,7 +349,7 @@ A = [phi  psi]
 ```
 
 In the sum-difference basis, the shared dyad mode has autoregression
-`phi + psi`, while the member-difference mode has autoregression `phi - psi`.
+`phi + psi`, while the deviation mode has autoregression `phi - psi`.
 This is the dynamic analogue of APIM-DIM reparameterization.
 
 Gistelinck and Loeys' own-lag-only role model is a restricted special case. If
@@ -496,7 +496,7 @@ e_t = A * e_t-1 + innovation_t
 `A` contains own and partner paths. The innovations are independent between
 partners. In same-gender dyads, both members share the same paths. In female-male
 dyads, the paths differ by role, and the path from women to men is larger than
-the path from men to women. `r_t` has a shared and a difference part and does not
+the path from men to women. `r_t` has a shared and a deviation part and does not
 carry over. The fitted counterpart is a residual VAR or RDSEM-style model with
 additional same-day residuals.
 

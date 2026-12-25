@@ -222,7 +222,7 @@ dim_fitted_alt <- sprintf(
   dim_diagram_estimates[["b_mean"]],
   dim_diagram_estimates[["b_dev"]],
   dim_diagram_residuals[["sd_mean"]],
-  dim_diagram_residuals[["sd_difference"]]
+  dim_diagram_residuals[["sd_deviation"]]
 )
 ```
 

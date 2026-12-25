@@ -172,7 +172,7 @@ model <- glmmTMB::glmmTMB(
     .provided_support_gmc_actor +
     .provided_support_gmc_partner +
 
-    # Mean/half-difference parametrization:
+    # Shared/deviation parametrization:
     # common member variance and positive or negative partner correlation
     us(1 | coupleID) +
     us(0 + .member_contrast_arbitrary | coupleID),

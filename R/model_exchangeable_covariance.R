@@ -9,7 +9,7 @@ back_transformation_url <- paste0(
 #' Recover member-level covariance from exchangeable random-effect blocks
 #'
 #' Models for exchangeable dyads split random effects into a shared part and a
-#' member-difference part, which are hard to interpret. This function turns them
+#' deviation part, which are hard to interpret. This function turns them
 #' back into the variances of the two members and the covariance between them.
 #' The result is on the fitted random effects' linear-predictor scale.
 #' In non-Gaussian models, it therefore describes a Gaussian latent covariance,
@@ -54,19 +54,19 @@ back_transformation_url <- paste0(
 #' )
 #' ```
 #'
-#' Blocks with a member contrast are difference blocks, the other blocks of the
+#' Blocks with a member contrast are deviation blocks, the other blocks of the
 #' dyad are shared blocks. Write a term the same way in every block, and slopes
 #' with a contrast as `my_diff:time`.
 #'
 #' You can create model constraints by leaving out terms from either the shared or
-#' the difference block, or by omitting whole blocks. You can also split blocks,
+#' the deviation block, or by omitting whole blocks. You can also split blocks,
 #' and use other covariance structures, such as `diag()` or `homcs()`. For
-#' instance, without a difference block, both partners have the same random
+#' instance, without a deviation block, both partners have the same random
 #' effect, so their variances are equal and their correlation is `1`. This is then
 #' reflected in the member-level covariance.
 #'
 #' You can also recover the member-level covariance of `ar1()` or `ou()` terms. A
-#' shared and a difference `ar1()` block together represent a VAR(1) process of
+#' shared and a deviation `ar1()` block together represent a VAR(1) process of
 #' the random effects, with equal effects for both partners. `ou()` is the version
 #' for unequal time intervals.
 #'
@@ -82,16 +82,16 @@ back_transformation_url <- paste0(
 #' `ar1(0 + day | coupleID)`.
 #'
 #' - A shared block gives both members the same random effect. If it is included
-#'   without a corresponding difference block, it implies a correlation of `1`
+#'   without a corresponding deviation block, it implies a correlation of `1`
 #'   between the partners' random effects.
-#' - A difference block gives the members opposite random effects. If it is
+#' - A deviation block gives the members opposite random effects. If it is
 #'   included without a corresponding shared block, it implies a correlation of
 #'   `-1` between the partners' random effects.
 #' - The residual variance of a Gaussian model, and a block per person such as
 #'   `(1 | personID)`, add to the variances, but not to the covariance between the
 #'   partners.
 #'
-#' A warning names terms that do not have both a shared and a difference part, in
+#' A warning names terms that do not have both a shared and a deviation part, in
 #' case they were omitted by accident. A message lists blocks that are not included,
 #' such as `(1 | school)`.
 #'
@@ -104,7 +104,7 @@ back_transformation_url <- paste0(
 #'     the fitting data in `data`, or name one contrast per composition in
 #'     `member_contrast`.
 #'   - `level`: the grouping factor of the level, such as `coupleID:day`.
-#'   - `shared_blocks`, `difference_blocks` and `member_blocks`: the blocks that
+#'   - `shared_blocks`, `deviation_blocks` and `member_blocks`: the blocks that
 #'     were added up, as text. `member_blocks` also names the residual variance
 #'     if it was added.
 #'   - `varcov`: the member-level variance-covariance matrix. `member_1` and
@@ -114,8 +114,8 @@ back_transformation_url <- paste0(
 #'   - `is_fixed`: a matrix that is `TRUE` for the correlations in `sdcor` that
 #'     the model fixes at 1, -1 or 0. In the printed output, they and the
 #'     matching covariances are marked with `*`.
-#'   - `shared_only_terms` and `difference_only_terms`: the terms without a
-#'     difference or without a shared part.
+#'   - `shared_only_terms` and `deviation_only_terms`: the terms without a
+#'     deviation or without a shared part.
 #'
 #'   `varcov` and `sdcor` are matrices, except when `posterior = "draws"` for a
 #'   `brms` model, where they are *draw by coefficient by coefficient* arrays. Any
@@ -373,9 +373,9 @@ recover_exchangeable_covariance <- function(
       result$sdcor[is.nan(result$sdcor)] <- NA_real_
     }
     results[[i]] <- result[c(
-      "composition", "level", "shared_blocks", "difference_blocks",
+      "composition", "level", "shared_blocks", "deviation_blocks",
       "member_blocks", "varcov", "sdcor", "is_fixed", "shared_only_terms",
-      "difference_only_terms"
+      "deviation_only_terms"
     )]
   }
 
@@ -387,7 +387,7 @@ recover_exchangeable_covariance <- function(
   return(results)
 }
 
-# Describe the terms with no shared or no difference part for the printed output,
+# Describe the terms with no shared or no deviation part for the printed output,
 # one line per kind.
 describe_one_sided_terms <- function(result) {
   lines <- character()
@@ -398,10 +398,10 @@ describe_one_sided_terms <- function(result) {
       " (the same for both members, partner correlation of 1)"
     ))
   }
-  if (length(result$difference_only_terms) > 0L) {
+  if (length(result$deviation_only_terms) > 0L) {
     lines <- c(lines, paste0(
       "Not shared: ",
-      paste0("`", result$difference_only_terms, "`", collapse = ", "),
+      paste0("`", result$deviation_only_terms, "`", collapse = ", "),
       " (partner correlation of 0 or below)"
     ))
   }
@@ -409,7 +409,7 @@ describe_one_sided_terms <- function(result) {
 }
 
 # Terms or blocks can be left out on purpose or by accident, so say what is
-# missing, what this means, and how to add it. A slope without a difference part
+# missing, what this means, and how to add it. A slope without a deviation part
 # can also be a product with the contrast.
 warn_about_one_sided_terms <- function(collected, model_frame) {
   for (name in names(collected)) {
@@ -449,14 +449,14 @@ warn_about_one_sided_terms <- function(collected, model_frame) {
         call. = FALSE
       )
     }
-    difference_only <- result$difference_only_terms
-    if (length(difference_only) > 0L) {
-      is_single <- length(difference_only) == 1L
+    deviation_only <- result$deviation_only_terms
+    if (length(deviation_only) > 0L) {
+      is_single <- length(deviation_only) == 1L
       these_effects <- if (is_single) "this random effect" else "these random effects"
       warning(
         label, ": The model includes ",
         if (is_single) "a random effect for " else "random effects for ",
-        paste0("`", difference_only, "`", collapse = ", "),
+        paste0("`", deviation_only, "`", collapse = ", "),
         " that differ", if (is_single) "s", " between the partners of a dyad, ",
         "but it has no matching random effect that both partners share. This ",
         "means that ",
@@ -478,7 +478,7 @@ warn_about_one_sided_terms <- function(collected, model_frame) {
         result$level, ")` for the intercept, or `(0 + predictor | ",
         result$level, ")` for a slope.",
         # The two intercepts then describe the residual variance completely.
-        if ("(Intercept)" %in% difference_only &&
+        if ("(Intercept)" %in% deviation_only &&
             "residual variance" %in% result$member_blocks &&
             !nzchar(result$composition)) {
           paste0(
@@ -576,7 +576,7 @@ warn_about_arbitrary_results <- function(collected, blocks, group_ids, rows) {
   exchanges[abs(exchanges) < 1e-8] <- 0
 
   # 4. Find the results that an exchange changes. Most models have a harmless one:
-  # the residual variance is a part of the shared and the difference block of a
+  # the residual variance is a part of the shared and the deviation block of a
   # day, but the result is their sum.
   affected <- character()
   terms <- character()
@@ -787,10 +787,10 @@ warn_about_singular_fit <- function(
       }
 
       # 2. Partner correlation of +1 or -1. A term without a shared or a
-      # difference part has its own warning.
+      # deviation part has its own warning.
       has_both_parts <- !term %in% c(
         results[[i]]$shared_only_terms,
-        results[[i]]$difference_only_terms
+        results[[i]]$deviation_only_terms
       )
       partner_correlation <- sdcor[k, length(terms) + k]
       if (has_both_parts && isTRUE(abs(partner_correlation) > 0.999)) {
@@ -879,7 +879,7 @@ print.exchangeable_covariance <- function(
 
     block_terms <- list(
       "Shared:     " = x[[i]]$shared_blocks,
-      "Difference: " = x[[i]]$difference_blocks,
+      "Deviation:  " = x[[i]]$deviation_blocks,
       "Per member: " = x[[i]]$member_blocks
     )
     for (label in names(block_terms)) {
@@ -1421,7 +1421,7 @@ read_exchangeable_coefficients <- function(
       position = seq_along(blocks[[i]]$coefficients),
       group = blocks[[i]]$group,
       label = blocks[[i]]$coefficients,
-      is_difference = FALSE,
+      is_deviation = FALSE,
       is_role = FALSE
     )
   }
@@ -1466,7 +1466,7 @@ read_exchangeable_coefficients <- function(
       label_parts <- "(Intercept)"
     }
     coefficients$label[[k]] <- paste(label_parts, collapse = ":")
-    coefficients$is_difference[[k]] <- n_contrasts == 1L
+    coefficients$is_deviation[[k]] <- n_contrasts == 1L
   }
   return(coefficients)
 }
@@ -1477,7 +1477,7 @@ read_exchangeable_coefficients <- function(
 # per dyad level, composition, and set of terms with its member covariance, and
 # the blocks that only have an effect per member.
 #
-# A shared coefficient has the values of its term. A difference coefficient has
+# A shared coefficient has the values of its term. A deviation coefficient has
 # them times the sign, so the sign takes it out again. A coefficient whose values
 # are 0 for all dyads of a composition doesn't describe them.
 collect_exchangeable_covariances <- function(
@@ -1496,8 +1496,8 @@ collect_exchangeable_covariances <- function(
   for (block in blocks) {
     term_values <- cbind(term_values, block$values)
   }
-  is_difference <- coefficients$is_difference
-  term_values[, is_difference] <- term_values[, is_difference] * rows$sign
+  is_deviation <- coefficients$is_deviation
+  term_values[, is_deviation] <- term_values[, is_deviation] * rows$sign
 
   # 2. Find the coefficients that each composition has.
   composition_ids <- unique(rows$composition_id[has_sign])
@@ -1742,7 +1742,7 @@ validate_same_coding <- function(coefficients, values) {
 
   # 2. The shared coefficients and the others must not have more dimensions in
   # common than terms, as with `1 + phase` and `0 + phase`.
-  is_shared <- !coefficients$is_difference & !coefficients$is_member_level
+  is_shared <- !coefficients$is_deviation & !coefficients$is_member_level
   n_common <- length(intersect(
     coefficients$term[is_shared],
     coefficients$term[!is_shared]
@@ -1769,18 +1769,18 @@ validate_same_coding <- function(coefficients, values) {
   return(invisible(coefficients))
 }
 
-# Add up the blocks of one result. If u1 = shared + difference and
-# u2 = shared - difference, a block with covariance V adds V within both
+# Add up the blocks of one result. If u1 = shared + deviation and
+# u2 = shared - deviation, a block with covariance V adds V within both
 # members. Between the members, it adds V if it is shared, -V if it is a
-# difference, and nothing if it is at the member level, such as (1 | personID).
+# deviation, and nothing if it is at the member level, such as (1 | personID).
 # Terms that no block has stay zero.
 add_up_exchangeable_blocks <- function(blocks, coefficients) {
   # 1. Find the sign of each coefficient between the members: 1 for shared, -1
-  # for difference, and 0 for member-level coefficients.
+  # for deviation, and 0 for member-level coefficients.
   is_member_level <- coefficients$is_member_level
-  is_shared <- !is_member_level & !coefficients$is_difference
-  is_difference <- !is_member_level & coefficients$is_difference
-  coefficients$between_sign <- is_shared - is_difference
+  is_shared <- !is_member_level & !coefficients$is_deviation
+  is_deviation <- !is_member_level & coefficients$is_deviation
+  coefficients$between_sign <- is_shared - is_deviation
 
   # 2. Add each block to the rows of member 1.
   terms <- unique(coefficients$term)
@@ -1799,9 +1799,9 @@ add_up_exchangeable_blocks <- function(blocks, coefficients) {
   for (i in unique(coefficients$block)) {
     block <- blocks[[i]]
     in_block <- coefficients[coefficients$block == i, ]
-    difference <- in_block$position[in_block$is_difference]
-    shared <- in_block$position[!in_block$is_difference]
-    if (any(block$covariance[, shared, difference] != 0)) {
+    deviation <- in_block$position[in_block$is_deviation]
+    shared <- in_block$position[!in_block$is_deviation]
+    if (any(block$covariance[, shared, deviation] != 0)) {
       stop(
         "`", block$term, "` combines shared random effects and random effects ",
         "with the member contrast. The model then estimates a correlation ",
@@ -1835,12 +1835,12 @@ add_up_exchangeable_blocks <- function(blocks, coefficients) {
     }
   }
 
-  # 3. A term with only a shared or only a difference part has a partner
+  # 3. A term with only a shared or only a deviation part has a partner
   # correlation of 1 or -1.
   member_1 <- seq_along(terms)
   member_2 <- length(terms) + member_1
   shared_only <- setdiff(terms, coefficients$term[!is_shared])
-  opposite_only <- setdiff(terms, coefficients$term[!is_difference])
+  opposite_only <- setdiff(terms, coefficients$term[!is_deviation])
   has_one_part <- terms %in% c(shared_only, opposite_only)
   is_fixed[cbind(member_1, member_2)[has_one_part, , drop = FALSE]] <- TRUE
 
@@ -1852,12 +1852,12 @@ add_up_exchangeable_blocks <- function(blocks, coefficients) {
 
   return(list(
     shared_blocks = unique(coefficients$block_term[is_shared]),
-    difference_blocks = unique(coefficients$block_term[is_difference]),
+    deviation_blocks = unique(coefficients$block_term[is_deviation]),
     member_blocks = unique(coefficients$block_term[is_member_level]),
     varcov = varcov,
     is_fixed = is_fixed,
     shared_only_terms = shared_only,
-    difference_only_terms = setdiff(terms, coefficients$term[is_shared])
+    deviation_only_terms = setdiff(terms, coefficients$term[is_shared])
   ))
 }
 

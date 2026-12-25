@@ -97,7 +97,7 @@ test_that("omitted terms and blocks give the fitted covariance and a warning", {
     )
     pair <- result$covariance_1
     expect_identical(pair$shared_only_terms, case[[3L]])
-    expect_identical(pair$difference_only_terms, case[[4L]])
+    expect_identical(pair$deviation_only_terms, case[[4L]])
     expect_equal(
       result_covariance(pair, c(1, x[[1L]]), c(1, x[[2L]])),
       fitted_covariance(model, data, 1L, case[[2L]])
@@ -126,7 +126,7 @@ test_that("a missing shared block gives a warning, whatever else is there", {
       ),
       fixed = TRUE
     )
-    expect_identical(result$covariance_1$difference_only_terms, missing_terms[[i]])
+    expect_identical(result$covariance_1$deviation_only_terms, missing_terms[[i]])
   }
 
   # The residual makes the members differ, so nothing is missing here.
@@ -137,7 +137,7 @@ test_that("a missing shared block gives a warning, whatever else is there", {
   expect_identical(result$covariance_1$shared_only_terms, character())
 })
 
-test_that("a shared intercept and an independent difference slope stay separate", {
+test_that("a shared intercept and an independent deviation slope stay separate", {
   skip_if_not_installed("glmmTMB")
   data <- block_sum_data()
   model <- fit_block_sums(
@@ -148,7 +148,7 @@ test_that("a shared intercept and an independent difference slope stay separate"
   ))
   expect_length(result, 2L)
   expect_identical(result$covariance_1$shared_only_terms, "(Intercept)")
-  expect_identical(result$covariance_2$difference_only_terms, "x")
+  expect_identical(result$covariance_2$deviation_only_terms, "x")
   x <- data$x[1:2]
   expect_equal(
     result_covariance(result$covariance_1, 1) +
@@ -390,7 +390,7 @@ test_that("each composition gets its own sum of blocks", {
   )
 })
 
-test_that("compositions with a pooled difference block get their own names", {
+test_that("compositions with a pooled deviation block get their own names", {
   skip_if_not_installed("glmmTMB")
   data <- block_sum_data()
   # Split b, so that the shared block pools a and b1 but not b2.
@@ -608,7 +608,7 @@ test_that("a composition factor works in brms", {
     data = data,
     empty = TRUE
   )
-  # Shared variances 1 and 2, difference variances 3 and 4.
+  # Shared variances 1 and 2, deviation variances 3 and 4.
   names <- unname(model$ranef$coef)
   sds <- sqrt(c(1, 2, 3, 4))
   covariance <- array(diag(sds^2), c(1L, 4L, 4L), list(NULL, names, names))
@@ -967,7 +967,7 @@ test_that("models without a member covariance for exchangeable dyads stop", {
     fixed = TRUE
   )
 
-  # `phaseearly` is 1 and -1 in the shared block, but 1 and 0 in the difference block.
+  # `phaseearly` is 1 and -1 in the shared block, but 1 and 0 in the deviation block.
   stats::contrasts(data$phase) <- stats::contr.sum(2)
   colnames(attr(data$phase, "contrasts")) <- "early"
   model <- fit_block_sums(
@@ -998,7 +998,7 @@ test_that("models without a member covariance for exchangeable dyads stop", {
   )
 })
 
-test_that("difference slopes are read in any order", {
+test_that("deviation slopes are read in any order", {
   skip_if_not_installed("glmmTMB")
   data <- block_sum_data()
   for (slopes in c("D:day + D:I(day^2)", "day:D + I(day^2):D")) {
@@ -1271,7 +1271,7 @@ test_that("indicator slopes match the other blocks in any order", {
         c("member_1: (Intercept)", "member_1: x")
       )
       expect_identical(pair$shared_only_terms, character())
-      expect_identical(pair$difference_only_terms, character())
+      expect_identical(pair$deviation_only_terms, character())
       x <- data$x[1:2]
       expect_equal(
         result_covariance(pair, c(1, x[[1L]]), c(1, x[[2L]])),
@@ -1384,7 +1384,7 @@ test_that("brms draws are added up draw by draw", {
     empty = TRUE
   )
 
-  # Three draws of the shared, difference and residual variance.
+  # Three draws of the shared, deviation and residual variance.
   sd_draws <- matrix(
     sqrt(c(1, 4, 1, 0.5, 1, 2)),
     nrow = 3,
@@ -1506,7 +1506,7 @@ test_that("ou() processes give one matrix per composition", {
   covariances <- glmmTMB::VarCorr(model)$cond
   for (i in 1:2) {
     shared <- matrix(covariances[[2L * i - 1L]], 4L)
-    difference <- matrix(covariances[[2L * i]], 4L)
+    deviation <- matrix(covariances[[2L * i]], 4L)
     expect_identical(result[[i]]$composition, c("a", "b")[[i]])
     expect_identical(
       rownames(result[[i]]$varcov)[1:2],
@@ -1515,8 +1515,8 @@ test_that("ou() processes give one matrix per composition", {
     expect_equal(
       unname(result[[i]]$varcov),
       rbind(
-        cbind(shared + difference, shared - difference),
-        cbind(shared - difference, shared + difference)
+        cbind(shared + deviation, shared - deviation),
+        cbind(shared - deviation, shared + deviation)
       )
     )
   }
@@ -1948,7 +1948,7 @@ test_that("correlations that the model fixes are marked", {
   expect_false(any(grepl("1.000*", capture.output(print(result)), fixed = TRUE)))
 })
 
-test_that("factor() and as.factor() work in shared and difference blocks", {
+test_that("factor() and as.factor() work in shared and deviation blocks", {
   skip_if_not_installed("glmmTMB")
   data <- block_sum_data()
   for (day in c("factor(day)", "as.factor(day)")) {
@@ -2002,7 +2002,7 @@ test_that("predictors of `sigma` in brms can make a result arbitrary", {
   }
   model <- NULL
 
-  # Each phase has a shared, a difference, and a residual variance.
+  # Each phase has a shared, a deviation, and a residual variance.
   warnings <- find_warnings(
     outcome ~ 1 + (0 + phase || couple_day) +
       (0 + .member_contrast_arbitrary:phase || couple_day)

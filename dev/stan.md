@@ -40,7 +40,7 @@ The central corrections and design choices are:
 - Use the **orthonormal sum--difference transform** as an exact exchangeable Gaussian parameterization and computational specialization, not as a separate univariate model architecture.
 - Treat any later non-Gaussian dynamic model as a new observation/state design decision, not as a mechanical family substitution.
 - Enforce exchangeable label invariance in both the residual VAR and the random-effect structure.
-- For exchangeable dyads, do **not** freely estimate covariance between shared and arbitrary difference random effects by default.
+- For exchangeable dyads, do **not** freely estimate covariance between shared and arbitrary deviation random effects by default.
 - Use stationary initial likelihoods for exchangeable models.
 - Use regularizing priors plus posterior stationarity diagnostics for distinguishable models first; do not hard-constrain the free distinguishable VAR matrix in the first implementation.
 - Design the R package around validated metadata, design matrices, Stan templates, and transition records rather than arbitrary pasted variable names.
@@ -198,7 +198,7 @@ The mean model should eventually support:
 - between-person predictors;
 - interactions;
 - shared dyad-level random effects;
-- arbitrary difference random effects for exchangeable dyads;
+- arbitrary deviation random effects for exchangeable dyads;
 - role-specific random effects for distinguishable dyads;
 - random slopes.
 
@@ -845,7 +845,7 @@ $$
 b^{(S)} \rightarrow b^{(S)}.
 $$
 
-A difference effect changes sign:
+A deviation effect changes sign:
 
 $$
 b^{(D)} \rightarrow -b^{(D)}.
@@ -877,13 +877,13 @@ Allowed:
 
 ```text
 covariance among shared effects
-covariance among difference effects
+covariance among deviation effects
 ```
 
 Not allowed by default:
 
 ```text
-covariance between shared and difference effects
+covariance between shared and deviation effects
 ```
 
 A package interface could encode this as:
@@ -897,7 +897,7 @@ random = shared_diff(
 )
 ```
 
-A full shared--difference covariance should require an explicit advanced option and should warn users that it breaks pure exchangeability unless the difference direction has substantive meaning.
+A full shared--deviation covariance should require an explicit advanced option and should warn users that it breaks pure exchangeability unless the direction of the deviation has substantive meaning.
 
 ## 4.8 Exchangeable initial state
 
@@ -1774,7 +1774,7 @@ model {
 }
 ```
 
-This skeleton uses independent shared and difference random-intercept blocks. Later, each block can be multivariate with its own Cholesky factor, but the cross-block covariance should remain zero for pure exchangeable dyads.
+This skeleton uses independent shared and deviation random-intercept blocks. Later, each block can be multivariate with its own Cholesky factor, but the cross-block covariance should remain zero for pure exchangeable dyads.
 
 ## 8.2 Distinguishable Stan skeleton
 
@@ -2443,7 +2443,7 @@ exchangeable dyads only
 complete balanced data
 fixed intercept
 shared random intercept
-difference random intercept
+deviation random intercept
 orthonormal sum-difference residual VAR
 stationary initial distribution
 phi_sum and phi_diff stationary by construction
@@ -2454,7 +2454,7 @@ CmdStanR backend
 Random-effect covariance:
 
 ```text
-shared block independent of difference block
+shared block independent of deviation block
 ```
 
 Validation:
@@ -2474,8 +2474,8 @@ Features:
 fixed actor predictors
 fixed partner predictors
 shared random slopes
-optional difference random slopes
-block-diagonal shared/difference covariance
+optional deviation random slopes
+block-diagonal shared/deviation covariance
 posterior predictive checks
 prior predictive checks
 ```
@@ -2761,7 +2761,7 @@ The core implementation path is:
 5. Treat rho as rho_innov, not marginal residual correlation.
 6. Report rho_marginal separately.
 7. Use stationary initial likelihood for exchangeable models.
-8. Use block-diagonal shared/difference random-effect covariance for exchangeable dyads.
+8. Use block-diagonal shared/deviation random-effect covariance for exchangeable dyads.
 9. Implement distinguishable role-ordered VAR with regularizing priors and posterior stationarity checks.
 10. Build transition-record preprocessing before serious missing-data support.
 11. Implement mixed-composition models without partial pooling.
@@ -2782,7 +2782,7 @@ shared architecture:
 exchangeable dyads:
   label-invariant actor/partner dynamics
   sum-difference diagonalization
-  shared/difference random effects
+  shared/deviation random effects
   no arbitrary role ordering
 
 distinguishable dyads:

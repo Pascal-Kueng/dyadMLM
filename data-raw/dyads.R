@@ -64,15 +64,15 @@ persons <- dplyr::bind_rows(
 ###############################################################################
 
 # Each person's usual support is a shared dyad level plus an equal-and-opposite
-# member difference. This directly represents the two exchangeable components.
+# member deviation. This directly represents the two exchangeable components.
 support_mean_parameters <- tibble::tribble(
-  ~dyad_composition, ~shared_mean, ~difference_mean, ~simulation_seed,
+  ~dyad_composition, ~shared_mean, ~deviation_mean, ~simulation_seed,
   "female_x_male",             4.9,             0.10,            81026L,
   "female_x_female",           5.2,             0.00,            81027L,
   "male_x_male",               4.6,             0.00,            81028L
 )
 
-# The shared block and member-contrast block each contain an intercept and a
+# The shared block and the deviation block each contain an intercept and a
 # within-person actor slope. Both slope variances are deliberately nonzero so
 # the APIM vignette can fit and compare the full and constrained structures.
 shared_stable_sds <- c(intercept = 0.70, actor_slope = 0.24)
@@ -87,14 +87,14 @@ shared_stable_covariance <- matrix(
   nrow = 2L
 )
 
-difference_stable_sds <- c(intercept = 0.50, actor_slope = 0.30)
-difference_stable_correlation <- -0.15
-difference_stable_covariance <- matrix(
+deviation_stable_sds <- c(intercept = 0.50, actor_slope = 0.30)
+deviation_stable_correlation <- -0.15
+deviation_stable_covariance <- matrix(
   c(
-    difference_stable_sds[["intercept"]]^2,
-    difference_stable_correlation * prod(difference_stable_sds),
-    difference_stable_correlation * prod(difference_stable_sds),
-    difference_stable_sds[["actor_slope"]]^2
+    deviation_stable_sds[["intercept"]]^2,
+    deviation_stable_correlation * prod(deviation_stable_sds),
+    deviation_stable_correlation * prod(deviation_stable_sds),
+    deviation_stable_sds[["actor_slope"]]^2
   ),
   nrow = 2L
 )
@@ -121,9 +121,9 @@ for (composition_index in seq_len(nrow(support_mean_parameters))) {
       mean = parameters$shared_mean,
       sd = 0.70
     ),
-    support_difference_mean = stats::rnorm(
+    support_deviation_mean = stats::rnorm(
       length(couple_ids),
-      mean = parameters$difference_mean,
+      mean = parameters$deviation_mean,
       sd = 0.40
     )
   )
@@ -136,11 +136,11 @@ for (composition_index in seq_len(nrow(support_mean_parameters))) {
     tibble::as_tibble() |>
     dplyr::select(coupleID, diaryday)
 
-  # Occasion-specific support has the same shared/difference shape.
+  # Occasion-specific support has the same shared/deviation shape.
   support_day_rows[[composition_index]] <- composition_days |>
     dplyr::mutate(
       support_shared_within = stats::rnorm(dplyr::n(), 0, 0.55),
-      support_difference_within = stats::rnorm(dplyr::n(), 0, 0.45)
+      support_deviation_within = stats::rnorm(dplyr::n(), 0, 0.45)
     )
 
   shared_stable_effects <- MASS::mvrnorm(
@@ -148,17 +148,17 @@ for (composition_index in seq_len(nrow(support_mean_parameters))) {
     mu = c(0, 0),
     Sigma = shared_stable_covariance
   )
-  difference_stable_effects <- MASS::mvrnorm(
+  deviation_stable_effects <- MASS::mvrnorm(
     n = length(couple_ids),
     mu = c(0, 0),
-    Sigma = difference_stable_covariance
+    Sigma = deviation_stable_covariance
   )
   stable_effect_rows[[composition_index]] <- tibble::tibble(
     coupleID = couple_ids,
     shared_intercept = shared_stable_effects[, 1L],
     shared_actor_slope = shared_stable_effects[, 2L],
-    difference_intercept = difference_stable_effects[, 1L],
-    difference_actor_slope = difference_stable_effects[, 2L]
+    deviation_intercept = deviation_stable_effects[, 1L],
+    deviation_actor_slope = deviation_stable_effects[, 2L]
   )
 
   # These two components exactly match the two same-occasion blocks in the
@@ -166,7 +166,7 @@ for (composition_index in seq_len(nrow(support_mean_parameters))) {
   residual_rows[[composition_index]] <- composition_days |>
     dplyr::mutate(
       shared_residual = stats::rnorm(dplyr::n(), 0, 0.60),
-      difference_residual = stats::rnorm(dplyr::n(), 0, 0.42)
+      deviation_residual = stats::rnorm(dplyr::n(), 0, 0.42)
     )
 }
 
@@ -268,11 +268,11 @@ panel <- expand.grid(
   dplyr::left_join(support_by_day, by = c("coupleID", "diaryday")) |>
   dplyr::mutate(
     support_generating_mean = support_shared_mean +
-      member_contrast * support_difference_mean,
+      member_contrast * support_deviation_mean,
     provided_support =
       support_generating_mean +
       support_shared_within +
-      member_contrast * support_difference_within
+      member_contrast * support_deviation_within
   ) |>
   dplyr::group_by(personID) |>
   dplyr::mutate(
@@ -297,9 +297,9 @@ panel <- panel |>
   dplyr::left_join(stable_effects, by = "coupleID") |>
   dplyr::mutate(
     member_stable_intercept =
-      shared_intercept + member_contrast * difference_intercept,
+      shared_intercept + member_contrast * deviation_intercept,
     member_actor_slope =
-      shared_actor_slope + member_contrast * difference_actor_slope,
+      shared_actor_slope + member_contrast * deviation_actor_slope,
     expected_closeness =
       intercept + member_stable_intercept +
       time * diaryday +
@@ -321,7 +321,7 @@ dyads_ild <- panel |>
   ) |>
   dplyr::mutate(
     closeness = expected_closeness + shared_residual +
-      member_contrast * difference_residual + persistent_residual,
+      member_contrast * deviation_residual + persistent_residual,
     gender = factor(gender, levels = c("female", "male"))
   ) |>
   dplyr::select(

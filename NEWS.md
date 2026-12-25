@@ -1,13 +1,16 @@
 # dyadMLM (development version)
 
 * `recover_exchangeable_covariance()` now adds up all random effects of a dyad.
-  You can leave out or split shared and difference blocks (a warning lists what
+  You can leave out or split shared and deviation blocks (a warning lists what
   is missing) ([#176](https://github.com/Pascal-Kueng/dyadMLM/issues/176)).
   - A new argument `dyad` is now required, e.g.,
     `recover_exchangeable_covariance(model, dyad = coupleID)`.
   - `block_pairings` was removed. The function does not need it anymore. Only if
     your member contrasts don't come from `prepare_dyad_data()`, name them in
     `member_contrast`.
+  - The block with the member contrast is now called the deviation block, also in
+    the printed output. Results name the blocks in `shared_blocks` and
+    `deviation_blocks` instead of `shared_term` and `difference_term`.
   - Results now include the residual variance and random effects per person.
     Thus, recovered numbers can differ from 0.3.1.
   - Sums such as `I(a + b)` and factors such as `factor(day)` in the formula are

@@ -36,7 +36,7 @@ of the day before (coefficient 0.65, for men in female-male dyads 0.60), on
 the partner's value of the day before, and on a new independent shock with an
 SD of 0.60. The coefficient for the partner's value is 0.20 in same-gender
 dyads. In female-male dyads, it is 0.30 from women to men and 0.10 from men to
-women. Separate day-specific shared and difference residuals add further
+women. Separate day-specific shared and deviation residuals add further
 same-occasion partner covariance.
 
 Prepare with \code{dyad = coupleID}, \code{member = personID}, \code{role = gender}, and
