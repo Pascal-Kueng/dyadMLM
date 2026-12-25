@@ -1,13 +1,16 @@
 # dyadMLM (development version)
 
 * `recover_exchangeable_covariance()` now adds up all random effects of a dyad.
-  You can leave out or split shared and difference blocks (a warning lists what
+  You can leave out or split shared and deviation blocks (a warning lists what
   is missing) ([#176](https://github.com/Pascal-Kueng/dyadMLM/issues/176)).
   - A new argument `dyad` is now required, e.g.,
     `recover_exchangeable_covariance(model, dyad = coupleID)`.
   - `block_pairings` was removed. The function does not need it anymore. Only if
     your member contrasts don't come from `prepare_dyad_data()`, name them in
     `member_contrast`.
+  - The block with the member contrast is now called the deviation block, also in
+    the printed output. Results name the blocks in `shared_blocks` and
+    `deviation_blocks` instead of `shared_term` and `difference_term`.
   - Results now include the residual variance and random effects per person.
     Thus, recovered numbers can differ from 0.3.1.
   - Sums such as `I(a + b)` and factors such as `factor(day)` in the formula are
@@ -17,7 +20,7 @@
   interpreted ([#229](https://github.com/Pascal-Kueng/dyadMLM/issues/229)):
   - random effects that are almost zero in count models and other non-Gaussian
     `glmmTMB` models
-  - binary and ordinal models with both a shared and a difference block for the
+  - binary and ordinal models with both a shared and a deviation block for the
     same single answers. Use only one of the two.
 
 * `pool_compositions` in `prepare_dyad_data()` is superseded for APIMs. It
@@ -28,6 +31,12 @@
   [vignette on multiple dyad compositions](https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.html)
   shows this step by step. `pool_compositions` is still needed to prepare DIM
   columns for several compositions while `role` is supplied.
+
+* The example data `dyads_ild` and `dyads_cross` have new closeness values.
+  Partners' residuals in `dyads_ild` now carry over to each other from one day to
+  the next, so that models with and without carryover can be compared. Results
+  of examples with these data therefore differ from 0.3.1
+  ([#238](https://github.com/Pascal-Kueng/dyadMLM/issues/238)).
 
 * The Getting Started vignette is now an overview of data preparation and is
   called "Preparing Dyadic Data". Open it with

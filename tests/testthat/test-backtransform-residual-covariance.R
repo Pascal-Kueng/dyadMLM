@@ -329,9 +329,9 @@ test_that("the public function returns member-level glmmTMB matrices", {
   result <- recover_exchangeable_covariance(model, dyad = coupleID)
   extracted <- glmmTMB_extract_exchangeable_residual_blocks(model)
   shared_variance <- extracted$blocks[[1L]]$covariance[1L, 1L, 1L]
-  difference_variance <- extracted$blocks[[2L]]$covariance[1L, 1L, 1L]
-  member_variance <- shared_variance + difference_variance
-  member_covariance <- shared_variance - difference_variance
+  deviation_variance <- extracted$blocks[[2L]]$covariance[1L, 1L, 1L]
+  member_variance <- shared_variance + deviation_variance
+  member_covariance <- shared_variance - deviation_variance
 
   expect_s3_class(result, "exchangeable_covariance")
   expect_length(result, 1L)
@@ -341,13 +341,13 @@ test_that("the public function returns member-level glmmTMB matrices", {
       "composition",
       "level",
       "shared_blocks",
-      "difference_blocks",
+      "deviation_blocks",
       "member_blocks",
       "varcov",
       "sdcor",
       "is_fixed",
       "shared_only_terms",
-      "difference_only_terms"
+      "deviation_only_terms"
     )
   )
   expect_true(is.matrix(result[[1L]]$varcov))
@@ -372,7 +372,7 @@ test_that("the public function returns member-level glmmTMB matrices", {
   )
   expect_named(result, "covariance_1")
   expect_identical(result[[1L]]$shared_blocks, extracted$blocks[[1L]]$term)
-  expect_identical(result[[1L]]$difference_blocks, extracted$blocks[[2L]]$term)
+  expect_identical(result[[1L]]$deviation_blocks, extracted$blocks[[2L]]$term)
 })
 
 test_that("the rules for a singular fit flag the right terms", {
@@ -396,7 +396,7 @@ test_that("the rules for a singular fit flag the right terms", {
     pair <- list(
       sdcor = sdcor,
       shared_only_terms = shared_only_terms,
-      difference_only_terms = character()
+      deviation_only_terms = character()
     )
     covariances <- list(covariance_1 = list(coefficients = sizes))
     warn_about_singular_fit(
@@ -431,7 +431,7 @@ test_that("the rules for a singular fit flag the right terms", {
     "The partner correlation is almost -1. This means that the shared random effect is almost zero",
     fixed = TRUE
   )
-  # A term left out of the difference block is at +1 by design.
+  # A term left out of the deviation block is at +1 by design.
   expect_no_warning(warn(
     0.5, 0.5, partner_correlation = 1, shared_only_terms = "(Intercept)"
   ))
@@ -727,8 +727,8 @@ test_that("the public function returns fitted link-scale covariance for Poisson 
 
   set.seed(20260811)
   shared_effect <- rep(stats::rnorm(n_dyads, sd = 0.45), each = 2L)
-  difference_effect <- rep(stats::rnorm(n_dyads, sd = 0.25), each = 2L)
-  linear_predictor <- 1.4 + shared_effect + data[[marker]] * difference_effect
+  deviation_effect <- rep(stats::rnorm(n_dyads, sd = 0.25), each = 2L)
+  linear_predictor <- 1.4 + shared_effect + data[[marker]] * deviation_effect
   data$count <- stats::rpois(nrow(data), lambda = exp(linear_predictor))
 
   model <- glmmTMB::glmmTMB(
@@ -744,13 +744,13 @@ test_that("the public function returns fitted link-scale covariance for Poisson 
   result <- recover_exchangeable_covariance(model, dyad = coupleID)
   extracted <- glmmTMB_extract_exchangeable_residual_blocks(model)
   shared_variance <- extracted$blocks[[1L]]$covariance[1L, 1L, 1L]
-  difference_variance <- extracted$blocks[[2L]]$covariance[1L, 1L, 1L]
+  deviation_variance <- extracted$blocks[[2L]]$covariance[1L, 1L, 1L]
   expected_varcov <- matrix(
     c(
-      shared_variance + difference_variance,
-      shared_variance - difference_variance,
-      shared_variance - difference_variance,
-      shared_variance + difference_variance
+      shared_variance + deviation_variance,
+      shared_variance - deviation_variance,
+      shared_variance - deviation_variance,
+      shared_variance + deviation_variance
     ),
     2L
   )
@@ -778,7 +778,7 @@ test_that("exchangeable covariance results print structured pairings", {
       composition = "",
       level = "coupleID",
       shared_blocks = "us(1 | coupleID)",
-      difference_blocks = "us(0 + IDIFF | coupleID)",
+      deviation_blocks = "us(0 + IDIFF | coupleID)",
       varcov = varcov,
       sdcor = sdcor,
       is_fixed = matrix(FALSE, 2L, 2L)
@@ -795,7 +795,7 @@ test_that("exchangeable covariance results print structured pairings", {
   )))
   expect_true(any(grepl("Shared:     us(1 | coupleID)", printed, fixed = TRUE)))
   expect_true(any(grepl(
-    "Difference: us(0 + IDIFF | coupleID)",
+    "Deviation:  us(0 + IDIFF | coupleID)",
     printed,
     fixed = TRUE
   )))
@@ -835,7 +835,7 @@ test_that("exchangeable covariance results print structured pairings", {
   multiple[[2L]]$composition <- "female_x_male"
   multiple[[2L]]$level <- "coupleID:day"
   multiple[[2L]]$shared_blocks <- "us(1 | coupleID:day)"
-  multiple[[2L]]$difference_blocks <- "us(0 + IDIFF | coupleID:day)"
+  multiple[[2L]]$deviation_blocks <- "us(0 + IDIFF | coupleID:day)"
   multiple_printed <- capture.output(print(multiple, representation = "varcov"))
   expect_true(any(grepl(
     "Estimates for the members of exchangeable dyads (2 results)",
@@ -871,7 +871,7 @@ test_that("exchangeable covariance results print structured pairings", {
   # Each block gets one line for the terms fitted only there.
   one_sided <- result
   one_sided$covariance_1$shared_only_terms <- c("time", "support")
-  one_sided$covariance_1$difference_only_terms <- "stress"
+  one_sided$covariance_1$deviation_only_terms <- "stress"
   one_sided_printed <- capture.output(print(one_sided, "varcov"))
   expect_true(any(
     one_sided_printed ==
@@ -895,7 +895,7 @@ test_that("printing brms results does not dump posterior draw arrays", {
         composition = "",
         level = "coupleID",
         shared_blocks = "(1 | coupleID)",
-        difference_blocks = NULL,
+        deviation_blocks = NULL,
         varcov = draws,
         sdcor = draws
       )
@@ -914,5 +914,5 @@ test_that("printing brms results does not dump posterior draw arrays", {
     printed,
     fixed = TRUE
   )))
-  expect_false(any(grepl("Difference:", printed, fixed = TRUE)))
+  expect_false(any(grepl("Deviation:", printed, fixed = TRUE)))
 })

@@ -41,10 +41,6 @@ knitr::opts_chunk$set(
 )
 ```
 
-```{r setup}
-library(dyadMLM)
-```
-
 ```{r internal-setup, include=FALSE}
 has_glmmTMB <- requireNamespace("glmmTMB", quietly = TRUE)
 has_htmltools <- requireNamespace("htmltools", quietly = TRUE)
@@ -79,6 +75,10 @@ as one exchangeable composition. Refer to the
 [vignette on preparing dyadic data](preparing-dyadic-data.html) for how to
 retain, pool, and constrain dyad compositions.
 
+```{r setup}
+library(dyadMLM)
+```
+
 ```{r prepare-cross-exchangeable}
 cross_exchangeable_data <- dyadMLM::prepare_dyad_data(
   dyads_cross,
@@ -101,7 +101,7 @@ print(cross_exchangeable_data, n = 4)
 ```
 
 For the exchangeable random-effects specification,
-`dyadMLM::prepare_dyad_data()` creates a member-difference contrast `.member_contrast_*`,
+`dyadMLM::prepare_dyad_data()` creates a member contrast `.member_contrast_*`,
 coded as `+1` for one partner and `-1` for the other. Because these member labels
 are arbitrary, setting `seed` makes their assignment reproducible.
 
@@ -166,11 +166,12 @@ draw_dim_member_diagram()
 The resulting estimated fixed effects are a reparameterization of the APIM actor
 and partner effects [@Bolger2025Unified]. And just like the exchangeable APIM,
 the random-effects structure comprises a dyad-level intercept
-and a dyad-level difference contrast indexed by `.member_contrast_arbitrary`.
+(the shared block) and a dyad-level deviation, coded by
+`.member_contrast_arbitrary` (the deviation block).
 In `glmmTMB`, with `dispformula = ~ 0`, these random effects represent the two
 members' Gaussian residual variance and covariance.
 
-The intercept and difference contrast are specified as separate random-effects
+The intercept and the deviation are specified as separate random-effects
 terms. No additional correlation is needed because the two residual variances already
 determine the partners' residual correlation. Under exchangeability, the
 mean-deviation residual correlation is therefore fixed to zero
@@ -221,7 +222,7 @@ dim_fitted_alt <- sprintf(
   dim_diagram_estimates[["b_mean"]],
   dim_diagram_estimates[["b_dev"]],
   dim_diagram_residuals[["sd_mean"]],
-  dim_diagram_residuals[["sd_difference"]]
+  dim_diagram_residuals[["sd_deviation"]]
 )
 ```
 
@@ -244,7 +245,7 @@ be uncorrelated (see the diagrams here and compare them with the
 ### Model interpretation
 
 Therefore, each coefficient has both an individual-member interpretation and an
-equivalent dyad mean/difference interpretation.
+equivalent dyad mean/deviation interpretation.
 
 In this Gaussian model, fixed coefficients are
 interpreted in units of the outcome, here closeness:
@@ -253,11 +254,11 @@ interpreted in units of the outcome, here closeness:
   and therefore the expected couple-average closeness, when both members'
   provided support equals the sample grand mean.
 
-- The between-dyad effect estimate (about 1.55) means that, comparing couples with the
+- The between-dyad effect estimate (about 1.52) means that, comparing couples with the
   same support difference between partners, a one-point higher
-  couple-average provided-support level is associated with a 1.55-point higher
+  couple-average provided-support level is associated with a 1.52-point higher
   expected couple-average closeness. Equivalently, each member's expected
-  closeness is 1.55 points higher.
+  closeness is 1.52 points higher.
 
 - The within-dyad effect estimate (about 0.84) means that a one-point difference
   in provided support between partners is associated with a 0.84-point difference
@@ -570,9 +571,8 @@ summary(dim_ILD)
 ```
 
 This concurrent model includes stable dyad-level and same-day partner
-covariance. To add a persistent within-member component while pooling the AR
-parameters across exchangeable members, we fit the complete model with one
-member-series term:
+covariance. To also describe persistence across days and carryover between
+partners, we add a shared and a deviation AR(1) process:
 
 ```{r fit-ild-dim-ar1, eval = has_glmmTMB}
 dim_ILD_ar_model <- glmmTMB::glmmTMB(
@@ -597,8 +597,9 @@ dim_ILD_ar_model <- glmmTMB::glmmTMB(
     us(1 | coupleID:diaryday) +
     us(0 + .member_contrast_arbitrary | coupleID:diaryday) +
 
-    # Pooled residual persistence across member series
-    ar1(0 + factor(diaryday) | coupleID:personID),
+    # Residual persistence and carryover: shared and deviation process
+    ar1(0 + factor(diaryday) | coupleID) +
+    ar1(0 + .member_contrast_arbitrary:factor(diaryday) | coupleID),
   dispformula = ~ 0,
   family = gaussian(),
   data = ild_exchangeable_data,
@@ -613,10 +614,10 @@ glmmTMB::VarCorr(dim_ILD_ar_model)
 ```
 
 See the [exchangeable APIM AR(1) section](apim.html#exchangeable-residual-ar1)
-for the distinction between the persistent within-member component and same-day
-partner covariance. To keep this example focused, both models omit the actor
-random slopes that are also present in the simulation. For unequally spaced
-occasions, see [`ou()`](apim.html#unequal-spacing-ou).
+for more on these processes and the same-day partner correlation. To keep this
+example focused, both models omit the actor random slopes that are also present
+in the simulation. For unequally spaced occasions, see
+[`ou()`](apim.html#unequal-spacing-ou).
 
 ### Interpretation of concurrent ILD DIM coefficients
 
@@ -625,17 +626,17 @@ of dyad means describe both expected individual outcomes and expected
 couple-average outcomes. Coefficients of within-dyad member deviations describe
 both members' deviations and their expected difference.
 
-- The `cbp` dyad-mean estimate (about 1.55) means that, comparing couples whose
+- The `cbp` dyad-mean estimate (about 1.52) means that, comparing couples whose
   average usual support differs by one point while holding the stable difference
-  between partners constant, expected couple-average closeness is 1.55 points
+  between partners constant, expected couple-average closeness is 1.52 points
   higher for the higher-support couple. Equivalently, each member is expected to
-  report 1.55 points higher closeness.
+  report 1.52 points higher closeness.
 
-- The `cwp` dyad-mean estimate (about 0.48) means that when both members are one
+- The `cwp` dyad-mean estimate (about 0.47) means that when both members are one
   point above their respective usual support levels, each member's expected
-  closeness is 0.48 points higher than when both are at their usual levels,
+  closeness is 0.47 points higher than when both are at their usual levels,
   holding the difference between their momentary deviations constant.
-  Equivalently, expected couple-average closeness is 0.48 points higher on that
+  Equivalently, expected couple-average closeness is 0.47 points higher on that
   occasion.
 
 - The `cbp` within-dyad member-deviation estimate (about 0.84) means that if
@@ -693,8 +694,8 @@ parameterization on the other without changing the implied fixed effects.
 Random slopes can be included in the DIM by adding the corresponding
 within-person effects to the stable dyad-level random-effect blocks. The shared
 block contains the DIM intercept, dyad-mean slope, and within-dyad
-member-deviation slope. The `.member_contrast_*` block contains their
-member-difference counterparts. Together, these blocks allow the two members
+member-deviation slope. The deviation block, which uses `.member_contrast_*`, contains
+the opposite-direction counterparts of all three. Together, these blocks allow the two members
 to have different random slopes while preserving exchangeability.
 
 #### Transforming DIM random slopes to APIM slopes
@@ -713,7 +714,7 @@ u_{\mathrm{partner},j}
 = \frac{u_{\mathrm{mean},j} - u_{\mathrm{dev},j}}{2},
 $$
 
-and for the `.member_contrast_*` block, marked by a tilde,
+and for the deviation block, marked by a tilde,
 
 $$
 \widetilde{u}_{\mathrm{actor},j}
@@ -723,9 +724,9 @@ $$
 = \frac{\widetilde{u}_{\mathrm{mean},j} - \widetilde{u}_{\mathrm{dev},j}}{2}.
 $$
 
-The shared and `.member_contrast_*` random intercepts remain unchanged.
+The random intercepts of the shared and the deviation block remain unchanged.
 
-We now have the shared and `.member_contrast_*` actor and partner effects which are then
+We now have the actor and partner effects of both blocks, which are then
 back-transformed into the complete and more readily interpretable member-specific
 actor-partner covariance matrix. This is described in the
 [exchangeable random-slope back-transformation in the APIM vignette](apim.html#exchangeable-random-slope-back-transformation).

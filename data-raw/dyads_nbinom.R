@@ -46,7 +46,7 @@ panel <- dyads_ild |>
 ###############################################################################
 
 simulation_parameters <- tibble::tribble(
-  ~dyad_composition, ~stress_mean, ~stress_difference, ~simulation_seed,
+  ~dyad_composition, ~stress_mean, ~stress_deviation, ~simulation_seed,
   "female_x_male",            5.0,               0.10,            91026L,
   "female_x_female",          4.8,               0.00,            91027L,
   "male_x_male",              5.2,               0.00,            91028L
@@ -61,7 +61,7 @@ shared_stable_covariance <- matrix(
   ),
   nrow = 2L
 )
-difference_stable_covariance <- matrix(
+deviation_stable_covariance <- matrix(
   c(
     0.18^2,
     -0.10 * 0.18 * 0.05,
@@ -90,9 +90,9 @@ for (composition_index in seq_len(nrow(simulation_parameters))) {
       parameters$stress_mean,
       0.70
     ),
-    stress_difference_mean = stats::rnorm(
+    stress_deviation_mean = stats::rnorm(
       length(couple_ids),
-      parameters$stress_difference,
+      parameters$stress_deviation,
       0.40
     )
   )
@@ -108,7 +108,7 @@ for (composition_index in seq_len(nrow(simulation_parameters))) {
   stress_day_rows[[composition_index]] <- composition_days |>
     dplyr::mutate(
       stress_shared_within = stats::rnorm(dplyr::n(), 0, 0.55),
-      stress_difference_within = stats::rnorm(dplyr::n(), 0, 0.45)
+      stress_deviation_within = stats::rnorm(dplyr::n(), 0, 0.45)
     )
 
   shared_stable_effects <- MASS::mvrnorm(
@@ -116,23 +116,23 @@ for (composition_index in seq_len(nrow(simulation_parameters))) {
     mu = c(0, 0),
     Sigma = shared_stable_covariance
   )
-  difference_stable_effects <- MASS::mvrnorm(
+  deviation_stable_effects <- MASS::mvrnorm(
     n = length(couple_ids),
     mu = c(0, 0),
-    Sigma = difference_stable_covariance
+    Sigma = deviation_stable_covariance
   )
   stable_effect_rows[[composition_index]] <- tibble::tibble(
     coupleID = couple_ids,
     shared_intercept = shared_stable_effects[, 1L],
     shared_actor_slope = shared_stable_effects[, 2L],
-    difference_intercept = difference_stable_effects[, 1L],
-    difference_actor_slope = difference_stable_effects[, 2L]
+    deviation_intercept = deviation_stable_effects[, 1L],
+    deviation_actor_slope = deviation_stable_effects[, 2L]
   )
 
   occasion_effect_rows[[composition_index]] <- composition_days |>
     dplyr::mutate(
       occasion_shared = stats::rnorm(dplyr::n(), 0, 0.12),
-      occasion_difference = stats::rnorm(dplyr::n(), 0, 0.08)
+      occasion_deviation = stats::rnorm(dplyr::n(), 0, 0.08)
     )
 }
 
@@ -159,9 +159,9 @@ panel <- panel |>
   dplyr::mutate(
     stress =
       stress_shared_mean +
-      member_contrast * stress_difference_mean +
+      member_contrast * stress_deviation_mean +
       stress_shared_within +
-      member_contrast * stress_difference_within
+      member_contrast * stress_deviation_within
   ) |>
   dplyr::group_by(personID) |>
   dplyr::mutate(
@@ -183,9 +183,9 @@ panel <- panel |>
   dplyr::left_join(occasion_effects, by = c("coupleID", "diaryday")) |>
   dplyr::mutate(
     member_stable_intercept =
-      shared_intercept + member_contrast * difference_intercept,
+      shared_intercept + member_contrast * deviation_intercept,
     member_actor_slope =
-      shared_actor_slope + member_contrast * difference_actor_slope,
+      shared_actor_slope + member_contrast * deviation_actor_slope,
     log_expected_conflicts =
       intercept + member_stable_intercept +
       time * diaryday +
@@ -193,7 +193,7 @@ panel <- panel |>
       between_partner * stress_partner_between +
       (within_actor + member_actor_slope) * stress_actor_within +
       within_partner * stress_partner_within +
-      occasion_shared + member_contrast * occasion_difference
+      occasion_shared + member_contrast * occasion_deviation
   )
 
 ###############################################################################

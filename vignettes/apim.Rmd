@@ -33,10 +33,6 @@ knitr::opts_chunk$set(
 )
 ```
 
-```{r setup}
-library(dyadMLM)
-```
-
 ```{r internal-setup, include=FALSE}
 has_glmmTMB <- requireNamespace("glmmTMB", quietly = TRUE)
 apim_distinguishable_fitted_alt <-
@@ -46,9 +42,8 @@ apim_exchangeable_fitted_alt <-
 ```
 
 This vignette focuses on Gaussian cross-sectional and intensive longitudinal
-Actor-Partner Interdependence Models for distinguishable and exchangeable
-dyads. The intensive longitudinal examples cover concurrent associations,
-member-specific residual persistence, and a brief lagged-outcome extension.
+Actor-Partner Interdependence Models (APIMs) for distinguishable and exchangeable
+(indistinguishable) dyads. The intensive longitudinal examples cover concurrent associations, autocorrelation in the residuals, and a brief lagged-outcome extension.
 
 For data preparation options, see the
 [vignette on preparing dyadic data](preparing-dyadic-data.html). For an
@@ -64,33 +59,26 @@ A vignette with non-Gaussian APIM examples is planned.
 
 # Cross-sectional APIMs
 
-These examples use `add_apim_gmc_predictors = TRUE`, which retains raw APIM
-columns and adds variants centered over all retained non-missing source values.
-Using raw columns instead changes only the intercept reference. Do not include
-both variants in a model with an intercept.
-
 ## The distinguishable APIM
 
 A conceptual example for distinguishable female-male dyads:
 
-```{r distinguishable-apim-diagram, echo=FALSE, fig.width=9, fig.height=4.8, out.width="100%", fig.cap="Conceptual cross-sectional APIM for distinguishable female-male dyads, with both predictors centered using one pooled grand mean. Intercepts $b_\\mathrm{0}$, actor effects $a$, and partner effects $p$ can differ by the role of the outcome member (F and M), and the two outcome residuals covary within dyads.", fig.alt="Path diagram for a distinguishable cross-sectional APIM. Grand-mean-centered female and male predictors each have an actor path to their own outcome and a partner path to the other member's outcome. Female and male outcomes have separate intercepts, and their residuals covary."}
+```{r distinguishable-apim-diagram, echo=FALSE, fig.width=9, fig.height=4.8, out.width="100%", fig.cap="Conceptual cross-sectional APIM for distinguishable female-male dyads, with both predictors centered using one pooled grand mean $\\mu_X$. Intercepts $b_\\mathrm{0}$, actor effects $a$, and partner effects $p$ can differ by the role of the outcome member (F and M), and the two outcome residuals covary within dyads.", fig.alt="Path diagram for a distinguishable cross-sectional APIM. Grand-mean-centered female and male predictors each have an actor path to their own outcome and a partner path to the other member's outcome. Female and male outcomes have separate intercepts, and their residuals covary."}
 draw_apim_diagram("distinguishable", predictors_centered = TRUE)
 ```
 
-For univariate MLM software like `glmmTMB`, this model is fitted in long format 
-with one outcome row per member, which can be visualized as:
-
-```{r distinguishable-apim-member-diagram, echo=FALSE, fig.width=9, fig.height=5.2, out.width="100%", fig.cap="Individual-level representation of the distinguishable cross-sectional APIM used for the long-format multilevel model. Both predictors use one pooled grand-mean reference. For the female outcome, the female predictor is the actor predictor and the male predictor is the partner predictor. These roles reverse for the male outcome. Intercepts, actor coefficients, and partner coefficients may differ by outcome role, and the two member residuals may have different variances and covary.", fig.alt="Two-panel path diagram for a distinguishable female-male APIM with grand-mean-centered predictors. In the female outcome panel, female X is the actor predictor and male X is the partner predictor of female Y, with coefficients a F and p F. In the male outcome panel, male X is the actor predictor and female X is the partner predictor of male Y, with coefficients a M and p M. The outcomes have separate intercepts and their residuals covary."}
-draw_apim_member_diagram("distinguishable", predictors_centered = TRUE)
-```
-
-
 ### Residual random-effects structure {#distinguishable-residual-structure}
 
-For a distinguishable female-male dyad, the two members can have different
-residual variances. In the notation below, the member role is written first and
-$i$ indexes dyads. The within-dyad residual covariance block (shared across
-dyads) is:
+A key feature and challenge of dyadic data is that the two partners' outcomes
+are not independent. Actor and partner effects model dependence in the mean
+model (fixed effects). However, these effects rarely explain the entire correlation
+of the partners' outcomes, leaving correlated residuals. In order to obtain valid standard errors, and thus p-values and confidence intervals (CIs) for the fixed effects, we need to model the dependence of these residuals explicitly.
+
+For a distinguishable female-male dyad, we achieve this by modeling exactly 3 parameters for the residuals: a residual variance for males ($\sigma^{2}_{\epsilon_M}$), a residual
+variance for females ($\sigma^{2}_{\epsilon_F}$), and the covariance between the males' and females' residuals ($\rho_{\epsilon_F\epsilon_M}\sigma_{\epsilon_F}\sigma_{\epsilon_M}$, their correlation times the two residual SDs).
+
+For each dyad $i$ we can thus specify this covariance matrix, which is
+repeated across all dyads:
 
 $$
 \operatorname{Cov}
@@ -107,7 +95,9 @@ $$
 \end{bmatrix}
 $$
 
-And the full residual covariance matrix for all dyads (first three shown) is then block-diagonal:
+The model's entire residual covariance matrix that includes all dyads is then
+block-diagonal, since the dyads are independent, i.e., their residuals do not covary with those of
+other dyads:
 
 $$
 \Sigma_{\mathrm{model}}
@@ -120,18 +110,36 @@ $$
 $$
 
 
-This structure is estimated with an unstructured random-effects block such as
-`us(0 + .is_female + .is_male | coupleID)`
-and `dispformula = ~ 0`. 
+In `glmmTMB`, this exact structure can be estimated with an unstructured random-effects block such as
 
-The residual correlation is the correlation between the two partners' outcomes
-that the fixed effects do not explain. It can come from shared causes that are
-not in the model or from partners influencing each other, and the model cannot
-tell these apart.
+`us(0 + .is_female + .is_male | coupleID)`
+
+when used together with `dispformula = ~ 0`.
+
+*Why can we model residuals with two random intercepts (and their correlation)?*
+
+For two reasons:
+
+1. The argument `dispformula = ~ 0` tells `glmmTMB` to remove the independent residual variance that is added by default (it fixes it to a tiny, negligible constant). This avoids splitting the residual variance between too many parameters
+   and keeps the model identified. All residual variance then goes to the random effects.
+
+2. Each couple's female gets their own random intercept, and each couple's
+   male gets their own random intercept. This means that for every single row
+   in the data, there is one random intercept that captures exactly the difference of the person's data point from the value predicted by the fixed effects. This, by definition, is the residual of that person's data point.
+
+The model then estimates the variance of these
+residuals (random intercepts) of the females, which can be different from the
+variance of these residuals of the males. It also estimates the correlation
+between the residuals (e.g., if the male in a couple has a larger residual,
+does the female in that couple then also have a larger residual, or a smaller one?).
 
 ### Fitting the distinguishable APIM with glmmTMB
 
 We first prepare the example data with `dyadMLM::prepare_dyad_data()`:
+
+```{r setup}
+library(dyadMLM)
+```
 
 ```{r prepare-cross-distinguishable-apim}
 apim_distinguishable_data <- dyadMLM::prepare_dyad_data(
@@ -142,25 +150,28 @@ apim_distinguishable_data <- dyadMLM::prepare_dyad_data(
   predictors = provided_support,
   model_types = "apim",
   add_apim_gmc_predictors = TRUE,
-  # All three observed compositions in `dyads_cross` are detected and retained by
-  # default. This example focuses on `female-male` dyads, so we restrict the
-  # analysis here.
+  # The example data contains female-male, male-male, and female-female dyads.
+  # In this simple example we only want to retain the `female-male` dyads:
   keep_compositions = "female-male",
   seed = 123
 )
 
-print(apim_distinguishable_data, n=4)
+print(apim_distinguishable_data, n = 4)
 ```
 
-The member contrast `.member_contrast_arbitrary` is used later for the
-restricted model.
+With `add_apim_gmc_predictors = TRUE`, the prepared data also contain versions of
+the actor and partner predictors that are centered on the pooled mean of all
+retained dyad members. In the models below, using the raw predictors instead
+changes only the intercepts, not the actor and partner effects.
+
+We specify the default distinguishable APIM as follows:
 
 ```{r fit-cross-distinguishable-gaussian, eval = has_glmmTMB}
 apim_distinguishable_model <- glmmTMB::glmmTMB(
   closeness ~
 
     # Gender-specific intercepts
-    0 +
+    0 + # removes the single intercept that is otherwise added automatically
     .is_female +
     .is_male +
 
@@ -175,7 +186,7 @@ apim_distinguishable_model <- glmmTMB::glmmTMB(
     # Dyad-level unstructured random effects represent the two partner
     # residual variances and their covariance when dispformula = ~ 0.
     # This is glmmTMB-specific syntax! `brms` uses different syntax.
-    us(0 +
+    us(0 + # removes the default single random intercept
          .is_female +
          .is_male
        | coupleID)
@@ -218,9 +229,7 @@ apim_distinguishable_fitted_alt <- sprintf(
 )
 ```
 
-With the common centering, the two intercepts are the expected female and male
-closeness scores when both partners' provided support equals the pooled sample
-mean. The estimated coefficients map as follows:
+The estimated coefficients map as follows:
 
 ```{r fitted-distinguishable-apim-diagram, echo=FALSE, eval=has_glmmTMB, fig.width=9, fig.height=4.8, out.width="100%", fig.cap="Fitted cross-sectional distinguishable APIM for the example data. Fixed effects, residual standard deviations, and the residual correlation are extracted from the fitted model.", fig.alt=apim_distinguishable_fitted_alt}
 draw_apim_diagram(
@@ -231,72 +240,157 @@ draw_apim_diagram(
 )
 ```
 
-The actor effect is the expected difference in a member's closeness for a
-one-point difference in their own provided support, when the partner's support
-is the same. The partner effect is the expected difference for a one-point
-difference in the partner's support, when the member's own support is the same.
-"Effect" is the usual name for these coefficients. They are associations,
-averaged over dyads, and do not describe one particular couple.
+With grand-mean centering, the two intercepts are interpreted as the expected
+female and male closeness scores when both partners' provided support equals
+the pooled sample mean (i.e., the combined mean of males and females).
+
+The actor effect is the expected difference in closeness between two people of
+the same gender when one provides one point more support than the other, but
+their partners provide the same amount. The partner effect is the expected
+difference in closeness between two people of the same gender when the partner
+of one provides one point more support than the partner of the other, but they
+themselves provide the same amount.
+"Effect" is the usual name for these coefficients. In cross-sectional data, they
+are associations that compare different couples. They do not show how a person's
+closeness changes when they or their partner start to provide more support.
 
 In a non-experimental design, a partner effect does not by itself show that
-partners influence each other. Unmodelled shared causes or measurement error in
-a predictor on which partners are similar can also produce one, and a partner
-effect near zero does not rule out influence [@kenny2006dyadic].
+partners influence each other. Unmodeled shared causes or measurement error in
+a predictor on which partners are similar can also produce one. Conversely, a
+partner effect near zero does not rule out influence [@kenny2006dyadic].
 
 ## The exchangeable APIM
 
-Conceptually, the exchangeable APIM constrains several of the effects to be equal: 
+Sometimes, partners can't be meaningfully distinguished by a role. Or, differences
+may not be theoretically expected (though it's often good practice to [test distinguishability](#testing-distinguishability) for plausible roles) or empirically supported, or we did not measure a distinguishing factor.
 
-```{r exchangeable-apim-diagram, echo=FALSE, fig.width=9, fig.height=4.8, out.width="100%", fig.cap="Conceptual cross-sectional APIM for exchangeable dyads, with both predictors centered using one pooled grand mean. The two members share one intercept, one actor effect, and one partner effect. Their outcome residuals have equal variances, yet still covary within dyads.", fig.alt="Path diagram for an exchangeable cross-sectional APIM with grand-mean-centered predictors. Both outcomes have the same intercept. Each member's predictor has the same actor path to their own outcome and the same partner path to the other member's outcome. The two outcome residuals have equal variances and covary."}
+Conceptually, the exchangeable APIM takes the distinguishable APIM and simply
+constrains several of the effects to be equal:
+
+```{r exchangeable-apim-diagram, echo=FALSE, fig.width=9, fig.height=4.8, out.width="100%", fig.cap="Conceptual cross-sectional APIM for exchangeable dyads, with both predictors centered using one pooled grand mean. The two members share one intercept, one actor effect, and one partner effect. Their outcome residuals have equal variances, yet still covary.", fig.alt="Path diagram for an exchangeable cross-sectional APIM with grand-mean-centered predictors. Both outcomes have the same intercept. Each member's predictor has the same actor path to their own outcome and the same partner path to the other member's outcome. The two outcome residuals have equal variances and covary."}
 draw_apim_diagram("exchangeable", predictors_centered = TRUE)
 ```
 
-Because the member labels are arbitrary, swapping members 1 and 2 does **not**
-change the model. 
+In order for members to be truly exchangeable, it should not matter which
+partner is labeled as member 1 and which as member 2, i.e., the labels are arbitrary.
+When the model is correctly specified as exchangeable, swapping the partners' labels in any of the couples and estimating the model again leads to the exact same estimates.
 
-To estimate this model in a univariate MLM framework, we can draw a conceptual
-diagram as such: 
+In MLM, we can achieve this by pooling the estimates of both partners. For instance,
+where we estimated two fixed intercepts before via `0 + .is_male + .is_female`,
+we now give everyone the same intercept and simply write the standard `1`. This
+intercept now uses the information from both partners of a dyad equally. The
+actor and partner effects are pooled in the same way.
 
-```{r exchangeable-apim-member-diagram, echo=FALSE, fig.width=9, fig.height=5.2, out.width="100%", fig.cap="Individual-level representation of the exchangeable cross-sectional APIM used for the long-format multilevel model. Both predictors use one pooled grand-mean reference. The members share the same intercept. Each member's own predictor has the shared actor effect, and the other member's predictor has the shared partner effect. The two residual variances are equal and the residuals may covary.", fig.alt="Two-panel path diagram for an exchangeable APIM with grand-mean-centered predictors. Both outcomes have the same intercept. For arbitrary member 1, X 1 is the actor predictor and X 2 is the partner predictor of Y 1. For arbitrary member 2, X 2 is the actor predictor and X 1 is the partner predictor of Y 2. Both panels use the same actor coefficient a and partner coefficient p, and their outcome residuals covary."}
-draw_apim_member_diagram("exchangeable", predictors_centered = TRUE)
+The fixed part of the model is then actually much simpler for exchangeable dyads
+than it is for distinguishable ones:
+
+```{r apim-fixed-formulas, eval = FALSE}
+# Distinguishable
+closeness ~
+  0 +
+  .is_female +
+  .is_male +
+  .is_female:.provided_support_gmc_actor +
+  .is_male:.provided_support_gmc_actor +
+  .is_female:.provided_support_gmc_partner +
+  .is_male:.provided_support_gmc_partner
+
+# Exchangeable
+closeness ~
+  1 +
+  .provided_support_gmc_actor +
+  .provided_support_gmc_partner
 ```
 
+The true challenge arises for the residuals.
 
 ### Modeling the residual random-effects structure {#exchangeable-residual-structure}
 
-For a simple random-intercept structure, equal member variances and their
-covariance can be specified directly. The specification becomes more difficult
-when the same exchangeability constraints must cover several random slopes. A
-single homogeneous structure would impose one variance across intercepts and
-slopes, whereas separate structures would omit their correlations.
+For the distinguishable model, we estimated a residual variance for males,
+a separate residual variance for females, and a correlation between their
+residuals. Now, we only need one constraint: the residual variances of the two
+members are equal ($\sigma^{2}_{\epsilon_1} = \sigma^{2}_{\epsilon_2}$), and are thus
+only written as a single parameter $\sigma^{2}_{\epsilon}$. We still need to estimate a
+correlation between the members' residuals.
 
-The shared/difference representation works for residuals and other random-effect
-terms, including random slopes. Following
-@delrosarioPracticalGuideSpecifying2025, `dyadMLM::prepare_dyad_data()`
-generates an arbitrary member-difference column, named `.member_contrast_*`.
-This contrast is `+1` for one member and `-1` for the other. The exchangeable
-residual structure is represented by two separate random-effects terms: a
-shared dyad random intercept and a random coefficient for this difference
-column. Additional random slopes can be included in both blocks without
-changing this logic. Use the `.member_contrast_*` column only in a
-random-effect block of its own, separate from the shared block. If results
-change with `seed`, the column is used in another part of the model, for
-example as a fixed effect.
+We can then write the covariance matrix as:
 
-We fit a simple exchangeable APIM and then use
-`dyadMLM::recover_exchangeable_covariance()` to back-transform its
-shared/difference representation into a member-level residual covariance matrix.
+$$
+\operatorname{Cov}
+\begin{pmatrix}
+\epsilon_{1i} \\
+\epsilon_{2i}
+\end{pmatrix}
+= \Sigma_{\epsilon}
+= \begin{bmatrix}
+\sigma_{\epsilon}^{2}
+& \rho_{\epsilon_1\epsilon_2}\sigma_{\epsilon}^{2} \\
+\rho_{\epsilon_1\epsilon_2}\sigma_{\epsilon}^{2}
+& \sigma_{\epsilon}^{2}
+\end{bmatrix}
+$$
 
+In the cross-sectional case, this covariance could be specified simply by
+labeling the two members arbitrarily and using a homogeneous compound symmetry
+random-effects block in `glmmTMB`: `homcs(0 + .is_arbitrary_member1 + .is_arbitrary_member2 | coupleID)`.
 
-### Fitting the restricted exchangeable APIM with glmmTMB
+Unfortunately, this approach does not generalize to repeated measures data with
+random slopes, as it is then too restrictive: it would force intercepts and slopes to have the same variance. For this reason, `dyadMLM` implements
+a different approach that works in both cases (see
+[exchangeable random slopes](#exchangeable-random-slope-back-transformation) for the
+repeated measures case).
 
-The restricted model omits gender-specific fixed effects and uses the
-shared/difference residual representation. We reuse
-`apim_distinguishable_data`, so both models use exactly the same prepared rows
-and centering. `set_exchangeable_compositions` would instead reclassify the
-composition when it should be treated as exchangeable throughout an analysis.
+The approach takes advantage of the fact that the two dyad members' values can
+be represented as a dyad mean and the deviation of both members' values from
+that dyad mean [see @delrosarioPracticalGuideSpecifying2025]. This simply puts
+the values on a different coordinate system, retaining the exact same
+information.
 
-We then use the columns to fit the model as follows: 
+One member always lies exactly as far above the dyad mean as the other lies
+below it. One deviation per couple is therefore enough: it is added for one
+member and subtracted for the other. For this,
+`dyadMLM::prepare_dyad_data()` generates an arbitrary member-contrast column,
+named `.member_contrast_*`, which is `+1` for one member and `-1` for the other.
+
+In exchangeable dyads, the mean and the deviation from that mean are unrelated,
+because the positions are arbitrary: swapping members 1 and 2 flips the sign of
+the deviation, but leaves the mean unchanged (see the
+[visualization in the workshop slides](https://pascal-kueng.github.io/dyadMLM/workshop/conceptual/#/why-are-the-mean-and-deviation-residuals-uncorrelated)).
+
+Because of this, the covariance outlined above can be expressed by two
+uncorrelated random-effects blocks:
+
+- **Shared block**, `us(1 | coupleID)`: the dyad mean, one value per couple that
+  is the same for both members.
+- **Deviation block**, `us(0 + .member_contrast_arbitrary | coupleID)`: the
+  deviation, one value per couple that moves the two members in opposite
+  directions.
+
+In @delrosarioPracticalGuideSpecifying2025, this is called the sum-and-difference
+approach. With the `+1` and `-1` coding used here, the two blocks represent the
+dyad mean and each member's deviation from it, which are half the sum and half
+the difference of the two members' values. We therefore speak of a shared and a
+deviation block.
+
+The two members' residuals can still be correlated, though. If the means vary
+more across couples than the deviations do, the correlation is positive: when
+one member's residual is high, their partner's tends to be high too. If the
+means vary less, the correlation is negative: when one member's residual is
+high, their partner's tends to be low.
+
+You don't need to interpret these two blocks yourself: after fitting the model,
+`recover_exchangeable_covariance()` converts them back to the two members'
+variances and their covariance.
+
+### Fitting the exchangeable APIM with glmmTMB {#fitting-the-restricted-exchangeable-apim-with-glmmtmb}
+
+To fit the exchangeable version of the model from above, we reuse
+`apim_distinguishable_data` that we prepared before, and simply treat the female-male
+dyads as exchangeable/indistinguishable. This way, both models use exactly the same prepared rows and centering, which means formal model comparisons can be used
+to [test distinguishability](#testing-distinguishability).
+
+The function `dyadMLM::prepare_dyad_data()` already provided us with
+everything we need, including the column `.member_contrast_arbitrary`:
 
 ```{r fit-cross-distinguishability, eval = has_glmmTMB}
 apim_exchangeable_model <- glmmTMB::glmmTMB(
@@ -309,7 +403,7 @@ apim_exchangeable_model <- glmmTMB::glmmTMB(
     .provided_support_gmc_actor +
     .provided_support_gmc_partner +
     
-    # Residual variance covariance matrix via the shared/difference
+    # Residual variance covariance matrix via the shared/deviation
     # specification in two uncorrelated blocks
     us(1 | coupleID) +
     us(0 + .member_contrast_arbitrary | coupleID),
@@ -321,8 +415,7 @@ apim_exchangeable_model <- glmmTMB::glmmTMB(
 summary(apim_exchangeable_model)
 ```
 
-We use `dyadMLM::recover_exchangeable_covariance()` to recover the interpretable
-variance-covariance matrix:
+We can now use `dyadMLM::recover_exchangeable_covariance()` to recover the interpretable variance-covariance matrix on the member level:
 
 ```{r backtransform-cross-exchangeable, eval = has_glmmTMB}
 backtransformed <- dyadMLM::recover_exchangeable_covariance(
@@ -334,39 +427,52 @@ backtransformed <- dyadMLM::recover_exchangeable_covariance(
 print(backtransformed)
 ```
 
-### Back-transformation formulas {#back-transformation-formulas}
+### Back-transformation formulas (optional) {#back-transformation-formulas}
 
-The back-transformation follows directly from the shared and member-difference
-random effects. If $u_j$ is the shared effect for dyad $j$ and
-$\widetilde{u}_j$ its member-difference effect, the two member effects are
+`recover_exchangeable_covariance()` does the back-transformation for you. The
+formulas below show how it works, or how to do it by hand.
+
+<details>
+<summary>Show the formulas</summary>
+
+Each member's value is the couple's shared value plus or minus the couple's
+deviation. If $u_i$ is the shared effect for dyad $i$ and
+$\widetilde{u}_i$ its deviation, the two member effects are
 
 $$
-u_{1j} = u_j + \widetilde{u}_j,
+u_{1i} = u_i + \widetilde{u}_i,
 \qquad
-u_{2j} = u_j - \widetilde{u}_j.
+u_{2i} = u_i - \widetilde{u}_i.
 $$
 
-Because the two fitted blocks are independent,
+Because the two blocks are uncorrelated, their variances add up to each member's
+variance, and the difference between them is the covariance of the two members:
 
 $$
-\operatorname{Var}(u_{1j}) = \operatorname{Var}(u_{2j})
-= \operatorname{Var}(u_j) + \operatorname{Var}(\widetilde{u}_j),
+\operatorname{Var}(u_{1i}) = \operatorname{Var}(u_{2i})
+= \operatorname{Var}(u_i) + \operatorname{Var}(\widetilde{u}_i),
 \qquad
-\operatorname{Cov}(u_{1j}, u_{2j})
-= \operatorname{Var}(u_j) - \operatorname{Var}(\widetilde{u}_j).
+\operatorname{Cov}(u_{1i}, u_{2i})
+= \operatorname{Var}(u_i) - \operatorname{Var}(\widetilde{u}_i).
 $$
 
-With random slopes, the same holds for whole matrices. Write both blocks with
-the same terms in the same order. If $\mathbf{S}$ is the covariance matrix of
-the shared block and $\mathbf{D}$ that of the member-difference block, then
-$\mathbf{S} + \mathbf{D}$ is the covariance matrix within each member, and
-$\mathbf{S} - \mathbf{D}$ the one between the two members. Add and subtract
-variances and covariances, not standard deviations and correlations.
+In the model above, the shared variance is 0.789 and the deviation variance is
+0.611. Each member's residual variance is therefore 0.789 + 0.611 = 1.400, and
+the covariance between partners is 0.789 - 0.611 = 0.178, as in the output
+above.
 
-The formulas also apply to shared and member-difference blocks that
-`recover_exchangeable_covariance()` leaves out, such as those of a
-zero-inflation part. The result is then on the linear-predictor scale of that
-part.
+With random slopes, add and subtract the whole covariance matrices of the two
+blocks in the same way. Both blocks need the same terms in the same order. If
+$\mathbf{S}$ is the covariance matrix of the shared block and $\mathbf{D}$ that of
+the deviation block, then $\mathbf{S} + \mathbf{D}$ is the covariance matrix
+within each member, and $\mathbf{S} - \mathbf{D}$ the one between the two members.
+Always use variances and covariances, not standard deviations and correlations.
+
+The same formulas work for blocks that `recover_exchangeable_covariance()` leaves
+out, such as those of a zero-inflation part. The result is then on the
+linear-predictor scale of that part.
+
+</details>
 
 ### Results of the fitted exchangeable APIM
 
@@ -394,12 +500,15 @@ apim_exchangeable_fitted_alt <- sprintf(
 ```
 
 
-
-With the common centering, the shared intercept is the expected closeness of
+With grand-mean centering, the shared intercept is the expected closeness of
 either member when both partners' provided support equals the pooled sample
-mean. The output can now be mapped as follows:
+mean. The coefficients are interpreted just like in the distinguishable model,
+but now each applies to both partners. For instance, the actor effect is the
+expected difference in closeness between two people when one provides one point
+more support than the other, but their partners provide the same amount. The
+output can now be mapped as follows:
 
-```{r fitted-exchangeable-apim-diagram, echo=FALSE, eval=has_glmmTMB, fig.width=9, fig.height=4.8, out.width="100%", fig.cap="Fitted cross-sectional exchangeable APIM for the example data. The common member residual standard deviation and residual correlation are back-transformed from the fitted mean and difference components.", fig.alt=apim_exchangeable_fitted_alt}
+```{r fitted-exchangeable-apim-diagram, echo=FALSE, eval=has_glmmTMB, fig.width=9, fig.height=4.8, out.width="100%", fig.cap="Fitted cross-sectional exchangeable APIM for the example data. The common member residual standard deviation and residual correlation are back-transformed from the fitted shared and deviation components.", fig.alt=apim_exchangeable_fitted_alt}
 draw_apim_diagram(
   "exchangeable",
   model = apim_exchangeable_model,
@@ -408,20 +517,25 @@ draw_apim_diagram(
 )
 ```
 
+
 ## Testing distinguishability {#testing-distinguishability}
 
-Distinguishability can be evaluated by comparing a full model in which the two
-roles may differ with a restricted exchangeable model. This comparison tests
-the imposed equality constraints jointly. Here, they concern the fixed
-intercepts, actor effects, partner effects, and residual variances.
+Distinguishability can be evaluated by comparing the distinguishable APIM
+with the exchangeable model. This can be done with a likelihood-ratio test,
+because the exchangeable model is nested in the distinguishable model (all
+changes are simple constraints) if both are specified correctly.
 
-Both models use the same prepared data object. The full model uses its retained
-role indicators. The restricted model instead uses the arbitrary member
-contrast, which is added by default, for the exchangeability-constrained
-residual structure.
+A model comparison tests all of the imposed equality constraints jointly. It
+thus tells us whether the full distinguishable model better captures the data
+than the constrained exchangeable model. If the goal is instead to only test,
+for instance, whether the actor effects are equal for both roles, direct contrasts
+in the distinguishable model are often more practical (see
+[Compare effects across compositions](multiple-compositions.html#compare-effects-across-compositions)
+for how to test contrasts).
 
-`dyadMLM::compare_nested_models()` verifies that both models use equivalent original
-observations before performing the likelihood-ratio test:
+To compare the two models, we use `dyadMLM::compare_nested_models()`. This
+function verifies that both models use equivalent original observations before
+performing the likelihood-ratio test:
 
 ```{r compare-cross-distinguishability, eval = has_glmmTMB}
 dyadMLM::compare_nested_models(
@@ -430,25 +544,55 @@ dyadMLM::compare_nested_models(
 )
 ```
 
-The test provides evidence against all restrictions jointly, but it does not
-show which parameter differs. The helper also cannot determine whether the
-models are mathematically nested. That remains a modeling requirement.
+In this instance, the test supports that the distinguishable model fits better
+than the exchangeable model.
 
-## Checking partner dependence {#checking-partner-dependence}
+## Checking the model {#checking-the-model}
 
-The model comparison tests the restrictions jointly. Predictive checks show
-whether the restricted model reproduces each role's variance and the partner
-correlation. We supply the original roles to examine their variances separately.
+While the model comparison tests all restrictions jointly, `dyadMLM` can also
+help check visually which features of the data the model reproduces well and
+which it does not. The idea is always the same: we simulate new datasets from
+the fitted model and compare them with the observed data. There are three checks:
+
+- [Partner dependence](#checking-partner-dependence): does the model reproduce
+  the variances and the correlation of the partners?
+- [Residuals](#checking-residuals-and-outcomes): are the observed outcomes
+  systematically higher or lower than the model predicts, for example for one
+  role or at high values of a predictor?
+- [Outcomes](#checking-outcomes): does the model produce outcomes that are
+  distributed like the observed ones?
+
+As an example, let's take the exchangeable model, which treats both partners the
+same, and simulate from it. All three checks reuse these simulations:
+
+```{r simulate-cross-apim, eval = has_glmmTMB}
+# Simulate 1000 response datasets, drawing new dyads.
+apim_simulations <- dyadMLM::simulate_dyad_responses(
+  apim_exchangeable_model,
+  seed = 123,
+  nsim = 1000 # default
+)
+```
+
+We check by gender (`role = gender`), even though the exchangeable model treats
+partners as exchangeable. We do this because role differences the model misses
+can cancel out when all observations are pooled: if one role's outcomes are
+higher than simulated and the other's lower, a pooled check can look fine.
+Any other column that gives each member a fixed role, such as older and younger
+partner, can be checked the same way, and it may sometimes make sense to check
+this for different plausible roles.
+
+### Checking partner dependence {#checking-partner-dependence}
 
 ::: {.no-invert-dark-mode}
 
 ```{r check-cross-apim, dev.args = list(bg = "white"), eval = has_glmmTMB, fig.width = 10, fig.height = 6.5, out.width = "100%", fig.alt = "Six predictive-check histograms. Member SDs and partner correlation are in the top row; dyad-average and half-difference summaries are in the bottom row. Red lines mark observed values."}
-apim_simulations <- dyadMLM::simulate_dyad_responses(
-  apim_exchangeable_model, seed = 123
-)
+# Plot the SDs and correlations of the simulated datasets
+# and the observed SDs and correlations in the original data (red lines).
 dyadMLM::check_partner_dependence(
   apim_simulations,
   dyad = coupleID,
+  # Provide the role, so variances can be checked separately.
   role = gender,
   # Supply the fitting data because gender is not in the model formula.
   data = apim_distinguishable_data
@@ -462,37 +606,61 @@ row shows the same information using dyad averages and half the differences
 between partners. Histograms show simulated values and red lines mark observed
 values. A red line far from most simulations suggests a mismatch.
 
-Here, the restricted model produces a lower partner correlation than observed.
-It also overstates how much the partner differences vary across dyads. The
-plots do not identify which restriction causes the mismatch.
+Here, both observed SDs lie within the dashed lines, which enclose the central
+95% of simulated values for that role. However, the exchangeable model produces
+a lower partner correlation than observed in the data. It also overstates how
+much the partner differences vary across dyads. The reason in this example is
+that women systematically report more closeness than men. Since the model has
+only one pooled intercept, this gender difference ends up being absorbed by the
+residuals and makes the partners look less similar. With gender-specific
+intercepts (`0 + .is_female + .is_male` instead of `1`), the estimated residual
+correlation rises from 0.13 to 0.37, and no red line lies outside the central 95%
+anymore (not shown).
 
-By default, the check subtracts the model's fixed-effect predictions from
-observed and simulated responses. Good agreement is often expected for variances
-and correlations estimated from the same data. See the
+For intensive longitudinal data, also supply `member` and `time`. See the
 [function help](https://pascal-kueng.github.io/dyadMLM/reference/check_partner_dependence.html)
-for details and interpretation. Simulation studies show how often the check
-detects [omitted partner dependence](https://pascal-kueng.github.io/dyadMLM/articles/partner-dependence-simulation.html)
-and [incorrect covariance pooling](https://pascal-kueng.github.io/dyadMLM/articles/covariance-pooling.html),
-and how often it raises false alarms. For intensive longitudinal data, also supply
-`member` and `time`. A [separate study](https://pascal-kueng.github.io/dyadMLM/articles/ild-partner-dependence.html) covers this case.
+for details and interpretation.
 
-## Checking residuals and outcomes {#checking-residuals-and-outcomes}
+### Checking residuals {#checking-residuals-and-outcomes}
 
-We reuse `apim_simulations` with
-[`check_dyad_residuals()`](https://pascal-kueng.github.io/dyadMLM/reference/check_dyad_residuals.html)
-and
-[`check_dyad_outcomes()`](https://pascal-kueng.github.io/dyadMLM/reference/check_dyad_outcomes.html).
-The residual check uses PIT residuals, which rank each outcome from 0 (low)
-to 1 (high) among its simulated values. The outcome check compares outcome
-distributions and summaries.
+In Gaussian multilevel models, the residuals should be normally distributed, even
+if they are correlated between partners. In generalized models, such as count
+models, this is not expected. Small deviations from normality often matter little
+for the fixed effects, especially with many dyads. It is more important that the
+residuals show no pattern: if they are higher for one role, or change along a
+predictor, the model misses something, and its estimates can be wrong.
 
-We check by gender (`role = gender`), even though the restricted model treats
-partners as exchangeable. We do this because role differences the model misses
-can cancel out when all observations are pooled: if one role's outcomes are
-higher than simulated and the other's lower, a pooled check can look fine. Here,
-the pooled QQ plot (not shown) stays inside its envelope. Any other column that
-gives each member a fixed role, such as older and younger partner, can be
-checked the same way.
+[`dyadMLM::check_dyad_residuals()`](https://pascal-kueng.github.io/dyadMLM/reference/check_dyad_residuals.html)
+looks for exactly such patterns. For each observed outcome, it computes the share
+of simulated values that are lower than it (called the PIT residual). A PIT
+residual near 1 means that the outcome is higher than the model expects, and a
+PIT residual near 0 means that it is lower. If the model fits, all values between
+0 and 1 are equally likely, so all PIT residuals together should follow a uniform
+(flat) distribution. This also works for generalized models. It is the same
+approach as in the DHARMa package [@hartigDHARMaResidualDiagnostics2026].
+
+<details>
+<summary>Why not use DHARMa directly?</summary>
+
+The uniform QQ plots and the PIT quartiles across predicted outcomes below are
+read the same way as the residual plots of
+[DHARMa](https://CRAN.R-project.org/package=DHARMa). Two things differ:
+
+1. Our simulations redraw all random effects. DHARMa's default (since version
+   0.5.0) holds them at their fitted values and redraws only the residual
+   variation. In APIMs fitted with `dispformula = ~ 0`, as here, the random
+   effects absorb all residual variation, so these simulations would reproduce
+   the data almost exactly. Redrawing all random effects also keeps partner
+   dependence in the reference.
+2. The blue envelopes are global envelopes [@myllymakiGlobalEnvelopeTests2017]
+   built from whole simulated datasets, which keep the fitted partner and time
+   dependence. They are an alternative to DHARMa's tests, which assume
+   independent residuals.
+
+See the [article on distribution checks](https://pascal-kueng.github.io/dyadMLM/articles/distribution-checks.html#why-not-use-dharma-directly)
+for more details.
+
+</details>
 
 With `predictors`, we add a page of PIT quartiles across the partner's provided
 support. If the model captures the partner effect, the quartiles stay near their
@@ -514,6 +682,19 @@ dyadMLM::check_dyad_residuals(
 
 :::
 
+Look for flags (red curves outside their blue envelopes, or red lines outside
+their dashed limits) that form a pattern across plots. Here, women's observed
+closeness is higher than simulated and men's closeness is lower, in the QQ
+plots and the PIT quartiles. For men, the gap grows at high predicted outcomes,
+as well as at high partner support. Mean PIT distance stays within its limits.
+
+### Checking outcomes {#checking-outcomes}
+
+[`dyadMLM::check_dyad_outcomes()`](https://pascal-kueng.github.io/dyadMLM/reference/check_dyad_outcomes.html)
+compares the outcomes themselves: the whole distribution, how much they vary
+around the predictions, and the largest deviation from a prediction. For count
+models, it also compares the number of zeros.
+
 ::: {.no-invert-dark-mode}
 
 ```{r check-outcomes-apim, dev.args = list(bg = "white"), eval = has_glmmTMB, dev = "png", fig.ext = "png", dpi = 96, fig.width = 10, fig.height = 12, out.width = "100%", fig.alt = "Outcome checks for women and men: outcome ECDFs in the top row, then histograms of the response SD and the largest absolute deviation. Red marks observed values."}
@@ -527,42 +708,23 @@ dyadMLM::check_dyad_outcomes(
 
 :::
 
-Look for flags (red curves outside their blue envelopes, or red lines outside
-their dashed limits) that form a pattern across plots. Here, women's observed
-closeness is higher than simulated and men's closeness is lower, in the QQ
-plots, the PIT quartiles, and the outcome ECDFs. For men, the gap grows at high
-predicted outcomes, as well as at high partner support. Mean PIT distance,
-response SDs, and largest absolute deviations stay within their limits. These
-panels mainly react to spread, so the model seems to reproduce how much
-closeness varies around its predictions. The pattern suggests that the model
-omits relevant gender differences, at least in mean closeness.
+Again, women's closeness is higher than simulated and men's is lower (first row).
+The response SDs and largest absolute deviations stay within their limits, so the
+model seems to reproduce how much closeness varies around its predictions.
 
-Adding gender-specific intercepts (`0 + .is_female + .is_male` instead of `1`)
-makes the actor estimate smaller and the partner estimate larger. Women provide
-slightly more support than men here, so the omitted gender difference in mean
-closeness had shifted both estimates. Rechecking this model (not shown) flags only
-men's PIT quartiles across predicted outcomes. The distinguishable APIM, which
-also lets actor and partner effects and residual variances differ by gender,
-shows no flags. The
+### What the checks tell us together
+
+The pattern suggests that the model omits relevant gender differences, at least
+in mean closeness.
+
+Adding gender-specific intercepts also makes the actor estimate smaller and the
+partner estimate larger. Women provide slightly more support than men here, so
+the omitted gender difference in mean closeness had shifted both estimates.
+Rechecking this model (not shown) flags only men's PIT quartiles across predicted
+outcomes. The distinguishable APIM, which also lets actor and partner effects and
+residual variances differ by gender, shows no flags. The
 [simulation study](https://pascal-kueng.github.io/dyadMLM/articles/distribution-checks.html)
 shows how often these panels flag correct and mismatched models.
-
-If you know [DHARMa](https://CRAN.R-project.org/package=DHARMa): the uniform QQ
-plot and the PIT quartiles across predicted outcomes use the same principle as
-its residual plots and are read the same way. Two things differ:
-
-1. Our simulations redraw all random effects. DHARMa's default (since version
-   0.5.0) holds them at their fitted values and redraws only the residual
-   variation. In APIMs fitted with `dispformula = ~ 0`, as here, the random
-   effects absorb all residual variation, so these simulations would reproduce
-   the data almost exactly. Redrawing all random effects also keeps partner
-   dependence in the reference.
-2. The blue envelopes are global envelopes [@myllymakiGlobalEnvelopeTests2017]
-   built from whole simulated datasets, which keep the fitted partner and time
-   dependence. They are an alternative to DHARMa's tests, which assume
-   independent residuals.
-
-See [why we do not use DHARMa directly](https://pascal-kueng.github.io/dyadMLM/articles/distribution-checks.html#why-not-use-dharma-directly).
 
 
 ## Intensive longitudinal APIMs
@@ -665,97 +827,6 @@ This removes the warning and is still negligible for the variance-covariance
 matrix we model with the random effects. This setting does not hide real
 problems.
 
-#### Adding role-specific residual AR(1) {#distinguishable-residual-ar1}
-
-The same-occasion block above allows the partners' residuals to covary within a
-day, but it does not describe persistence across days. In glmmTMB, we can
-model independent persistent AR(1) components per member.
-
-For distinguishable dyads, we add one term for each role while retaining the
-same-occasion covariance. We spell out the complete model so the concurrent
-and persistent components are visible together.
-
-```{r fit-ild-distinguishable-ar1, eval = has_glmmTMB}
-ild_distinguishable_ar_model <- glmmTMB::glmmTMB(
-  closeness ~
-    0 +
-
-    # Role-specific intercepts
-    .is_female +
-    .is_male +
-
-    # Role-specific time trends
-    .is_female:diaryday_gmc +
-    .is_male:diaryday_gmc +
-
-    # Role-specific within-person actor effects
-    .is_female:.provided_support_cwp_actor +
-    .is_male:.provided_support_cwp_actor +
-
-    # Role-specific within-person partner effects
-    .is_female:.provided_support_cwp_partner +
-    .is_male:.provided_support_cwp_partner +
-
-    # Role-specific between-person actor effects
-    .is_female:.provided_support_cbp_actor +
-    .is_male:.provided_support_cbp_actor +
-
-    # Role-specific between-person partner effects
-    .is_female:.provided_support_cbp_partner +
-    .is_male:.provided_support_cbp_partner +
-
-    # Stable dyad-level covariance
-    us(0 + .is_female + .is_male | coupleID) +
-
-    # Same-occasion covariance
-    us(0 + .is_female + .is_male |
-         coupleID:diaryday) +
-
-    # Role-specific residual persistence
-    ar1(0 + .is_female:factor(diaryday) | coupleID) +
-    ar1(0 + .is_male:factor(diaryday) | coupleID),
-  dispformula = ~ 0,
-  family = gaussian(),
-  data = ild_distinguishable_data,
-  # A slightly larger fixed residual SD avoids wrong false-convergence warnings.
-  control = glmmTMB::glmmTMBControl(
-    zerodisp_val = log(0.001 * sd(ild_distinguishable_data$closeness))
-  )
-)
-
-glmmTMB::VarCorr(ild_distinguishable_ar_model)
-```
-
-The two AR standard deviations and correlations describe each role's persistent
-component. They are not correlations of the complete residual and do not
-describe dependence between partners. The dyad-day block continues to describe the
-remaining same-day variances and partner covariance.
-
-#### Unequally spaced occasions {#unequal-spacing-ou}
-
-`ar1()` assumes equally spaced occasions and goes by position. This works, for
-instance, for daily diary data with one report per day at around the same time
-of day. However, with unequal spacing, such as several reports per day with a
-longer gap overnight, or with irregular intervals, `ar1()` would force the
-residual correlation to be the same for longer and shorter gaps, which is
-incorrect. In this case, `ou()` can be used to model continuous-time
-autocorrelation. It uses the actual elapsed time instead, so persistence is
-weaker across longer gaps. With equally spaced occasions, `ar1()` and `ou()`
-give the same fit.
-
-```{r ild-ou-instead-of-ar1, eval = FALSE}
-# Time since the start of the study, for example in hours.
-# numFactor() must be applied to the data. It does not work inside the formula.
-data$elapsed_time <- glmmTMB::numFactor(data$hours)
-
-# Distinguishable dyads: replace the two ar1() terms with
-ou(0 + .is_female:elapsed_time | coupleID) +
-ou(0 + .is_male:elapsed_time | coupleID)
-
-# Exchangeable dyads: replace the ar1() term with
-ou(0 + elapsed_time | coupleID:personID)
-```
-
 #### Random slopes
 
 For example, role-specific within-person actor random slopes can be added by
@@ -777,10 +848,10 @@ intercepts and actor slopes.
 
 ### Concurrent ILD Gaussian APIM for exchangeable dyads
 
-In longitudinal Gaussian exchangeable APIMs, the sum-and-difference
-parametrization from
-@delrosarioPracticalGuideSpecifying2025 can be extended to the dyad-occasion
-level to represent same-occasion residual dependence.
+In longitudinal Gaussian exchangeable APIMs, the sum-and-difference approach
+[@delrosarioPracticalGuideSpecifying2025] with a shared and a deviation block,
+which we [explained above](#exchangeable-residual-structure), can be extended to
+the dyad-occasion level to represent same-occasion residual dependence.
 
 We first prepare within-person (`cwp`) and between-person (`cbp`) actor and
 partner predictors. We retain the female-female dyads as one substantively
@@ -805,7 +876,7 @@ print(ild_apim_data, n = 4)
 The example below estimates same-day associations between support and closeness
 and includes `diaryday` to adjust for a linear time trend. Its stable and
 same-occasion covariance blocks impose exchangeability through paired shared
-and member-contrast terms.
+and deviation terms.
 
 ```{r fit-ild-exchangeable-apim, eval = has_glmmTMB}
 ild_apim_model <- glmmTMB::glmmTMB(
@@ -842,102 +913,6 @@ ild_apim_model <- glmmTMB::glmmTMB(
 summary(ild_apim_model)
 ```
 
-#### Adding pooled residual AR(1) {#exchangeable-residual-ar1}
-
-Under exchangeability, each member still has a separate time series, but the AR
-standard deviation and correlation are pooled. We add one term grouped by the
-member nested within the dyad:
-
-```{r fit-ild-exchangeable-ar1, eval = has_glmmTMB}
-ild_exchangeable_ar_model <- glmmTMB::glmmTMB(
-  closeness ~
-    1 +
-
-    diaryday +
-
-    # Within-person actor and partner effects
-    .provided_support_cwp_actor +
-    .provided_support_cwp_partner +
-
-    # Between-person actor and partner effects
-    .provided_support_cbp_actor +
-    .provided_support_cbp_partner +
-
-    # Stable exchangeable dyad-level covariance
-    us(1 | coupleID) +
-    us(0 + .member_contrast_arbitrary | coupleID) +
-
-    # Same-occasion exchangeable covariance
-    us(1 | coupleID:diaryday) +
-    us(0 + .member_contrast_arbitrary | coupleID:diaryday) +
-
-    # Pooled residual persistence across member series
-    ar1(0 + factor(diaryday) | coupleID:personID),
-  dispformula = ~ 0,
-  family = gaussian(),
-  data = ild_apim_data,
-  # A slightly larger fixed residual SD avoids wrong false-convergence warnings.
-  control = glmmTMB::glmmTMBControl(
-    zerodisp_val = log(0.001 * sd(ild_apim_data$closeness))
-  )
-)
-
-glmmTMB::VarCorr(ild_exchangeable_ar_model)
-```
-
-The pooled AR parameters describe the persistent within-member component. The
-dyad-day blocks continue to describe same-day partner covariance. For unequally
-spaced occasions, see [`ou()`](#unequal-spacing-ou).
-
-For the fitted AR model, we can recover the member-level covariance matrices for
-both the stable dyad effects and the same-occasion residual dependence. The two
-levels are returned separately. The AR(1) term is left out, with a message,
-because it is estimated per person and needs no back-transformation.
-Couple-level AR(1) terms, with a shared and a difference process, are recovered
-(see the [vignette on multiple compositions](multiple-compositions.html#persistence-across-days)).
-
-```{r backtransform-ild-exchangeable-apim, eval = has_glmmTMB, warning = FALSE}
-
-recovered_covariance <- dyadMLM::recover_exchangeable_covariance(
-  ild_exchangeable_ar_model,
-  dyad = coupleID
-)
-
-print(recovered_covariance)
-
-```
-
-When an AR(1) term is in the model in addition to the same-occasion terms that
-represent the level-1 residual structure (here `... | coupleID:diaryday`), the
-residual covariance is decomposed into two parts:
-
-- The part of the residual that persists across days. The AR(1) correlation
-  represents how strongly this part is correlated from one day to the next, and
-  the AR(1) standard deviation represents how large it is.
-- The part of the residual that does **not** persist across days. This is the
-  same-day residual variance that is back-transformed via
-  `recover_exchangeable_covariance()` (`covariance_2`). Its partner
-  correlation describes only this day-specific part.
-
-For the whole same-day residual, add the AR(1) variance to each member's
-variance. The model treats the partners' persistent parts as unrelated, so the
-covariance stays the same:
-
-```{r same-day-residual-with-ar1, eval = has_glmmTMB}
-ar1_block <- glmmTMB::VarCorr(
-  ild_exchangeable_ar_model
-)$cond[["coupleID.personID"]]
-ar1_variance <- ar1_block[1, 1]
-
-whole_same_day <- recovered_covariance$covariance_2$varcov + diag(ar1_variance, 2)
-sqrt(diag(whole_same_day)) # SDs
-stats::cov2cor(whole_same_day) # partner correlation
-```
-
-Report this value as the same-day residual partner correlation. `covariance_2` alone
-gives a correlation further from zero, because it leaves out the persistent
-part.
-
 The `cwp` terms estimate actor and partner associations for occasion-specific
 deviations from each member's usual support. The `cbp` terms estimate actor and
 partner associations involving members' usual support levels. These are
@@ -950,10 +925,10 @@ Stable differences between persons or dyads therefore cannot produce them.
 #### Extension to exchangeable random slopes {#exchangeable-random-slope-back-transformation}
 
 For a focused random-slope demonstration, we branch from the concurrent base
-model and replace its stable intercept blocks with shared and member-contrast
-intercept-and-slope blocks. This advanced fit does not include the AR term
-above, so its covariance estimates illustrate the parameterization
-rather than complete recovery of the simulation.
+model and replace its stable intercept blocks with shared and deviation
+intercept-and-slope blocks. This advanced fit does not include
+[autocorrelation](#residual-autocorrelation), so its covariance estimates
+illustrate the parameterization rather than complete recovery of the simulation.
 
 ```{r fit-ild-exchangeable-random-slopes, eval = has_glmmTMB}
 ild_apim_random_slope_model <- update(
@@ -984,15 +959,15 @@ random_slope_covariance <- dyadMLM::recover_exchangeable_covariance(
 print(random_slope_covariance)
 ```
 
-The same shared/difference back-transformation described above applies
+The same shared/deviation back-transformation described above applies
 separately to every random slope. It also applies to covariances among the
 random intercept, actor slope, and partner slope.
 
 #### Testing random-effect constraints {#fitted-constraints-and-omitted-blocks}
 
-The random-slope model above estimates both a shared and a member-contrast actor
+The random-slope model above estimates both a shared and a deviation actor
 random slope. We can first test a smaller model that omits only the actor random
-slope from the member-contrast block. The member-contrast random intercept and
+slope from the deviation block. The deviation random intercept and
 both same-occasion blocks remain in the model:
 
 ```{r fit-ild-no-contrast-slope, eval = has_glmmTMB}
@@ -1013,9 +988,9 @@ dyadMLM::compare_nested_models(
 )
 ```
 
-Without the member-contrast slope, the two members have identical actor random
+Without the slope in the deviation block, the two members have identical actor random
 slopes at the stable dyad level, so their correlation is 1. A warning says that
-the actor slope has no difference part, in case it was left out by accident.
+the actor slope has no deviation part, in case it was left out by accident.
 Here we left it out on purpose, so the warning is expected.
 
 ```{r backtransform-ild-no-contrast-slope, eval = has_glmmTMB}
@@ -1027,8 +1002,8 @@ no_contrast_slope_covariance <- dyadMLM::recover_exchangeable_covariance(
 print(no_contrast_slope_covariance, representation = "sdcor")
 ```
 
-We can impose the stronger constraint by omitting the full member-contrast
-block at the stable dyad level. The same-occasion member-contrast block again
+We can impose the stronger constraint by omitting the full deviation
+block at the stable dyad level. The same-occasion deviation block again
 remains in the model:
 
 ```{r fit-ild-no-contrast-block, eval = has_glmmTMB}
@@ -1068,6 +1043,149 @@ the smaller model somewhat too often
 [@selfAsymptoticPropertiesMaximum1987; @stramVarianceComponentsTesting1994].
 
 
+### Autocorrelation across days {#residual-autocorrelation}
+
+The dyad-day blocks in the models above allow the partners' residuals to covary
+within a day, but they do not describe persistence across days. We start with
+exchangeable dyads, because `glmmTMB` can fit a full first-order vector
+autoregression (VAR(1)) for them.
+
+#### Exchangeable dyads {#exchangeable-residual-ar1}
+
+We add two AR(1) processes per couple: one for what both partners share, and one
+for how they deviate from it in opposite directions:
+
+```{r fit-ild-exchangeable-ar1, eval = has_glmmTMB}
+ild_exchangeable_ar_model <- update(
+  ild_apim_model,
+  . ~ . +
+    # Shared process
+    ar1(0 + factor(diaryday) | coupleID) +
+    # Deviation process
+    ar1(0 + .member_contrast_arbitrary:factor(diaryday) | coupleID)
+)
+
+glmmTMB::VarCorr(ild_exchangeable_ar_model)
+```
+
+Together, the two processes are a full VAR(1): the persistent part of each
+partner's residual depends on their own persistent part of the day before and on
+their partner's. Both partners have the same persistence, and carryover is
+equally strong in both directions. The dyad-day blocks stay in the model. They
+describe the part of the same-day residuals that does not carry over to the next
+day.
+
+We can recover the covariance matrices of the two members:
+
+```{r backtransform-ild-exchangeable-apim, eval = has_glmmTMB}
+recovered_covariance <- dyadMLM::recover_exchangeable_covariance(
+  ild_exchangeable_ar_model,
+  dyad = coupleID
+)
+
+# covariance_3 has one row per member and day, so we don't print it here.
+print(recovered_covariance[c("covariance_1", "covariance_2")])
+```
+
+- `covariance_1` describes the stable differences between dyads and members.
+- `covariance_2` describes the part of the residuals that is specific to one day.
+- `covariance_3` describes the part of the residuals that persists across days.
+
+The same-day residual covariance matrix is the sum of the last two. The
+persistent part has the same variances and the same partner covariance on every
+day, so we can use the first day:
+
+```{r same-day-residual-with-ar1, eval = has_glmmTMB}
+first_day <- c("member_1: factor(diaryday)0", "member_2: factor(diaryday)0")
+
+whole_same_day <- recovered_covariance$covariance_2$varcov +
+  recovered_covariance$covariance_3$varcov[first_day, first_day]
+sqrt(diag(whole_same_day)) # SDs
+stats::cov2cor(whole_same_day) # partner correlation
+```
+
+Report this value as the same-day residual partner correlation.
+
+#### Distinguishable dyads {#distinguishable-residual-ar1}
+
+For distinguishable dyads, a full residual VAR(1) or RDSEM would give each role
+its own persistence and each direction its own carryover
+[@asparouhovComparisonModelsAnalysis2020; @mcneishPrimerTwoLevel2020]. This is
+not currently possible in `glmmTMB`, because it has no covariance structure for
+it.
+
+Instead, we can use the same two processes as for exchangeable dyads. Persistence
+is then the same for both roles, and carryover is equally strong in both
+directions. The fixed effects and the other variances can still differ by role:
+
+```{r fit-ild-distinguishable-ar1, eval = has_glmmTMB}
+ild_distinguishable_ar_model <- update(
+  ild_distinguishable_model,
+  . ~ . +
+    # Shared process
+    ar1(0 + factor(diaryday) | coupleID) +
+    # Deviation process
+    ar1(0 + .member_contrast_arbitrary:factor(diaryday) | coupleID)
+)
+
+glmmTMB::VarCorr(ild_distinguishable_ar_model)
+```
+
+The main reason to use this model is that the exchangeable model above is nested
+in it when both are fitted to the same data, here `ild_distinguishable_data`.
+`compare_nested_models()` can then test whether the dyads are distinguishable.
+The test covers the fixed effects and the other variances. It cannot show
+whether persistence or carryover differ by role, because both models assume that
+they do not.
+
+If you expect persistence to differ between women and men, give each role its
+own process and add one process for the couple:
+
+```{r ild-ar1-per-role, eval = FALSE}
+# One process per role
+ar1(0 + .is_female:factor(diaryday) | coupleID) +
+ar1(0 + .is_male:factor(diaryday) | coupleID) +
+
+# and either a shared process
+ar1(0 + factor(diaryday) | coupleID)
+
+# or a deviation process
+ar1(0 + .member_contrast_arbitrary:factor(diaryday) | coupleID)
+```
+
+The shared process allows the partners' persistent parts to be positively
+related on the same day, and the deviation process allows them to be negatively
+related. If you don't know which one you need, fit both models and keep the one
+with the lower AIC. AIC can also compare them with the model above. They have
+two more parameters and can be harder to fit, so check that they converge. The
+exchangeable model above is not nested in them, so do not use
+`compare_nested_models()` to test distinguishability with them.
+
+#### Unequally spaced occasions {#unequal-spacing-ou}
+
+`ar1()` assumes equally spaced occasions and goes by position. This works, for
+instance, for daily diary data with one report per day at around the same time
+of day. However, with unequal spacing, such as several reports per day with a
+longer gap overnight, or with irregular intervals, `ar1()` would force the
+residual correlation to be the same for longer and shorter gaps, which is
+incorrect. In this case, `ou()` can be used to model continuous-time
+autocorrelation. It uses the actual elapsed time instead, so persistence is
+weaker across longer gaps. With equally spaced occasions, `ar1()` and `ou()`
+give the same fit, as long as both AR(1) correlations are positive. `ou()` cannot
+model negative autocorrelation.
+
+```{r ild-ou-instead-of-ar1, eval = FALSE}
+# Time since the start of the study. Use a unit that keeps typical gaps small,
+# such as days for daily reports and hours for several reports per day. With
+# large gaps, such as 24 hours, the model may not converge.
+# numFactor() must be applied to the data. It does not work inside the formula.
+data$elapsed_time <- glmmTMB::numFactor(data$time)
+
+# Replace the two ar1() terms with
+ou(0 + elapsed_time | coupleID) +
+ou(0 + .member_contrast_arbitrary:elapsed_time | coupleID)
+```
+
 ### When carryover is the research question {#dynamic-models}
 
 Residual AR(1) and lagged-outcome models answer different questions. The AR(1)
@@ -1104,7 +1222,8 @@ ild_apim_data_dynamic <- dyadMLM::prepare_dyad_data(
 This returns lag-1 raw and within-person closeness scores. Lags match exactly
 `diaryday - 1`, so omitted diary days are not bridged.
 
-These data were generated with residual AR(1), not a lagged-outcome mean model.
+These data were generated with persistence and carryover in the residuals, not
+with a lagged-outcome mean model.
 The following unevaluated model demonstrates the specification only; its
 coefficients would not recover the data-generating process.
 
@@ -1151,10 +1270,8 @@ remain related to stable member levels
 model the initial outcomes jointly with those stable levels
 [@gistelinckMultilevelAutoregressiveDyadic2020].
 
-Independent member AR(1) terms do not represent cross-partner residual
-carryover. A full residual VAR or RDSEM is a different model and is not directly
-available through the `glmmTMB` interface used here
-[@asparouhovComparisonModelsAnalysis2020; @mcneishPrimerTwoLevel2020].
+For carryover in the residuals instead, see the
+[section on autocorrelation](#residual-autocorrelation) above.
 
 
 ---

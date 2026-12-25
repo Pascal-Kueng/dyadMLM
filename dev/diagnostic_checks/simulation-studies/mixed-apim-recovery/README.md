@@ -25,7 +25,7 @@ computed before package preparation. These checks do not assess latent centring.
 
 [`helpers.R`](helpers.R) records the fixed effects and covariance matrices,
 generates outcomes independently of the prepared indicator columns, and builds
-the vignette's distinguishable and shared/difference blocks. Random slopes apply
+the vignette's distinguishable and shared/deviation blocks. Random slopes apply
 to within-person predictors. Exchangeable covariance estimates are transformed
 back to the member scale; every matrix element and correlation is retained.
 The random-slope models estimate 38 covariance parameters when pooled and 52

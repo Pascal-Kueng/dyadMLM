@@ -57,7 +57,7 @@ comparison is descriptive.
 
 The generating outcomes use manually computed observed predictor means and
 deviations, then the models use package-prepared columns. This checks the
-specification and coding, not latent centring. Exchangeable shared/difference
+specification and coding, not latent centring. Exchangeable shared/deviation
 blocks are transformed back to member-level variances, covariances and
 correlations before comparison with truth.
 

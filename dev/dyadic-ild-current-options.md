@@ -93,7 +93,7 @@ restriction shared with the exchangeable model.
 Let `diff` be the existing stable arbitrary member sign, coded `-1/+1` within
 each couple (for example,
 `.member_contrast_arbitrary`). Then use the current independent
-mean-and-difference blocks:
+shared and deviation blocks:
 
 ```r
 fit_e <- glmmTMB::glmmTMB(
@@ -121,9 +121,9 @@ This estimates six covariance parameters:
 
 | Component | Parameters |
 |---|---:|
-| Stable mean and difference variances | 2 |
+| Stable shared and deviation variances | 2 |
 | Pooled member AR(1): variance and rho | 2 |
-| Same-day mean and difference variances | 2 |
+| Same-day shared and deviation variances | 2 |
 | **Total** | **6** |
 
 Flipping the arbitrary member labels flips `diff` and permutes two identically
@@ -193,7 +193,7 @@ into later cross-partner covariance.
 
 ### Why `dispformula = ~ 0` is retained
 
-The same-day `us` or mean/difference block already supplies the remaining
+The same-day `us` or shared/deviation block already supplies the remaining
 occasion-specific member variances as well as their covariance. A separate
 Gaussian dispersion variance would add another diagonal-only component and
 make the decomposition less identifiable. With `dispformula = ~0`, total
@@ -373,7 +373,7 @@ Two other `brms` routes are possible:
    with long-format stable and couple-day random effects. It is the Bayesian
    analogue of the working covariance above, not a fuller dyadic AR. A simple
    shared couple-day intercept also restricts same-day partner covariance to be
-   nonnegative. More flexible role or mean/difference occasion effects recreate
+   nonnegative. More flexible role or shared/deviation occasion effects recreate
    the weak variance-decomposition problem and need informative priors.
 2. For Gaussian complete pairs, transform each couple-day to an outcome mean
    and directed difference. Exchangeability then becomes independence of the

@@ -71,7 +71,7 @@ closeness ~ 0 + # No global intercept
 This concept extends to multiple compositions.
 
 An exchangeable composition would usually be modelled on its own with the
-shared and difference blocks of @delrosarioPracticalGuideSpecifying2025:
+shared and deviation blocks of @delrosarioPracticalGuideSpecifying2025:
 
 ```{r exchangeable-alone, eval = FALSE}
 closeness ~ 1 + # One intercept
@@ -79,7 +79,7 @@ closeness ~ 1 + # One intercept
   # One pooled actor effect for both members of the dyad
   .provided_support_gmc_actor +
 
-  # One residual covariance, expressed as a shared and a difference block
+  # One residual covariance, expressed as a shared and a deviation block
   us(1 | coupleID) +
   us(0 + .member_contrast_arbitrary | coupleID)
 ```
@@ -94,7 +94,7 @@ closeness ~ 0 + # No global intercept
   # Pooled actor effect, active only in female-female dyads
   .is_female_x_female:.provided_support_gmc_actor +
 
-  # Female-female residual covariance: shared and difference block
+  # Female-female residual covariance: shared and deviation block
   us(0 + .is_female_x_female | coupleID) +
   us(0 + .member_contrast_female_x_female_arbitrary | coupleID)
 ```
@@ -126,7 +126,7 @@ The same terms side by side:
 | Intercept | `1` | `0 + .is_female_x_female` |
 | Actor effect | `x` | `.is_female_x_female:x` |
 | Shared block | `us(1 | coupleID)` | `us(0 + .is_female_x_female | coupleID)` |
-| Difference block | `us(0 + .member_contrast_arbitrary | coupleID)` | `us(0 + .member_contrast_female_x_female_arbitrary | coupleID)` |
+| Deviation block | `us(0 + .member_contrast_arbitrary | coupleID)` | `us(0 + .member_contrast_female_x_female_arbitrary | coupleID)` |
 | **Distinguishable (female-male)** | | |
 | Intercepts | `0 + .is_female + .is_male` | `0 + .is_female_x_male_female + .is_female_x_male_male` |
 | Actor effects | `.is_female:x + .is_male:x` | `.is_female_x_male_female:x + .is_female_x_male_male:x` |
@@ -187,7 +187,7 @@ residual covariance (random-effect blocks). In female-male dyads, the
 intercepts, effects and residual variances can differ by role, and the residual
 covariance is a free 2 × 2 block. Each same-gender
 composition has an exchangeable residual covariance, written as a shared and a
-difference block (see the
+deviation block (see the
 [APIM vignette](apim.html#exchangeable-residual-structure)).
 
 ```{r full-model, eval = has_glmmTMB}
@@ -213,11 +213,11 @@ full_model <- glmmTMB::glmmTMB(
     .is_female_x_male_female:.provided_support_gmc_partner +
     .is_female_x_male_male:.provided_support_gmc_partner +
 
-    # Female-female residual covariance: shared and difference block
+    # Female-female residual covariance: shared and deviation block
     us(0 + .is_female_x_female | coupleID) +
     us(0 + .member_contrast_female_x_female_arbitrary | coupleID) +
 
-    # Male-male residual covariance: shared and difference block
+    # Male-male residual covariance: shared and deviation block
     us(0 + .is_male_x_male | coupleID) +
     us(0 + .member_contrast_male_x_male_arbitrary | coupleID) +
 
@@ -232,10 +232,10 @@ full_model <- glmmTMB::glmmTMB(
 summary(full_model)
 ```
 
-The shared and difference blocks of exchangeable compositions are rotated, so
+The shared and deviation blocks of exchangeable compositions are rotated, so
 they can be hard to interpret and to compare with the female-male block, which
 is on the member scale. `recover_exchangeable_covariance()` transforms each
-shared and difference pair back to the member scale, so all blocks can be read
+shared and deviation pair back to the member scale, so all blocks can be read
 the same way.
 
 ```{r full-recover, eval = has_glmmTMB}
@@ -319,7 +319,7 @@ So far, women and men in female-male dyads have their own intercept, actor
 effect, partner effect and residual variance. In this first example, we treat
 them as fully exchangeable, so they share all four. To do so, we use `I()` in
 the model formula to add up the two role indicators into one pooled indicator.
-The difference block uses the female-male member contrast.
+The deviation block uses the female-male member contrast.
 
 ```{r fm-model, eval = has_glmmTMB}
 fm_exchangeable_model <- glmmTMB::glmmTMB(
@@ -340,15 +340,15 @@ fm_exchangeable_model <- glmmTMB::glmmTMB(
     I(.is_female_x_male_female + .is_female_x_male_male):.provided_support_gmc_actor +
     I(.is_female_x_male_female + .is_female_x_male_male):.provided_support_gmc_partner +
 
-    # Female-female residual covariance: shared and difference block
+    # Female-female residual covariance: shared and deviation block
     us(0 + .is_female_x_female | coupleID) +
     us(0 + .member_contrast_female_x_female_arbitrary | coupleID) +
 
-    # Male-male residual covariance: shared and difference block
+    # Male-male residual covariance: shared and deviation block
     us(0 + .is_male_x_male | coupleID) +
     us(0 + .member_contrast_male_x_male_arbitrary | coupleID) +
 
-    # Female-male residual covariance: shared and difference block
+    # Female-male residual covariance: shared and deviation block
     us(0 + I(.is_female_x_male_female + .is_female_x_male_male) | coupleID) +
     us(0 + .member_contrast_female_x_male_arbitrary | coupleID),
   dispformula = ~ 0, # Residual variance is in the random part
@@ -362,13 +362,13 @@ print(
 )
 ```
 
-The pooled female-male SD (1.09) is larger than either role's SD in the full
-model, where female-male dyads are distinguishable (0.94 and 0.91).
-The partner correlation is close to zero (-0.04), whereas before it was 0.30.
+The pooled female-male SD (1.18) is larger than either role's SD in the full
+model, where female-male dyads are distinguishable (1.03 and 1.05).
+The partner correlation is much lower (0.13), whereas before it was 0.44.
 This is because in these data, women systematically score higher than men
-(intercepts of 5.50 and 4.52 in the full model). Once both roles share one
+(intercepts of 5.54 and 4.57 in the full model). Once both roles share one
 intercept and the same effects, the model predicts women's closeness too low
-by 0.49 on average and men's too high by 0.49. These differences move into the
+by 0.48 on average and men's too high by 0.48. These differences move into the
 residuals, which raises the SD. Because they go in opposite directions,
 they also lower the partner correlation. In this instance, a model comparison
 using `compare_nested_models()` shows that this model fits worse than the full
@@ -423,7 +423,7 @@ simplifying the model in the next sections.
 So far, female-female and male-male dyads have their own intercept, effects and
 residual covariance. In the next example, we pool them, so they share all of
 these. Female-male dyads stay exchangeable, as in the previous step. The shared
-block adds up the same-gender indicators, and the difference block their
+block adds up the same-gender indicators, and the deviation block their
 member contrasts.
 
 ```{r same-gender-model, eval = has_glmmTMB}
@@ -440,12 +440,12 @@ same_gender_model <- glmmTMB::glmmTMB(
     I(.is_female_x_male_female + .is_female_x_male_male):.provided_support_gmc_actor +
     I(.is_female_x_male_female + .is_female_x_male_male):.provided_support_gmc_partner +
 
-    # Same-gender residual covariance: summed shared and difference blocks
+    # Same-gender residual covariance: summed shared and deviation blocks
     us(0 + I(.is_female_x_female + .is_male_x_male) | coupleID) +
     us(0 + I(.member_contrast_female_x_female_arbitrary +
              .member_contrast_male_x_male_arbitrary) | coupleID) +
 
-    # Female-male residual covariance: shared and difference block
+    # Female-male residual covariance: shared and deviation block
     us(0 + I(.is_female_x_male_female + .is_female_x_male_male) | coupleID) +
     us(0 + .member_contrast_female_x_male_arbitrary | coupleID),
   dispformula = ~ 0, # Residual variance is in the random part
@@ -459,10 +459,10 @@ print(
 )
 ```
 
-The pooled SD and partner correlation (1.07 and 0.46) are larger than in either
-composition before (0.95 and 0.92, and 0.28 and 0.34). At average
+The pooled SD and partner correlation (1.22 and 0.58) are larger than in either
+composition before (1.08 and 1.10, and 0.43 and 0.54). At average
 support, predicted closeness is higher for female-female than for male-male
-dyads (5.43 against 4.30). With one shared intercept, that difference moves
+dyads (5.44 against 4.25). With one shared intercept, that difference moves
 into the shared block, which raises both
 members' SD and their correlation. This model also fits worse than the
 previous one (p < 0.001). Yet, for the sake of this example, we will keep
@@ -473,7 +473,7 @@ simplifying.
 So far, female-male and same-gender dyads have their own intercept, effects and
 residual covariance. In the last example, we pool all compositions. Adding up
 all four indicators gives 1 on every row, so this is the ordinary exchangeable
-APIM, with `1` for the intercept and the shared block. Only the difference
+APIM, with `1` for the intercept and the shared block. Only the deviation
 block still needs `I()`, because the data have one member contrast per
 composition.
 
@@ -485,7 +485,7 @@ all_pooled_model <- glmmTMB::glmmTMB(
     .provided_support_gmc_actor +
     .provided_support_gmc_partner +
 
-    # One residual covariance for all dyads: shared and difference block
+    # One residual covariance for all dyads: shared and deviation block
     us(1 | coupleID) +
     us(0 + I(.member_contrast_female_x_female_arbitrary +
              .member_contrast_female_x_male_arbitrary +
@@ -632,7 +632,7 @@ us(
     coupleID
 ) +
 
-# Female-female dyads: shared and difference block, each with the slope
+# Female-female dyads: shared and deviation block, each with the slope
 us(
   0 +
     .is_female_x_female +
@@ -666,9 +666,9 @@ to stay. With `dispformula = ~ 0`, they hold the day-specific part of the
 residual, while the AR processes hold the part that carries over across days.
 
 For the full model, give each exchangeable composition an autoregressive
-dyad-mean process and an autoregressive dyad-difference process. The mean
-process carries the members' joint persistence, and the difference process
-carries persistence in how they differ. Together, the two processes are the
+shared process and an autoregressive deviation process. The shared process
+carries the members' joint persistence, and the deviation process carries
+persistence in how they deviate from it. Together, the two processes are the
 full latent VAR(1) for exchangeable dyads. `recover_exchangeable_covariance()`
 gives the member-level covariance of the two processes. It returns the full
 matrix, with one row and column per member and day (28 × 28 here), which can be
@@ -683,7 +683,7 @@ with its own drawbacks.
 One option is to use an exchangeable VAR(1) structure, as for the same-gender
 dyads. The roles then share the same AR variance, persistence and carryover,
 while the same-day block stays distinguishable. For female-male dyads, the
-mean process uses the sum of the role indicators, and the difference process
+shared process uses the sum of the role indicators, and the deviation process
 uses the female-male member contrast. The model below uses this structure for
 every composition:
 
@@ -692,7 +692,7 @@ ild_ar_model <- update(
   ild_same_day_model,
   . ~ . +
 
-    # Mean and difference AR processes for each composition (full VAR(1))
+    # Shared and deviation AR processes for each composition (full VAR(1))
     ar1(0 + .is_female_x_female:factor(diaryday) | coupleID) +
     ar1(0 + .member_contrast_female_x_female_arbitrary:factor(diaryday) |
           coupleID) +
@@ -735,7 +735,8 @@ ild_ar_roles_model <- update(
 sapply(list(exchangeable = ild_ar_model, roles = ild_ar_roles_model), logLik)
 ```
 
-Here, the two fit about equally well.
+Here, the shared VAR(1) fits better, which matches the simulated carryover
+between members.
 
 #### Add a shared couple process
 
@@ -758,9 +759,8 @@ they are hard to tell apart, and glmmTMB may then give wrong estimates without
 a warning. A sign of this is a log-likelihood lower than that of a smaller
 model nested in it.
 
-Here, the shared process has an SD of about zero, because the data were
-simulated without a couple process, and glmmTMB reports a convergence problem.
-In such a case, keep the previous model.
+Here, the shared process improves the fit. If its SD is about zero and glmmTMB
+reports a convergence problem, keep the previous model.
 
 #### Model carryover in the mean
 
@@ -779,7 +779,7 @@ With unequally spaced occasions, replace each `ar1()` term with `ou()` and a
 time column made with `glmmTMB::numFactor()`, such as
 `ou(0 + .is_female_x_male_female:elapsed_time | coupleID)` (see
 [the APIM vignette](apim.html#unequal-spacing-ou)). Note one important caveat:
-`ou()` correlations cannot be negative. A difference process with `ou()`
+`ou()` correlations cannot be negative. A deviation process with `ou()`
 therefore cannot show a carryover between members larger than the own
 carryover.
 
