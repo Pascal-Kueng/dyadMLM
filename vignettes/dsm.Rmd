@@ -33,10 +33,6 @@ knitr::opts_chunk$set(
 )
 ```
 
-```{r setup}
-library(dyadMLM)
-```
-
 ```{r internal-setup, include=FALSE}
 has_glmmTMB <- requireNamespace("glmmTMB", quietly = TRUE)
 dsm_fitted_alt <- "Fitted DSM diagram unavailable."
@@ -64,6 +60,10 @@ Here $X_{\mathrm{female}}$ and $X_{\mathrm{male}}$ denote provided support
 centered with the pooled mean from complete predictor pairs.
 `prepare_dyad_data()` creates the corresponding DSM dyad-mean column; using the
 original zero requires shifting it manually.
+
+```{r setup}
+library(dyadMLM)
+```
 
 ```{r prepare-cross-dsm}
 cross_dsm_data <- dyadMLM::prepare_dyad_data(

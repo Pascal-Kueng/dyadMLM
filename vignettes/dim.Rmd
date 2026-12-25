@@ -41,10 +41,6 @@ knitr::opts_chunk$set(
 )
 ```
 
-```{r setup}
-library(dyadMLM)
-```
-
 ```{r internal-setup, include=FALSE}
 has_glmmTMB <- requireNamespace("glmmTMB", quietly = TRUE)
 has_htmltools <- requireNamespace("htmltools", quietly = TRUE)
@@ -78,6 +74,10 @@ composition. Omitting `role` is another option when all dyads should be treated
 as one exchangeable composition. Refer to the
 [vignette on preparing dyadic data](preparing-dyadic-data.html) for how to
 retain, pool, and constrain dyad compositions.
+
+```{r setup}
+library(dyadMLM)
+```
 
 ```{r prepare-cross-exchangeable}
 cross_exchangeable_data <- dyadMLM::prepare_dyad_data(
