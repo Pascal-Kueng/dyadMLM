@@ -164,13 +164,6 @@ the actor and partner predictors that are centered on the pooled mean of all
 retained dyad members. In the models below, using the raw predictors instead
 changes only the intercepts, not the actor and partner effects.
 
-In the following examples, we will use the grand-mean-centered predictors, but
-the examples would work equally well with the raw actor and partner predictors
-instead (just don't put both versions of a predictor in the same model).
-
-The generated column `.member_contrast_arbitrary` is only used later for the
-restricted model (exchangeable dyads).
-
 We specify the default distinguishable APIM as follows:
 
 ```{r fit-cross-distinguishable-gaussian, eval = has_glmmTMB}
@@ -286,8 +279,7 @@ In MLM, we can achieve this by pooling the estimates of both partners. For insta
 where we estimated two fixed intercepts before via `0 + .is_male + .is_female`,
 we now give everyone the same intercept and simply write the standard `1`. This
 intercept now uses the information from both partners of a dyad equally. The
-same principle goes for the actor and partner effects: `.is_female:predictor + .is_male:predictor`
-is pooled simply by no longer distinguishing between roles and writing `predictor`.
+actor and partner effects are pooled in the same way.
 
 The fixed part of the model is then actually much simpler for exchangeable dyads
 than it is for distinguishable ones:
@@ -344,7 +336,9 @@ random-effects block in `glmmTMB`: `homcs(0 + .is_arbitrary_member1 + .is_arbitr
 
 Unfortunately, this approach does not generalize to repeated measures data with
 random slopes, as it is then too restrictive: it would force intercepts and slopes to have the same variance. For this reason, `dyadMLM` implements
-a different approach that works in both cases.
+a different approach that works in both cases (see
+[exchangeable random slopes](#exchangeable-random-slope-back-transformation) for the
+repeated measures case).
 
 The approach takes advantage of the fact that the two dyad members' values can
 be represented as a dyad mean and the deviation of both members' values from
@@ -384,13 +378,9 @@ one member's residual is high, their partner's tends to be high too. If the
 means vary less, the correlation is negative: when one member's residual is
 high, their partner's tends to be low.
 
-To learn how to include random slopes in repeated measures designs, refer to the
-section on
-[exchangeable random slopes](#exchangeable-random-slope-back-transformation).
-
-Since the output of these random-effects blocks can sometimes be hard to
-interpret, `dyadMLM` offers the function `recover_exchangeable_covariance()` to
-convert them back to the two members' variances and their covariance.
+You don't need to interpret these two blocks yourself: after fitting the model,
+`recover_exchangeable_covariance()` converts them back to the two members'
+variances and their covariance.
 
 ### Fitting the exchangeable APIM with glmmTMB {#fitting-the-restricted-exchangeable-apim-with-glmmtmb}
 
@@ -512,7 +502,11 @@ apim_exchangeable_fitted_alt <- sprintf(
 
 With grand-mean centering, the shared intercept is the expected closeness of
 either member when both partners' provided support equals the pooled sample
-mean. The output can now be mapped as follows:
+mean. The coefficients are interpreted just like in the distinguishable model,
+but now each applies to both partners. For instance, the actor effect is the
+expected difference in closeness between two people when one provides one point
+more support than the other, but their partners provide the same amount. The
+output can now be mapped as follows:
 
 ```{r fitted-exchangeable-apim-diagram, echo=FALSE, eval=has_glmmTMB, fig.width=9, fig.height=4.8, out.width="100%", fig.cap="Fitted cross-sectional exchangeable APIM for the example data. The common member residual standard deviation and residual correlation are back-transformed from the fitted shared and deviation components.", fig.alt=apim_exchangeable_fitted_alt}
 draw_apim_diagram(
