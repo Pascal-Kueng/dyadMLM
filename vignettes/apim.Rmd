@@ -547,27 +547,46 @@ dyadMLM::compare_nested_models(
 In this instance, the test supports that the distinguishable model fits better
 than the exchangeable model.
 
-## Checking partner dependence {#checking-partner-dependence}
+## Checking the model {#checking-the-model}
 
 While the model comparison tests all restrictions jointly, `dyadMLM` can also
 help check visually which features of the data the model reproduces well and
-which it does not.
+which it does not. The idea is always the same: we simulate new datasets from
+the fitted model and compare them with the observed data. There are three checks:
 
-First, let's take the exchangeable model that pools the variances of the partners,
-and check whether simulations from it reproduce the variances of both roles and
-the partner correlation in the data well.
+- [Partner dependence](#checking-partner-dependence): does the model reproduce
+  the variances and the correlation of the partners?
+- [Residuals](#checking-residuals-and-outcomes): are the observed outcomes
+  systematically higher or lower than the model predicts, for example for one
+  role or at high values of a predictor?
+- [Outcomes](#checking-outcomes): does the model produce outcomes that are
+  distributed like the observed ones?
 
-::: {.no-invert-dark-mode}
+As an example, let's take the exchangeable model, which treats both partners the
+same, and simulate from it. All three checks reuse these simulations:
 
-```{r check-cross-apim, dev.args = list(bg = "white"), eval = has_glmmTMB, fig.width = 10, fig.height = 6.5, out.width = "100%", fig.alt = "Six predictive-check histograms. Member SDs and partner correlation are in the top row; dyad-average and half-difference summaries are in the bottom row. Red lines mark observed values."}
-# Take the exchangeable model and simulate 1000 response datasets,
-# drawing new dyads.
+```{r simulate-cross-apim, eval = has_glmmTMB}
+# Simulate 1000 response datasets, drawing new dyads.
 apim_simulations <- dyadMLM::simulate_dyad_responses(
   apim_exchangeable_model,
   seed = 123,
   nsim = 1000 # default
 )
+```
 
+We check by gender (`role = gender`), even though the exchangeable model treats
+partners as exchangeable. We do this because role differences the model misses
+can cancel out when all observations are pooled: if one role's outcomes are
+higher than simulated and the other's lower, a pooled check can look fine.
+Any other column that gives each member a fixed role, such as older and younger
+partner, can be checked the same way, and it may sometimes make sense to check
+this for different plausible roles.
+
+### Checking partner dependence {#checking-partner-dependence}
+
+::: {.no-invert-dark-mode}
+
+```{r check-cross-apim, dev.args = list(bg = "white"), eval = has_glmmTMB, fig.width = 10, fig.height = 6.5, out.width = "100%", fig.alt = "Six predictive-check histograms. Member SDs and partner correlation are in the top row; dyad-average and half-difference summaries are in the bottom row. Red lines mark observed values."}
 # Plot the SDs and correlations of the simulated datasets
 # and the observed SDs and correlations in the original data (red lines).
 dyadMLM::check_partner_dependence(
@@ -587,46 +606,40 @@ row shows the same information using dyad averages and half the differences
 between partners. Histograms show simulated values and red lines mark observed
 values. A red line far from most simulations suggests a mismatch.
 
-Here, the restricted model produces a lower partner correlation than observed.
-It also overstates how much the partner differences vary across dyads.
+Here, both SDs lie within the dashed limits, but the exchangeable model produces
+a lower partner correlation than observed. It also overstates how much the
+partner differences vary across dyads. The reason is that women report more
+closeness than men. The model has only one intercept, so this gender difference
+ends up in the residuals and makes the partners look less similar.
+With gender-specific intercepts (`0 + .is_female + .is_male` instead of `1`), the
+estimated residual correlation rises from 0.13 to 0.37, and no line lies outside
+its limits anymore (not shown).
 
-See the [function help](https://pascal-kueng.github.io/dyadMLM/reference/check_partner_dependence.html)
+For intensive longitudinal data, also supply `member` and `time`. See the
+[function help](https://pascal-kueng.github.io/dyadMLM/reference/check_partner_dependence.html)
 for details and interpretation.
 
-## Checking residuals and outcomes {#checking-residuals-and-outcomes}
+### Checking residuals {#checking-residuals-and-outcomes}
 
-Contrary to the standard assumption of linear models of normally distributed
-residuals, in multilevel models, the residuals do not necessarily need to be
-normally distributed. However, ... [@claude what's a good short reason for 
-these checks?]
+Gaussian multilevel models assume normally distributed residuals. Small
+deviations from this often matter little for the fixed effects, especially with
+many dyads. It is more
+important that the residuals show no pattern: if they are higher for one role, or
+change along a predictor, the model misses something, and its estimates can be
+wrong.
 
-We can reuse `apim_simulations` that we just prepared, and pass it into 
-[`dyadMLM::check_dyad_residuals()`](https://pascal-kueng.github.io/dyadMLM/reference/check_dyad_residuals.html) to see whether... [@brief "what does this do"]
-
-We then also pass it into
-[`dyadMLM::check_dyad_outcomes()`](https://pascal-kueng.github.io/dyadMLM/reference/check_dyad_outcomes.html) for .... [brief what does this do]
-
-The residual check uses PIT residuals, which rank each outcome from 0 (low)
-to 1 (high) among its simulated values. The outcome check compares outcome
-distributions and summaries. [@claude, remove these details here?]
-
-We check by gender (`role = gender`), even though the restricted model treats
-partners as exchangeable. We do this because role differences the model misses
-can cancel out when all observations are pooled: if one role's outcomes are
-higher than simulated and the other's lower, a pooled check can look fine.
-
-Any other column that gives each member a fixed role, such as older and younger
-partner, can be checked the same way, and it may sometimes make sense to check
-this for different plausible roles.
+[`dyadMLM::check_dyad_residuals()`](https://pascal-kueng.github.io/dyadMLM/reference/check_dyad_residuals.html)
+looks for such patterns. For each observed outcome, it calculates the share of
+simulated values that are lower (the PIT residual). Values near 1 mean that the
+outcome is higher than the model expects, values near 0 that it is lower. If the
+model fits, all values between 0 and 1 are equally likely. This also works for
+models whose residuals are not expected to be normal, such as count models.
 
 With `predictors`, we add a page of PIT quartiles across the partner's provided
 support. If the model captures the partner effect, the quartiles stay near their
 dashed lines at 0.25, 0.5, and 0.75 for all levels of partner support. With a
 missing or misspecified partner effect, they move away from these lines as
-partner support changes. [claude, should we maybe first only show the residuals
-and that explanation, and then only the outcomes check and that explanation?
-but briefly at the start of the check section list all 3 checks and link to the
-sections?]
+partner support changes.
 
 ::: {.no-invert-dark-mode}
 
@@ -642,6 +655,19 @@ dyadMLM::check_dyad_residuals(
 
 :::
 
+Look for flags (red curves outside their blue envelopes, or red lines outside
+their dashed limits) that form a pattern across plots. Here, women's observed
+closeness is higher than simulated and men's closeness is lower, in the QQ
+plots and the PIT quartiles. For men, the gap grows at high predicted outcomes,
+as well as at high partner support. Mean PIT distance stays within its limits.
+
+### Checking outcomes {#checking-outcomes}
+
+[`dyadMLM::check_dyad_outcomes()`](https://pascal-kueng.github.io/dyadMLM/reference/check_dyad_outcomes.html)
+compares the outcomes themselves: the whole distribution, how much they vary
+around the predictions, and the largest deviation from a prediction. For count
+models, it also compares the number of zeros.
+
 ::: {.no-invert-dark-mode}
 
 ```{r check-outcomes-apim, dev.args = list(bg = "white"), eval = has_glmmTMB, dev = "png", fig.ext = "png", dpi = 96, fig.width = 10, fig.height = 12, out.width = "100%", fig.alt = "Outcome checks for women and men: outcome ECDFs in the top row, then histograms of the response SD and the largest absolute deviation. Red marks observed values."}
@@ -655,29 +681,31 @@ dyadMLM::check_dyad_outcomes(
 
 :::
 
-Look for flags (red curves outside their blue envelopes, or red lines outside
-their dashed limits) that form a pattern across plots. Here, women's observed
-closeness is higher than simulated and men's closeness is lower, in the QQ
-plots, the PIT quartiles, and the outcome ECDFs. For men, the gap grows at high
-predicted outcomes, as well as at high partner support. Mean PIT distance,
-response SDs, and largest absolute deviations stay within their limits. These
-panels mainly react to spread, so the model seems to reproduce how much
-closeness varies around its predictions. The pattern suggests that the model
-omits relevant gender differences, at least in mean closeness.
+Again, women's closeness is higher than simulated and men's is lower (first row).
+The response SDs and largest absolute deviations stay within their limits, so the
+model seems to reproduce how much closeness varies around its predictions.
 
-Adding gender-specific intercepts (`0 + .is_female + .is_male` instead of `1`)
-makes the actor estimate smaller and the partner estimate larger. Women provide
-slightly more support than men here, so the omitted gender difference in mean
-closeness had shifted both estimates. Rechecking this model (not shown) flags only
+### What the checks tell us together
+
+The pattern suggests that the model omits relevant gender differences, at least
+in mean closeness.
+
+Adding gender-specific intercepts also makes the actor estimate smaller and the
+partner estimate larger. Women provide slightly more support than men here, so
+the omitted gender difference in mean closeness had shifted both estimates. Rechecking this model (not shown) flags only
 men's PIT quartiles across predicted outcomes. The distinguishable APIM, which
 also lets actor and partner effects and residual variances differ by gender,
 shows no flags. The
 [simulation study](https://pascal-kueng.github.io/dyadMLM/articles/distribution-checks.html)
 shows how often these panels flag correct and mismatched models.
 
-If you know [DHARMa](https://CRAN.R-project.org/package=DHARMa): the uniform QQ
-plot and the PIT quartiles across predicted outcomes use the same principle as
-its residual plots and are read the same way. Two things differ:
+<details>
+<summary>If you know DHARMa: what is the same and what differs</summary>
+
+The uniform QQ plot and the PIT quartiles across predicted outcomes use the same
+principle as the residual plots of
+[DHARMa](https://CRAN.R-project.org/package=DHARMa) and are read the same way.
+Two things differ:
 
 1. Our simulations redraw all random effects. DHARMa's default (since version
    0.5.0) holds them at their fitted values and redraws only the residual
@@ -691,6 +719,8 @@ its residual plots and are read the same way. Two things differ:
    independent residuals.
 
 See [why we do not use DHARMa directly](https://pascal-kueng.github.io/dyadMLM/articles/distribution-checks.html#why-not-use-dharma-directly).
+
+</details>
 
 
 ## Intensive longitudinal APIMs
