@@ -623,11 +623,12 @@ for details and interpretation.
 
 ### Checking residuals {#checking-residuals-and-outcomes}
 
-Gaussian multilevel models assume normally distributed residuals. Small
-deviations from this often matter little for the fixed effects, especially with
-many dyads. It is more important that the residuals show no pattern: if they are
-higher for one role, or change along a predictor, the model misses something, and
-its estimates can be wrong.
+In Gaussian multilevel models, the residuals should be normally distributed, even
+if they are correlated between partners. In generalized models, such as count
+models, this is not expected. Small deviations from normality often matter little
+for the fixed effects, especially with many dyads. It is more important that the
+residuals show no pattern: if they are higher for one role, or change along a
+predictor, the model misses something, and its estimates can be wrong.
 
 [`dyadMLM::check_dyad_residuals()`](https://pascal-kueng.github.io/dyadMLM/reference/check_dyad_residuals.html)
 looks for exactly such patterns. For each observed outcome, it computes the share
@@ -635,8 +636,7 @@ of simulated values that are lower than it (called the PIT residual). A PIT
 residual near 1 means that the outcome is higher than the model expects, and a
 PIT residual near 0 means that it is lower. If the model fits, all values between
 0 and 1 are equally likely, so all PIT residuals together should follow a uniform
-(flat) distribution. This also works for models whose residuals are not expected
-to be normal, such as generalized models (e.g., count models). It is the same
+(flat) distribution. This also works for generalized models. It is the same
 approach as in the DHARMa package [@hartigDHARMaResidualDiagnostics2026].
 
 <details>
