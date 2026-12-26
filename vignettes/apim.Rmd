@@ -682,17 +682,20 @@ dyadMLM::check_dyad_residuals(
 
 :::
 
-Look for flags (red curves outside their blue envelopes, or red lines outside
-their dashed limits) that form a pattern across plots. Here, women's observed
-closeness is higher than simulated and men's closeness is lower, in the QQ
-plots and the PIT quartiles. For men, the gap grows at high predicted outcomes,
-as well as at high partner support. Mean PIT distance stays within its limits.
+Look for flags (red curves outside their blue envelopes, or red lines outside the
+central 95% of simulated values) that form a pattern across multiple plots (a
+single flag does not always tell us much). Here, women's observed closeness is
+higher than simulated and men's closeness is lower, in the QQ plots and the PIT
+quartiles. For men, the plots show that the gap grows at high predicted outcomes,
+as well as at high support levels of the partner. Together, these plots indicate
+a misspecification of the model.
 
 ### Checking outcomes {#checking-outcomes}
 
 [`dyadMLM::check_dyad_outcomes()`](https://pascal-kueng.github.io/dyadMLM/reference/check_dyad_outcomes.html)
-compares the outcomes themselves: the whole distribution, how much they vary
-around the predictions, and the largest deviation from a prediction. For count
+compares the simulated outcomes to the observed outcomes directly: whether the
+whole distribution looks the same, how much the outcomes vary around the model
+predictions, and how large the largest deviation from a prediction is. For count
 models, it also compares the number of zeros.
 
 ::: {.no-invert-dark-mode}
@@ -708,21 +711,22 @@ dyadMLM::check_dyad_outcomes(
 
 :::
 
-Again, women's closeness is higher than simulated and men's is lower (first row).
-The response SDs and largest absolute deviations stay within their limits, so the
-model seems to reproduce how much closeness varies around its predictions.
+Again, women's closeness in the observed data is higher than simulated, whereas
+men's observed closeness is lower than simulated (first row). The SDs of closeness
+around the predictions and the largest absolute deviations stay within the central
+95% of simulated values, so the model seems to reproduce how much closeness varies
+around its predictions.
 
 ### What the checks tell us together
 
 The pattern suggests that the model omits relevant gender differences, at least
 in mean closeness.
 
-Adding gender-specific intercepts also makes the actor estimate smaller and the
-partner estimate larger. Women provide slightly more support than men here, so
-the omitted gender difference in mean closeness had shifted both estimates.
-Rechecking this model (not shown) flags only men's PIT quartiles across predicted
-outcomes. The distinguishable APIM, which also lets actor and partner effects and
-residual variances differ by gender, shows no flags. The
+When we add gender-specific intercepts, the actor estimate shrinks and the partner
+estimate grows. Women provide slightly more support than men here, so the omitted
+gender difference in mean closeness had shifted both estimates. The
+distinguishable APIM, which also lets actor and partner effects and residual
+variances differ by gender, shows no flags in any of the checks (not shown). The
 [simulation study](https://pascal-kueng.github.io/dyadMLM/articles/distribution-checks.html)
 shows how often these panels flag correct and mismatched models.
 
