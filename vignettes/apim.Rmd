@@ -623,12 +623,14 @@ for details and interpretation.
 
 ### Checking residuals {#checking-residuals-and-outcomes}
 
-In Gaussian multilevel models, the residuals should be normally distributed, even
-if they are correlated between partners. In generalized models, such as count
-models, this is not expected. Small deviations from normality often matter little
-for the fixed effects, especially with many dyads. It is more important that the
-residuals show no pattern: if they are higher for one role, or change along a
-predictor, the model misses something, and its estimates can be wrong.
+In Gaussian multilevel models, the residuals should be normally distributed. In
+generalized models, such as count models, this is not expected. Small deviations
+from normality often matter little for the fixed effects, especially with many
+dyads [@kniefViolatingNormalityAssumption2021;
+@schielzethRobustnessLinearMixedeffects2020]. It is more important that the
+residuals show no pattern [@gelmanRegressionOtherStories2020, section 11.1]. For
+instance, if they are higher for one role, or change along a predictor, the model
+misses something, and its estimates can be wrong.
 
 [`dyadMLM::check_dyad_residuals()`](https://pascal-kueng.github.io/dyadMLM/reference/check_dyad_residuals.html)
 looks for exactly such patterns. For each observed outcome, it computes the share
