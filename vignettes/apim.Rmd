@@ -735,7 +735,7 @@ variances differ by gender, shows no flags in any of the checks (not shown). The
 shows how often these panels flag correct and mismatched models.
 
 
-## Intensive longitudinal APIMs
+# Intensive longitudinal APIMs
 
 For longitudinal APIMs, time-varying predictors are decomposed into
 within-person and between-person components before actor and partner variables
@@ -752,7 +752,7 @@ which can bias between-person estimates
 [@gottfredsonStraightforwardApproachCoping2019].
 
 
-### Concurrent ILD Gaussian APIM for distinguishable dyads
+## Concurrent ILD Gaussian APIM for distinguishable dyads
 
 The decomposition above can be combined with role-specific effects. We first
 retain the female-male distinction when preparing the data:
@@ -835,7 +835,7 @@ This removes the warning and is still negligible for the variance-covariance
 matrix we model with the random effects. This setting does not hide real
 problems.
 
-#### Random slopes
+### Random slopes
 
 For example, role-specific within-person actor random slopes can be added by
 replacing the stable dyad-level block above with:
@@ -854,7 +854,7 @@ us(
 This block estimates the covariance among the two role-specific random
 intercepts and actor slopes.
 
-### Concurrent ILD Gaussian APIM for exchangeable dyads
+## Concurrent ILD Gaussian APIM for exchangeable dyads
 
 In longitudinal Gaussian exchangeable APIMs, the sum-and-difference approach
 [@delrosarioPracticalGuideSpecifying2025] with a shared and a deviation block,
@@ -930,7 +930,7 @@ carryover.
 The `cwp` terms compare a member's occasions with that member's own average.
 Stable differences between persons or dyads therefore cannot produce them.
 
-#### Extension to exchangeable random slopes {#exchangeable-random-slope-back-transformation}
+### Extension to exchangeable random slopes {#exchangeable-random-slope-back-transformation}
 
 For a focused random-slope demonstration, we branch from the concurrent base
 model and replace its stable intercept blocks with shared and deviation
@@ -971,7 +971,7 @@ The same shared/deviation back-transformation described above applies
 separately to every random slope. It also applies to covariances among the
 random intercept, actor slope, and partner slope.
 
-#### Testing random-effect constraints {#fitted-constraints-and-omitted-blocks}
+### Testing random-effect constraints {#fitted-constraints-and-omitted-blocks}
 
 The random-slope model above estimates both a shared and a deviation actor
 random slope. We can first test a smaller model that omits only the actor random
@@ -1051,14 +1051,14 @@ the smaller model somewhat too often
 [@selfAsymptoticPropertiesMaximum1987; @stramVarianceComponentsTesting1994].
 
 
-### Autocorrelation across days {#residual-autocorrelation}
+## Autocorrelation across days {#residual-autocorrelation}
 
 The dyad-day blocks in the models above allow the partners' residuals to covary
 within a day, but they do not describe persistence across days. We start with
 exchangeable dyads, because `glmmTMB` can fit a full first-order vector
 autoregression (VAR(1)) for them.
 
-#### Exchangeable dyads {#exchangeable-residual-ar1}
+### Exchangeable dyads {#exchangeable-residual-ar1}
 
 We add two AR(1) processes per couple: one for what both partners share, and one
 for how they deviate from it in opposite directions:
@@ -1114,7 +1114,7 @@ stats::cov2cor(whole_same_day) # partner correlation
 
 Report this value as the same-day residual partner correlation.
 
-#### Distinguishable dyads {#distinguishable-residual-ar1}
+### Distinguishable dyads {#distinguishable-residual-ar1}
 
 For distinguishable dyads, a full residual VAR(1) or RDSEM would give each role
 its own persistence and each direction its own carryover
@@ -1169,7 +1169,7 @@ two more parameters and can be harder to fit, so check that they converge. The
 exchangeable model above is not nested in them, so do not use
 `compare_nested_models()` to test distinguishability with them.
 
-#### Unequally spaced occasions {#unequal-spacing-ou}
+### Unequally spaced occasions {#unequal-spacing-ou}
 
 `ar1()` assumes equally spaced occasions and goes by position. This works, for
 instance, for daily diary data with one report per day at around the same time
@@ -1194,7 +1194,7 @@ ou(0 + elapsed_time | coupleID) +
 ou(0 + .member_contrast_arbitrary:elapsed_time | coupleID)
 ```
 
-### When carryover is the research question {#dynamic-models}
+## When carryover is the research question {#dynamic-models}
 
 Residual AR(1) and lagged-outcome models answer different questions. The AR(1)
 terms above retain the concurrent APIM mean model while describing residual
@@ -1296,7 +1296,7 @@ Or return to the
 [online package overview](https://pascal-kueng.github.io/dyadMLM/).
 
 
-## References
+# References
 
 ::: {#refs}
 :::
