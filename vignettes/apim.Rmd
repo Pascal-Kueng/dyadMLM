@@ -395,15 +395,15 @@ everything we need, including the column `.member_contrast_arbitrary`:
 ```{r fit-cross-distinguishability, eval = has_glmmTMB}
 apim_exchangeable_model <- glmmTMB::glmmTMB(
   closeness ~
-    
+
     # Pooled single intercept
     1 +
-    
+
     # Pooled single actor and partner effects
     .provided_support_gmc_actor +
     .provided_support_gmc_partner +
-    
-    # Residual variance covariance matrix via the shared/deviation
+
+    # Residual variance-covariance matrix via the shared/deviation
     # specification in two uncorrelated blocks
     us(1 | coupleID) +
     us(0 + .member_contrast_arbitrary | coupleID),
