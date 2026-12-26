@@ -574,9 +574,9 @@ apim_simulations <- dyadMLM::simulate_dyad_responses(
 )
 ```
 
-We check by gender (`role = gender`), even though the exchangeable model treats
-partners as exchangeable. We do this because role differences the model misses
-can cancel out when all observations are pooled: if one role's outcomes are
+We check by gender (`role = gender`), even though the exchangeable model does not
+distinguish between the partners. We do this because role differences the model
+misses can cancel out when all observations are pooled: if one role's outcomes are
 higher than simulated and the other's lower, a pooled check can look fine.
 Any other column that gives each member a fixed role, such as older and younger
 partner, can be checked the same way, and it may sometimes make sense to check
@@ -690,6 +690,9 @@ higher than simulated and men's closeness is lower, in the QQ plots and the PIT
 quartiles. For men, the plots show that the gap grows at high predicted outcomes,
 as well as at high support levels of the partner. Together, these plots indicate
 a misspecification of the model.
+
+The mean PIT distance shows whether the residuals are more or less spread out than
+the model expects. Here, it lies within the central 95% for both roles.
 
 ### Checking outcomes {#checking-outcomes}
 
