@@ -646,16 +646,15 @@ The uniform QQ plots and the PIT quartiles across predicted outcomes below are
 read the same way as the residual plots of
 [DHARMa](https://CRAN.R-project.org/package=DHARMa). Two things differ:
 
-1. Our simulations redraw all random effects. DHARMa's default (since version
-   0.5.0) holds them at their fitted values and redraws only the residual
-   variation. In APIMs fitted with `dispformula = ~ 0`, as here, the random
-   effects absorb all residual variation, so these simulations would reproduce
-   the data almost exactly. Redrawing all random effects also keeps partner
-   dependence in the reference.
-2. The blue envelopes are global envelopes [@myllymakiGlobalEnvelopeTests2017]
-   built from whole simulated datasets, which keep the fitted partner and time
-   dependence. They are an alternative to DHARMa's tests, which assume
-   independent residuals.
+1. In APIMs fitted with `dispformula = ~ 0`, as here, the random effects act as
+   the residuals. DHARMa's default (since version 0.5.0) keeps them at their
+   fitted values, so its simulations would almost exactly reproduce the data and
+   could hardly reveal any misfit. Our simulations redraw all random effects,
+   which also keeps the partner dependence.
+2. DHARMa's statistical tests assume independent residuals. The blue envelopes in
+   dyadMLM are *global envelopes* [see @myllymakiGlobalEnvelopeTests2017] built
+   from whole simulated datasets. They therefore account for the partner and time
+   dependence, as estimated by the model.
 
 See the [article on distribution checks](https://pascal-kueng.github.io/dyadMLM/articles/distribution-checks.html#why-not-use-dharma-directly)
 for more details.
