@@ -48,7 +48,8 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="dyadmlm-development-version">dyadMLM (development version)<a class="anchor" aria-label="anchor" href="#dyadmlm-development-version"></a></h2>
-<ul><li>
+<ul><li><p><code><a href="../reference/simulate_dyad_responses.html">simulate_dyad_responses()</a></code> and the predictive checks now support <code><a href="https://rdrr.io/r/stats/family.html" class="external-link">binomial()</a></code> models with one 0/1 outcome per row (numeric, logical, or a two-level factor). The outcome check shows bars for 0 and 1. Grouped binomial responses and proportions remain unsupported (<a href="https://github.com/Pascal-Kueng/dyadMLM/issues/78" class="external-link">#78</a>).</p></li>
+<li>
 <p><code><a href="../reference/recover_exchangeable_covariance.html">recover_exchangeable_covariance()</a></code> now adds up all random effects of a dyad. You can leave out or split shared and difference blocks (a warning lists what is missing) (<a href="https://github.com/Pascal-Kueng/dyadMLM/issues/176" class="external-link">#176</a>).</p>
 <ul><li>A new argument <code>dyad</code> is now required, e.g., <code>recover_exchangeable_covariance(model, dyad = coupleID)</code>.</li>
 <li>

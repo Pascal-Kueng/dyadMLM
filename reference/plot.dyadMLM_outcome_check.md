@@ -44,19 +44,21 @@ plot(x, ask = NULL, panels = TRUE, ...)
 
 The first row compares outcome distributions. Ordinal responses use bars
 for all defined categories, with separate 95% ranges per category, so
-one red point outside can occur by chance. Other outcomes show the
-proportion at or below each value (ECDF) for the observations and up to
-30 simulated datasets. These simulated curves are not an envelope, so
-short stretches of the observed curve outside them are common, even for
-a correct model.
+one red point outside can occur by chance. Binary responses use bars for
+0 and 1. Their proportions add up to 1, so both points fall outside
+together. Other outcomes show the proportion at or below each value
+(ECDF) for the observations and up to 30 simulated datasets. These
+simulated curves are not an envelope, so short stretches of the observed
+curve outside them are common, even for a correct model.
 
 The remaining rows compare the response SD (standard deviation of
 outcome minus prediction), the largest absolute deviation from
 prediction, and, when the composition has simulated zeros (or observed
-zeros, for count and Tweedie families), the number of zeros. The SD
-includes random effects, so it does not isolate the model's residual
-variance or dispersion parameter. For complete cross-sectional dyads
-with distinct roles, these SDs match the role SDs of
+zeros, for count and Tweedie families), the number of zeros. Binary
+outcomes show zeros in the first row instead. The SD includes random
+effects, so it does not isolate the model's residual variance or
+dispersion parameter. For complete cross-sectional dyads with distinct
+roles, these SDs match the role SDs of
 [`check_partner_dependence()`](https://pascal-kueng.github.io/dyadMLM/reference/check_partner_dependence.md)
 with its default `response = "model-centred"`. A largest absolute
 deviation below the left limit means the data have smaller extremes than

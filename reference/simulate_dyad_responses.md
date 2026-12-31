@@ -63,6 +63,9 @@ Supports unweighted `glmmTMB` models with the following families:
 
 - [`gaussian()`](https://rdrr.io/r/stats/family.html)
 
+- [`binomial()`](https://rdrr.io/r/stats/family.html) with one 0/1
+  outcome per row
+
 - [`poisson()`](https://rdrr.io/r/stats/family.html),
   [`glmmTMB::compois()`](https://rdrr.io/pkg/glmmTMB/man/nbinom2.html),
   [`glmmTMB::genpois()`](https://rdrr.io/pkg/glmmTMB/man/nbinom2.html),
@@ -107,6 +110,11 @@ Zero-inflated and hurdle versions are supported where available. Checks
 describe the combined response, including zeros, rather than each model
 component separately. Good agreement does not establish that the zero
 and response components each fit well.
+
+Binary outcomes can be numeric 0/1, logical, or a two-level factor. As
+in glmmTMB, `FALSE` and the first factor level are scored 0, and the
+other value 1. Grouped binomial responses, such as
+`cbind(successes, failures)`, and proportions are not supported.
 
 Ordinal checks use category scores `1, 2, ..., K` in their fitted order,
 matching [glmmTMB's
