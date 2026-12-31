@@ -93,7 +93,7 @@ happens with very many dyads (thousands rather than hundreds).
 
 In binary models with one answer per person, glmmTMB also tends to
 underestimate the dyad variance, and the partner check can flag a correct
-model with about 1,000 dyads. When one answer is rare (about 10\%), glmmTMB
+model with about 1,000 dyads. When 0 or 1 is rare (about 10\%), glmmTMB
 tends to overestimate the dyad variance instead, and such flags can occur
 with only 100 dyads.
 
