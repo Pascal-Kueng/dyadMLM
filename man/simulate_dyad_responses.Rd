@@ -91,10 +91,11 @@ overdispersed count models. Simulations then show less partner dependence
 than the data, so the partner check can flag a correct model. This mainly
 happens with very many dyads (thousands rather than hundreds).
 
-In binary models, glmmTMB also tends to underestimate the dyad variance, and
-the partner check can flag a correct model with about 1,000 dyads. When one
-answer is rare, glmmTMB tends to overestimate the dyad variance instead, and
-such flags can occur with only 100 dyads.
+In binary models with one answer per person, glmmTMB also tends to
+underestimate the dyad variance, and the partner check can flag a correct
+model with about 1,000 dyads. When one answer is rare (about 10\%), glmmTMB
+tends to overestimate the dyad variance instead, and such flags can occur
+with only 100 dyads.
 
 The model's fitted link is used for prediction and simulation. Predictions
 and simulated responses must be finite.

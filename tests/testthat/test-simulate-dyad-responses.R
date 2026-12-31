@@ -433,16 +433,24 @@ test_that("unsupported predictive-check inputs fail clearly", {
   expect_error(simulate_dyad_responses(weighted_model), "unweighted models")
 
   weighted_binary_model <- glmmTMB::glmmTMB(
-    as.numeric(outcome > 1) ~ 1, data = model$frame,
-    weights = rep(c(1, 2), 20), family = stats::binomial()
+    as.numeric(outcome > 1) ~ 1,
+    data = model$frame,
+    weights = rep(c(1, 2), 20),
+    family = stats::binomial()
   )
-  expect_error(simulate_dyad_responses(weighted_binary_model),
-               "unweighted models", fixed = TRUE)
+  expect_error(
+    simulate_dyad_responses(weighted_binary_model),
+    "unweighted models",
+    fixed = TRUE
+  )
 
   unsupported_model <- model
   unsupported_model$modelInfo$family$family <- "betabinomial"
-  expect_error(simulate_dyad_responses(unsupported_model),
-               "Unsupported family", fixed = TRUE)
+  expect_error(
+    simulate_dyad_responses(unsupported_model),
+    "Unsupported family",
+    fixed = TRUE
+  )
 
   reml_model <- glmmTMB::glmmTMB(
     outcome ~ predictor + (1 | dyad), data = model$frame, REML = TRUE
