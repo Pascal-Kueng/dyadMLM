@@ -30,7 +30,7 @@ flags. \code{plot()} redraws a check saved with \code{plot = FALSE}.
 
 The first row compares outcome distributions. Ordinal responses use bars for
 all defined categories, with separate 95\% ranges per category, so one red
-point outside can occur by chance. Binary responses use bars for 0 and 1.
+point outside can occur by chance. Binary outcomes use bars for 0 and 1.
 Their proportions add up to 1, so both points fall outside together. Other
 outcomes show the proportion at or below each value (ECDF) for the
 observations and up to 30 simulated datasets.
