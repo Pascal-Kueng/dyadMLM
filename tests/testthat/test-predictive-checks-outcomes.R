@@ -116,6 +116,34 @@ test_that("ordinal outcomes use role proportions and all declared categories", {
 })
 
 
+test_that("binary outcomes use bars for 0 and 1 without a zero count", {
+  simulations <- distribution_check_fixture()
+  simulations$observed_response <- c(0, 1, 1, 0, 1, 1, 0, 0, 1, 1, 1, 0)
+  simulations$simulated_responses <- matrix(as.numeric(sin(seq_len(40 * 12)) > 0), 40)
+  attr(simulations, "dyadMLM") <- list(family = "binomial")
+  composition <- check_dyad_outcomes(simulations, "dyad", "role", plot = FALSE)$compositions[[1]]
+  expect_equal(composition$distribution$labels, 0:1)
+  for (role in c("A", "B")) {
+    rows <- which(simulations$model_frame$role == role)
+    expect_equal(composition$distribution$roles[[role]]$observed,
+                 tabulate(simulations$observed_response[rows] + 1, nbins = 2) / 6)
+    expect_identical(rownames(composition$statistics[[role]]),
+                     c("Response SD", "Largest absolute deviation"))
+  }
+
+  # Two-level factor responses keep their level names.
+  simulations$model_frame <- data.frame(
+    response = factor(c("no", "yes")[simulations$observed_response + 1]),
+    simulations$model_frame
+  )
+  grDevices::pdf(NULL, width = 12, height = 10)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  distribution <- check_dyad_outcomes(simulations, role = NULL,
+                                      ask = FALSE)$compositions[[1]]$distribution
+  expect_identical(distribution$labels, c("no", "yes"))
+})
+
+
 test_that("outcome check warns when fewer than 39 simulated datasets cannot flag anything", {
   simulations <- distribution_check_fixture()
   simulations$simulated_responses <- simulations$simulated_responses[1:20, , drop = FALSE]
