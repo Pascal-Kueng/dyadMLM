@@ -12,7 +12,7 @@ known_covariance_simulator <- function(prepared_data, study_condition, family_na
   parameters$beta <- as.numeric(qr.solve(fixed_design,
     true_fixed_predictor(prepared_data) + margin$mean_intercept))
   covariance <- true_latent_covariance(study_condition)
-  # Same-role blocks use shared and difference effects. The mixed block uses two roles.
+  # Same-role blocks use shared and deviation effects. The mixed block uses two roles.
   parameters$theta <- c(
     log(sqrt((covariance$first_variance[1] + covariance$covariance[1]) / 2)),
     log(sqrt((covariance$first_variance[1] - covariance$covariance[1]) / 2)),

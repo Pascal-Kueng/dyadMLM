@@ -92,12 +92,13 @@ Checked together, all summaries agree, as expected: the model estimates exactly
 these pooled summaries. Supplying `role` checks each composition with the same
 simulations.
 
-```{r mixed-compositions, fig.alt=c("Female-female dyads: all summaries lie within their simulated ranges.", "Female-male dyads: the observed female SD lies above its range.", "Male-male dyads: the observed SDs lie below their ranges.")}
+```{r mixed-compositions, fig.alt=c("Female-female dyads: all summaries lie within their simulated ranges.", "Female-male dyads: the observed correlation between dyad averages and role differences lies above its range.", "Male-male dyads: all summaries lie within their simulated ranges.")}
 check_partner_dependence(pooled_simulations, dyad = coupleID, role = gender)
 ```
 
-The model underestimates female variability in female-male dyads and
-overestimates variability in male-male dyads. A mismatch does not show its cause:
+In female-male dyads, the correlation between dyad averages and role differences
+is higher than simulated: women vary more than men, which the model does not
+allow. A mismatch does not show its cause:
 omitted predictors can produce it too. Here, adding support effects separately
 for women and men brings every composition summary within its range, with the
 same covariance structure:

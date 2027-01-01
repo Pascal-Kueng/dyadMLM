@@ -137,7 +137,7 @@
     ),
     random_effects = paste(
       "Represent the exchangeable residual covariance with a shared block",
-      "(1 | couple_id) and a difference block",
+      "(1 | couple_id) and a deviation block",
       "(0 + .member_contrast_arbitrary | couple_id)."
     ),
     example_code = paste(

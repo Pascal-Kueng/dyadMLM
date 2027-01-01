@@ -48,21 +48,21 @@ fixed_targets <- function(condition) {
 
 covariance_from_sds <- function(sds, correlation) diag(sds) %*% correlation %*% diag(sds)
 
-member_covariance <- function(shared, difference) {
-  rbind(cbind(shared + difference, shared - difference),
-        cbind(shared - difference, shared + difference))
+member_covariance <- function(shared, deviation) {
+  rbind(cbind(shared + deviation, shared - deviation),
+        cbind(shared - deviation, shared + deviation))
 }
 
 covariance_targets <- function(condition) {
   shared_cor <- matrix(c(1, .25, -.15, .25, 1, .20, -.15, .20, 1), 3)
-  difference_cor <- matrix(c(1, -.20, .15, -.20, 1, -.25, .15, -.25, 1), 3)
+  deviation_cor <- matrix(c(1, -.20, .15, -.20, 1, -.25, .15, -.25, 1), 3)
   shared <- covariance_from_sds(c(.70, .22, .18), shared_cor)
-  difference <- covariance_from_sds(c(.90, .16, .24), difference_cor)
+  deviation <- covariance_from_sds(c(.90, .16, .24), deviation_cor)
   fm <- covariance_from_sds(c(1.05, .28, .20, .80, .20, .32),
     kronecker(matrix(c(1, -.25, -.25, 1), 2), shared_cor))
-  ff <- member_covariance(shared, difference)
+  ff <- member_covariance(shared, deviation)
   # A different same-sex covariance tests that composition blocks remain separate.
-  mm <- member_covariance(1.4 * difference, .6 * shared)
+  mm <- member_covariance(1.4 * deviation, .6 * shared)
   stable <- list(female_x_male = fm, female_x_female = ff, male_x_male = mm, same_sex = ff)
   occasion <- list(female_x_male = matrix(c(1.2^2, .24, .24, .8^2), 2),
     female_x_female = matrix(c(1, -.30, -.30, 1), 2),
@@ -163,7 +163,7 @@ generate_recovery_data <- function(condition, dataset_seed) {
   prepared
 }
 
-# These are the vignette's distinct-role and shared/difference blocks.
+# These are the vignette's distinct-role and shared/deviation blocks.
 random_blocks <- function(condition) {
   blocks <- list()
   for (component in if (condition$n_occasions == 1L) "residual" else c("stable", "occasion")) {
@@ -175,7 +175,7 @@ random_blocks <- function(condition) {
       bases <- if (composition == "female_x_male") {
         list(member = paste0(".is_", composition, c("_female", "_male")))
       } else list(shared = paste0(".is_", composition),
-        difference = paste0(".member_contrast_", composition, "_arbitrary"))
+        deviation = paste0(".member_contrast_", composition, "_arbitrary"))
       for (coding in names(bases)) {
         coefficients <- unlist(lapply(bases[[coding]], function(base) {
           paste0(base, ifelse(predictors == "", "", paste0(":", predictors)))

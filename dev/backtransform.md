@@ -22,7 +22,7 @@ recover_exchangeable_covariance(model)
 Extraction, matching, structural-zero alignment, and the numerical
 back-transformation are implemented for `glmmTMB` and single-response
 `brmsfit` models. `recover_exchangeable_covariance()` returns one named
-member-level covariance result per matched shared/difference block pair; its
+member-level covariance result per matched shared/deviation block pair; its
 returned S3 class is `exchangeable_covariance`.
 
 ## Purpose
@@ -31,12 +31,12 @@ Exchangeable DIMs and APIMs represent the two members' residuals through two
 independent random-effect blocks:
 
 - a **shared residual block**, which moves both members in the same direction;
-- a **difference residual block**, identified by a `dyadMLM` `.member_contrast_*`
+- a **deviation residual block**, identified by a `dyadMLM` `.member_contrast_*`
   column, which moves them in opposite directions.
 
 The fitted variances of these blocks are useful computationally but are not the
 usual member-level residual variance and covariance. The helper converts every
-valid fitted shared/difference pair back to:
+valid fitted shared/deviation pair back to:
 
 - the residual variance of member 1;
 - the residual variance of member 2;
@@ -53,7 +53,7 @@ transformation is not a pure orthonormal rotation.
 ## Mathematical definition
 
 For a supported scalar pair, let $u_{S,j}$ be the shared residual and
-$u_{D,j}$ the difference residual for dyad $j$. The arbitrary member labels
+$u_{D,j}$ the deviation residual for dyad $j$. The arbitrary member labels
 are defined by
 
 $$
@@ -62,7 +62,7 @@ u_{1j} = u_{S,j} + u_{D,j},
 u_{2j} = u_{S,j} - u_{D,j}.
 $$
 
-The standard exchangeable parameterization fits the shared and difference
+The standard exchangeable parameterization fits the shared and deviation
 blocks separately, so
 
 $$
@@ -137,7 +137,7 @@ for discovering blocks and extracting `Sigma_score`.
 ## Public scope for v0.1.0
 
 The function supports fitted `glmmTMB` and single-response `brmsfit` models
-containing one or more shared/difference random-effect pairs. The common block
+containing one or more shared/deviation random-effect pairs. The common block
 representation already supports:
 
 - one or multiple exchangeable compositions;
@@ -153,7 +153,7 @@ representation already supports:
 
 The first version does not support:
 
-- a shared and difference coordinate placed in the same correlated block;
+- a shared and deviation coordinate placed in the same correlated block;
 - multivariate `brms` models;
 - separate composition-specific `unstr()` structures for mixed dyad types in a
   standard single-response `brms` model;
@@ -247,7 +247,7 @@ Call this the *shared block* even when its model term is an intercept.
 
 ### Pairing rules
 
-A difference and shared block form a valid pair only when all applicable rules
+A deviation and shared block form a valid pair only when all applicable rules
 hold:
 
 1. They have the same grouping expression.
@@ -255,7 +255,7 @@ hold:
    permitted single-composition intercept.
 3. They are separate random-effect terms, and are therefore fitted as
    independent blocks.
-4. After removing the shared/difference indicator, their term sets are
+4. After removing the shared/deviation indicator, their term sets are
    identical. Formula order may differ.
 5. On `model$frame`, the support agrees when both raw columns are retained:
 
@@ -273,7 +273,7 @@ produce separate results for `coupleID` and `coupleID:diaryday`.
 Every discovered `.member_contrast_*` block must match exactly one shared
 block. Stop on zero or multiple candidates; never silently drop or guess an
 ambiguous block. If the model contains no supported `.member_contrast_*` block,
-explain that no exchangeable shared/difference residual structure was found.
+explain that no exchangeable shared/deviation residual structure was found.
 
 ### Renaming policy
 
@@ -298,9 +298,9 @@ blocks; the two indicators define how their coefficients map to common
 intercept and slope terms.
 
 `difference_indicator` is required when `difference` selects a fitted block.
-When `difference = NULL`, it may be omitted because no difference coordinate
+When `difference = NULL`, it may be omitted because no deviation coordinate
 needs to be parsed or validated. Supplying it remains useful for checking
-whether a compatible difference block was fitted despite the claimed omission.
+whether a compatible deviation block was fitted despite the claimed omission.
 
 Automatic matching accepts only identical term sets. Exact supplied pairs may
 have terms on only one side; missing positions are stored as `NA` term indices
@@ -308,7 +308,7 @@ and later padded with zeros. Setting `shared = NULL` or `difference = NULL` is
 reserved for a whole block that was absent from the fitted formula. Unlisted
 blocks are otherwise ignored. The function warns whenever a whole block is set
 to `NULL`. This reports a constraint already imposed by the fitted model; the
-back-transformation does not impose it. An omitted difference block means that
+back-transformation does not impose it. An omitted deviation block means that
 both members have identical random effects for those terms, whereas an omitted
 shared block means that they have equal-magnitude, opposite-sign random effects.
 
@@ -319,7 +319,7 @@ The implemented extraction and matching layer validates:
 - a supported `glmmTMB` or single-response `brmsfit` model;
 - backend block/covariance alignment;
 - supported `brms` random-effect structures;
-- one unambiguous shared block per automatically discovered difference block;
+- one unambiguous shared block per automatically discovered deviation block;
 - exact block selection, grouping-factor agreement, and non-reuse for supplied
   pairs;
 - valid indicators in every selected coefficient;
@@ -340,7 +340,7 @@ unstable rather than preventing the transformation.
 ## Return value
 
 Return a named list with one element per matched block pair. The element name
-reproduces the recognizable shared and difference terms so users can connect
+reproduces the recognizable shared and deviation terms so users can connect
 the result to their formula. Use an explicit `<omitted>` label for an absent
 side.
 
@@ -370,7 +370,7 @@ Keep formula discovery, estimate extraction, and mathematics separate:
 fitted model
   -> engine-specific formula and covariance adapter
   -> common normalized random-term table
-  -> common shared/difference matcher
+  -> common shared/deviation matcher
   -> common matrix back-transformation
   -> common result formatter
 ```
@@ -403,10 +403,10 @@ draw-wise result.
 
 - With $\sigma_S^2 = 1.2$ and $\sigma_D^2 = 0.3$, obtain member variances
   `1.5`, member covariance `0.9`, and member correlation `0.6`.
-- Equal shared and difference variances produce zero member covariance.
+- Equal shared and deviation variances produce zero member covariance.
 - A larger shared variance produces positive member correlation.
-- A larger difference variance produces negative member correlation.
-- Zero shared or difference variance is handled as a valid boundary case.
+- A larger deviation variance produces negative member correlation.
+- Zero shared or deviation variance is handled as a valid boundary case.
 - The matrix is symmetric and positive semidefinite.
 - Reversing the arbitrary sign of `.member_contrast_*` leaves the covariance
   result unchanged.
@@ -432,15 +432,15 @@ draw-wise result.
 - No `.member_contrast_*` block.
 - Unmatched `.member_contrast_*` block.
 - Multiple possible shared matches.
-- Shared and difference columns with inconsistent row support.
+- Shared and deviation columns with inconsistent row support.
 - Renamed generated columns.
-- Shared and difference coefficients placed in one correlated block.
+- Shared and deviation coefficients placed in one correlated block.
 - Unsupported model class.
 - Unsupported linked, multivariate, distributional, or `gr(..., by = ...)`
   `brms` structures.
 - Invalid exact selectors, cross-group pairs, reused blocks, or false `NULL`
   declarations.
-- Unsupported arithmetic involving the difference indicator.
+- Unsupported arithmetic involving the deviation indicator.
 - Non-finite or invalid covariance estimates.
 
 Use small fitted models and `skip_if_not_installed()` for engine-facing tests.
@@ -459,7 +459,7 @@ The `brms` adapter is implemented. Its engine boundary remains important:
 
 Some `brms` ILD specifications estimate the desired member-level residual
 covariance directly. Those structures are already on the target scale and must
-not be sent through the shared/difference back-transformation. Supporting them
+not be sent through the shared/deviation back-transformation. Supporting them
 means recognizing and returning or explaining the direct parameterization, not
 transforming it again.
 
@@ -467,7 +467,7 @@ Both adapters now retain one grouping-level ID per fitted row. When every
 grouping unit has at most two fitted observations, the public function warns
 that the structure may represent residual-level dependence. This deliberately
 uses only row counts—not `idiff` or member-position checks—so the warning stays
-cautious. It highlights `brms` shared/difference effects, omitted components,
+cautious. It highlights `brms` shared/deviation effects, omitted components,
 and non-intercept terms.
 
 Distributional and nonlinear random effects are ignored with a warning.
@@ -478,13 +478,13 @@ explicitly unsupported.
 
 The function documentation and vignette should:
 
-- explain the shared/elevator and difference/seesaw intuition briefly;
+- explain the shared/elevator and deviation/seesaw intuition briefly;
 - show the expanded scalar equations, not only matrix notation;
 - state that member 1 and member 2 are arbitrary labels;
 - show one single-composition example;
 - show one mixed or stable/same-occasion example;
 - distinguish covariance, correlation, and the computational
-  shared/difference variances;
+  shared/deviation variances;
 - explain automatic generated-name matching versus exact supplied pairs;
 - show partial terms, structural-zero padding, and one wholly omitted block;
 - document supported `I(idiff * time)` products and coding-validation limits;

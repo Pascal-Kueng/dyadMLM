@@ -20,7 +20,7 @@ exchangeable dyads.
 | Scientific target | Start here | If that is too rich or unstable |
 |---|---|---|
 | Concurrent associations; distinguishable dyads | Role-specific individual AR processes plus same-day role covariance | Pool the two AR processes, then drop AR while retaining same-day covariance |
-| Concurrent associations; exchangeable dyads | Mean- and difference-mode AR processes plus an exchangeable same-day block | Drop the same-day block if it is unsupported; then set an unsupported mode's $\rho$ to zero; if both are unsupported, retain same-day mean/difference covariance only |
+| Concurrent associations; exchangeable dyads | Shared- and deviation-mode AR processes plus an exchangeable same-day block | Drop the same-day block if it is unsupported; then set an unsupported mode's $\rho$ to zero; if both are unsupported, retain same-day shared/deviation covariance only |
 | Own/partner carryover | Put both partners' lagged outcomes in the mean as a dyadic VAR; initially retain same-day innovation covariance but no extra residual AR | Revisit lag order, trends, and other mean structure; add residual AR only if justified by remaining diagnostics |
 
 The pooled member AR is the cleanest **common AR component** across dyad types.
@@ -362,13 +362,13 @@ many occasions, and interpret the split between terms only when the estimated
 $\rho$ differ clearly. These datasets show that the models can be fitted. They
 do not show how well the parameters are recovered in general.
 
-## 5. Exchangeable starting model: mean and difference AR processes plus same-day noise
+## 5. Exchangeable starting model: shared and deviation AR processes plus same-day noise
 
 For exchangeable dyads, arbitrary labels must not affect the likelihood. A
 natural structure decomposes the residual process into:
 
 - a shared dyad-mean process, loading `+1` on both members; and
-- a directed member-difference process, loading `+1` and `-1`.
+- a directed deviation process, loading `+1` and `-1`.
 
 The recommended starting model gives both modes their own AR variance and
 correlation. It also adds an exchangeable same-day covariance block $W$ for
@@ -384,7 +384,7 @@ fit_e_state_space <- glmmTMB::glmmTMB(
     (1 | coupleID) +
     (0 + diff | coupleID) +
 
-    # Persistent dyad-mean and member-difference processes
+    # Persistent shared and deviation processes
     ar1(0 + day_f      | coupleID) +
     ar1(0 + diff:day_f | coupleID) +
 
@@ -400,10 +400,10 @@ fit_e_state_space <- glmmTMB::glmmTMB(
 ```
 
 Here the two rows at a couple-day are intentional: both load `+1` on the
-shared mean state, while they load `+1` and `-1` on the difference state.
+shared state, while they load `+1` and `-1` on the deviation state.
 There is one latent value per mode, couple, and scheduled occasion.
 
-Changing which member receives `+1` only changes the sign of the difference
+Changing which member receives `+1` only changes the sign of the deviation
 process, so the likelihood is unchanged.
 
 Define
@@ -423,7 +423,7 @@ $$
 | Component | Covariance parameters |
 |---|---:|
 | Stable exchangeable covariance $B$ | 2 |
-| Mean and difference AR processes | 4 |
+| Shared and deviation AR processes | 4 |
 | Same-day exchangeable covariance $W$ | 2 |
 | **Total** | **8** |
 
@@ -476,7 +476,7 @@ an unrestricted exchangeable covariance at lag zero.
 | Component | Covariance parameters |
 |---|---:|
 | Stable exchangeable covariance $B$ | 2 |
-| Mean and difference AR processes | 4 |
+| Shared and deviation AR processes | 4 |
 | **Total** | **6** |
 
 Conditional on $B$, this is the covariance representation of a stationary
@@ -577,9 +577,9 @@ If the variances in $W$ are close to zero, drop $W$ and continue with
 path. Setting a mode's $\rho$ to zero retains its occasion-specific variance
 while removing its persistence.
 
-#### E1. If difference-mode persistence is unsupported
+#### E1. If deviation-mode persistence is unsupported
 
-Keep the mean AR and replace the difference AR with a same-day white effect:
+Keep the shared AR and replace the deviation AR with a same-day white effect:
 
 ```r
 fit_e_mean_ar <- glmmTMB::glmmTMB(
@@ -605,15 +605,15 @@ $$
 $$
 
 It has five covariance parameters including stable $B$: two stable, two for
-the mean AR, and one white difference variance.
+the shared AR, and one white deviation variance.
 
 #### E2. If mean-mode persistence is unsupported
 
-The symmetric alternative keeps the difference AR and makes the mean mode
+The symmetric alternative keeps the deviation AR and makes the shared mode
 serially white:
 
 ```r
-fit_e_difference_ar <- glmmTMB::glmmTMB(
+fit_e_deviation_ar <- glmmTMB::glmmTMB(
   y ~
     1 +
     # pooled fixed effects ...
@@ -739,7 +739,7 @@ $$
 Each member has an independent AR realization; only its parameters are pooled.
 The shared-$W$ and pooled-$W$ models are not nested in one another. Both are
 six-parameter reductions of the eight-parameter two-mode-AR-plus-$W$ starting
-model: the former removes the difference AR, while the latter equates the two
+model: the former removes the deviation AR, while the latter equates the two
 AR modes after accounting for the `+1/-1` loading scale. Variance-zero tests
 are boundary cases, and these separate formulas do not automatically impose
 the mappings needed for a regular likelihood-ratio test.
@@ -794,8 +794,8 @@ The following table describes covariance conditional on stable $B$.
 
 | Structure | Lag-$h$ covariance | Central restriction |
 |---|---|---|
-| Exchangeable two-mode AR + $W$ | $v_+\rho_+^hJ_2+v_-\rho_-^hK_2+I(h=0)W$ | Symmetric mean/difference dynamics plus same-day noise; recommended exchangeable starting model |
-| Exchangeable two-mode AR, no $W$ | $v_+\rho_+^hJ_2+v_-\rho_-^hK_2$ | Symmetric mean/difference dynamics; an exchangeable VAR(1) |
+| Exchangeable two-mode AR + $W$ | $v_+\rho_+^hJ_2+v_-\rho_-^hK_2+I(h=0)W$ | Symmetric shared/deviation dynamics plus same-day noise; recommended exchangeable starting model |
+| Exchangeable two-mode AR, no $W$ | $v_+\rho_+^hJ_2+v_-\rho_-^hK_2$ | Symmetric shared/deviation dynamics; an exchangeable VAR(1) |
 | One AR mode plus one white mode | One term above plus $I(h=0)$ times the other mode matrix | One mode has $\rho=0$ |
 | Pooled member AR, no $W$ | $v\rho^hI_2$ | Zero conditional partner covariance at every lag |
 | Shared couple AR + full $W$ | $v\rho^hJ_2+I(h=0)W$ | All persistence is shared equally |
@@ -881,8 +881,8 @@ Released `glmmTMB` fits the restricted model by tying the two AR correlations
 with `map`:
 
 ```r
-# theta holds, in formula order: the two stable SDs (1, 2), the mean mode's SD
-# and correlation (3, 4), and the difference mode's SD and correlation (5, 6).
+# theta holds, in formula order: the two stable SDs (1, 2), the shared mode's SD
+# and correlation (3, 4), and the deviation mode's SD and correlation (5, 6).
 fit_e_equal_rho <- update(
   fit_e_two_mode,
   map = list(theta = factor(c(1, 2, 3, 4, 5, 4)))
@@ -1073,7 +1073,7 @@ Also inspect:
 - whether an AR variance is close to zero;
 - whether $\rho$ is close to zero or one;
 - member-specific residual ACFs;
-- residual ACFs of the couple mean and member difference;
+- residual ACFs of the couple mean and member deviation;
 - residual cross-partner correlations at positive and negative lags;
 - whether conclusions about fixed effects and their standard errors change
   across defensible neighboring structures; and
@@ -1125,12 +1125,12 @@ check.
 2. **Create `day_f` explicitly** with every scheduled occasion retained.
 3. **Fit a role-compatible temporal structure.** Start with role-specific
    individual AR processes plus $W$ for distinguishable dyads. Start with
-   mean/difference AR processes plus $W$ for exchangeable dyads.
+   shared/deviation AR processes plus $W$ for exchangeable dyads.
 4. **Drop $W$ only if it is unsupported.** Without $W$, the two exchangeable
    AR modes form a six-parameter model that is an exact exchangeable VAR(1).
 5. **Without $W$, use the nested zero-$\rho$ path.** Set an unsupported mode's
    $\rho$ to zero while retaining its white variance; if neither mode persists,
-   retain same-day mean/difference covariance only.
+   retain same-day shared/deviation covariance only.
 6. **With $W$, consider shared-plus-$W$ and pooled-plus-$W$.** They are
    six-parameter restrictions of the starting model, not rungs below the
    six-parameter no-$W$ model.

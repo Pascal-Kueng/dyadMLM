@@ -105,17 +105,17 @@ test_that("add_dyad_individual_columns creates cross-sectional raw DIM columns",
   )
 })
 
-test_that("DIM sum-and-difference variances reproduce exchangeable member covariance", {
+test_that("DIM shared and deviation variances reproduce exchangeable member covariance", {
   shared_variance <- 1.3
-  difference_variance <- 0.4
-  sum_difference_covariance <- diag(c(shared_variance, difference_variance))
+  deviation_variance <- 0.4
+  component_covariance <- diag(c(shared_variance, deviation_variance))
   member_rotation <- rbind(
     member_1 = c(1, 1),
     member_2 = c(1, -1)
   )
 
   member_covariance <-
-    member_rotation %*% sum_difference_covariance %*% t(member_rotation)
+    member_rotation %*% component_covariance %*% t(member_rotation)
 
   expect_equal(
     unname(member_covariance),
@@ -127,9 +127,9 @@ test_that("DIM sum-and-difference variances reproduce exchangeable member covari
   expect_equal(
     c(
       shared = (member_variance + partner_covariance) / 2,
-      difference = (member_variance - partner_covariance) / 2
+      deviation = (member_variance - partner_covariance) / 2
     ),
-    c(shared = shared_variance, difference = difference_variance)
+    c(shared = shared_variance, deviation = deviation_variance)
   )
 })
 

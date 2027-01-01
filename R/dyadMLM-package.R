@@ -12,7 +12,7 @@
 #' - [compare_nested_models()] compares compatible nested `glmmTMB`
 #'   models fitted to equivalent data.
 #' - [recover_exchangeable_covariance()] back-transforms exchangeable
-#'   shared/difference random-effect covariance structures into member-level
+#'   shared/deviation random-effect covariance structures into member-level
 #'   quantities.
 #' - [simulate_dyad_responses()] and [check_partner_dependence()] provide
 #'   experimental predictive comparisons of response variances and partner

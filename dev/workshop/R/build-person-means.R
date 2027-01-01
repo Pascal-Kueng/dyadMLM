@@ -197,11 +197,11 @@ generate_sedentary <- function(data, seed = 20260728L, skew = 0.02) {
   stable_effects <- data.frame(
     couple_id = dyads,
     stable_shared = rnorm(length(dyads), 0, 32),
-    stable_difference = rnorm(length(dyads), 0, 24)
+    stable_deviation = rnorm(length(dyads), 0, 24)
   )
 
   day_shared_sd <- 43
-  day_difference_sd <- 37
+  day_deviation_sd <- 37
   # Similar, but not identical, member-specific AR(1) processes by role.
   ar_sd_by_role <- c(female = 40, male = 44)
   ar_rho_by_role <- c(female = 0.35, male = 0.45)
@@ -218,7 +218,7 @@ generate_sedentary <- function(data, seed = 20260728L, skew = 0.02) {
           8 * coalesce(support_cwp_actor, 0) -
           4 * coalesce(support_cwp_partner, 0) +
           stable_shared +
-          member_contrast * stable_difference
+          member_contrast * stable_deviation
       )
     )
 
@@ -252,7 +252,7 @@ generate_sedentary <- function(data, seed = 20260728L, skew = 0.02) {
     }
   }
 
-  day_member_sd <- sqrt(day_shared_sd^2 + day_difference_sd^2)
+  day_member_sd <- sqrt(day_shared_sd^2 + day_deviation_sd^2)
 
   dyad_day <- interaction(
     simulation_data$couple_id,
@@ -270,9 +270,9 @@ generate_sedentary <- function(data, seed = 20260728L, skew = 0.02) {
     while (!accepted && generation_attempts[[i]] < 10000L) {
       generation_attempts[[i]] <- generation_attempts[[i]] + 1L
       day_shared <- rnorm(1, 0, day_shared_sd)
-      day_difference <- rnorm(1, 0, day_difference_sd)
+      day_deviation <- rnorm(1, 0, day_deviation_sd)
       day_normal <- day_shared +
-        simulation_data$member_contrast[rows] * day_difference
+        simulation_data$member_contrast[rows] * day_deviation
       day_standardized <- day_normal / day_member_sd
       candidate_day_rough <- day_member_sd * (
         day_standardized +
