@@ -76,6 +76,12 @@
 #' than the data, so the partner check can flag a correct model. This mainly
 #' happens with very many dyads (thousands rather than hundreds).
 #'
+#' In binary models with one answer per person, glmmTMB also tends to
+#' underestimate the dyad variance, and the partner check can flag a correct
+#' model with about 1,000 dyads. When 0 or 1 is rare (about 10%), glmmTMB
+#' tends to overestimate the dyad variance instead, and such flags can occur
+#' with only 100 dyads.
+#'
 #' The model's fitted link is used for prediction and simulation. Predictions
 #' and simulated responses must be finite.
 #'
@@ -263,8 +269,8 @@ simulate_dyad_responses <- function(model, nsim = 1000, seed = NULL) {
     simulated[] <- lapply(simulated, as.numeric)
   }
   if (family$family == "binomial") {
-    # glmmTMB returns successes and failures for each draw; keep successes.
-    simulated[] <- lapply(simulated, function(draw) draw[, 1])
+    # glmmTMB returns successes and failures for each draw. Keep the successes.
+    simulated[] <- lapply(simulated, function(draw) return(draw[, 1]))
   }
   # Transpose to an nsim x nrow(frame) matrix.
   simulated <- t(as.matrix(simulated))
