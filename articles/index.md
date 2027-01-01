@@ -26,19 +26,23 @@ compositions in one APIM.
 - [Multiple Dyad Compositions in One
   Model](https://pascal-kueng.github.io/dyadMLM/articles/multiple-compositions.md):
 
+  Fitting distinguishable and exchangeable dyads in one APIM in R, and
+  testing which parameters they can share, in cross-sectional and
+  intensive longitudinal data.
+
 - [Dyad-Individual
   Model](https://pascal-kueng.github.io/dyadMLM/articles/dim.md):
 
-  Construction and interpretation of DIM predictors, including their
-  relationship to APIM effects in dyadic multilevel models for
-  exchangeable dyads.
+  Fitting and interpreting the Dyad-Individual Model (DIM) in R for
+  exchangeable dyads in cross-sectional and intensive longitudinal data,
+  and its equivalence to the APIM.
 
 - [Dyadic Score Model
   (DSM)](https://pascal-kueng.github.io/dyadMLM/articles/dsm.md):
 
-  Construction and interpretation of DSM predictor scores and contrasts,
-  including their relationship to APIM effects for distinguishable
-  dyads.
+  Fitting and interpreting the Dyadic Score Model (DSM) in R for
+  distinguishable dyads in cross-sectional and intensive longitudinal
+  data, and its equivalence to the APIM.
 
 ### Simulation studies
 

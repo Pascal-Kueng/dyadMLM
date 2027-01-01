@@ -7,11 +7,12 @@ library(dyadMLM)
 
 This vignette focuses on the Dyad-Individual Model (DIM) for dyadic
 multilevel models and its relationship to the exchangeable Actor-Partner
-Interdependence Model (APIM). The DIM separates a predictor into the
-dyad mean and each member’s deviation from that level. While the APIM
-expresses effects in terms of each member’s own and the partner’s
-predictor, the DIM expresses them in terms of the dyad mean and the
-contrast between partners.
+Interdependence Model (APIM). It shows how to fit the DIM in R with
+`glmmTMB` for cross-sectional and intensive longitudinal data. The DIM
+separates a predictor into the dyad mean and each member’s deviation
+from that level. While the APIM expresses effects in terms of each
+member’s own and the partner’s predictor, the DIM expresses them in
+terms of the dyad mean and the contrast between partners.
 
 Under exchangeability constraints, the reduced, label-invariant DSM is
 also equivalent to the DIM, as discussed below. For the broader package

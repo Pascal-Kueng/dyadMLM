@@ -7,9 +7,10 @@ library(dyadMLM)
 
 This vignette focuses on the Dyadic Score Model (DSM) for
 distinguishable dyads and its relationship to the distinguishable
-Actor-Partner Interdependence Model (APIM). The DSM expresses
-associations in terms of the dyad mean and the directional difference
-between partners (Iida et al. 2018).
+Actor-Partner Interdependence Model (APIM). It shows how to fit the DSM
+in R with `glmmTMB` for cross-sectional and intensive longitudinal data.
+The DSM expresses associations in terms of the dyad mean and the
+directional difference between partners (Iida et al. 2018).
 
 For the broader package workflow and an overview of the available
 model-specific vignettes, including the [Actor-Partner Interdependence
