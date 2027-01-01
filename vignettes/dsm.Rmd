@@ -2,8 +2,9 @@
 title: "Dyadic Score Model (DSM)"
 author: "Pascal Küng"
 description: >
-  Construction and interpretation of DSM predictor scores and contrasts,
-  including their relationship to APIM effects for distinguishable dyads.
+  Fitting and interpreting the Dyadic Score Model (DSM) in R for
+  distinguishable dyads in cross-sectional and intensive longitudinal data,
+  and its equivalence to the APIM.
 bibliography: references.bib
 output: rmarkdown::html_vignette
 vignette: >
@@ -44,7 +45,9 @@ dsm_fitted_alt <- "Fitted DSM diagram unavailable."
 
 This vignette focuses on the Dyadic Score Model (DSM) for distinguishable
 dyads and its relationship to the distinguishable Actor-Partner
-Interdependence Model (APIM). The DSM expresses associations in terms of the
+Interdependence Model (APIM). It shows how to fit the DSM in R with `glmmTMB`
+for cross-sectional and intensive longitudinal data.
+The DSM expresses associations in terms of the
 dyad mean and the directional difference between partners
 [@iidaModelsInterdependentIndividuals2018].
 

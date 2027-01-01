@@ -1,6 +1,10 @@
 ---
 title: "Multiple Dyad Compositions in One Model"
 author: "Pascal Küng"
+description: >
+  Fitting distinguishable and exchangeable dyads in one APIM in R, and testing
+  which parameters they can share, in cross-sectional and intensive
+  longitudinal data.
 bibliography: references.bib
 output: rmarkdown::html_vignette
 vignette: >
